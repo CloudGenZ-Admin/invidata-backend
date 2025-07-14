@@ -37,6 +37,10 @@ export default (sequelize, DataTypes) => {
     is2FAEnabled: {
       type: DataTypes.BOOLEAN,
       defaultValue: false
+    },
+    isVerified: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     }
 
   }, {

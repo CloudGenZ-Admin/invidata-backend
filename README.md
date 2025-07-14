@@ -91,3 +91,53 @@ For open source projects, say how it is licensed.
 
 ## Project status
 If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+
+---
+
+## Environment Variables
+
+Create a `.env` file in the backend directory with the following variables:
+
+```
+
+# Database Configuration
+DB_HOST=your-database-host
+DB_USER=your-database-username
+DB_PASS=your-database-password
+DB_NAME=your-database-name
+DB_DIALECT=mysql
+
+# JWT & Cookie Settings
+JWT_SECRET=your-jwt-secret
+ACCESS_TOKEN_EXPIRES_IN=15m
+REFRESH_TOKEN_EXPIRES_IN=7d
+
+# Server Settings
+PORT=3000
+NODE_ENV=development
+
+# Email Configuration (Gmail SMTP Example)
+EMAIL_USER=your-email@gmail.com
+EMAIL_PASS=your-app-password
+
+```
+- `EMAIL_USER` and `EMAIL_PASS` are used for sending OTP emails (Gmail recommended, use an App Password if 2FA is enabled).
+- `JWT_SECRET` is used for signing JWT tokens.
+- `PORT` is the port the backend will run on (default 3001).
+
+## How to Start the Backend
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Run database migrations (if using Sequelize):
+   ```bash
+   npx sequelize-cli db:migrate
+   ```
+3. Start the backend server:
+   ```bash
+   npm start
+   ```
+
+The backend will be available at `http://localhost:3001` by default.

@@ -11,7 +11,7 @@ const app = express();
 
 // ✅ CORS Setup for React
 const allowedOrigins = [
-  'http://localhost:3000', // React dev
+  'http://localhost:5173', // React dev
    // Production frontend domain
 ];
 

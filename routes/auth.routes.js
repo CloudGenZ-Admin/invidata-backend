@@ -4,7 +4,8 @@ import {
   loginUser,
   verify2FA,
   logoutUser,
-  refreshTokenController
+  refreshTokenController,
+  verifySignupOTP
 } from '../controllers/auth.controller.js';
 
 import { validate } from '../middlewares/validate.middleware.js';
@@ -22,5 +23,6 @@ router.post('/login', loginRateLimiter, validate(loginSchema), loginUser);
 router.post('/2fa/verify', validate(otpVerifySchema), verify2FA);
 router.post('/refresh', refreshTokenController);
 router.post('/logout', logoutUser);
+router.post('/verify-otp', validate(otpVerifySchema), verifySignupOTP);
 
 export default router;

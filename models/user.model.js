@@ -1,6 +1,6 @@
 export default (sequelize, DataTypes) => {
   const User = sequelize.define('User', {
-    name: {
+    fullname: {
       type: DataTypes.STRING,
       allowNull: false,
     },
@@ -16,10 +16,29 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.STRING,
       allowNull: false,
     },
-    role: {
+    mobile: {
       type: DataTypes.STRING,
-      defaultValue: 'user'
+      allowNull: false
+    },
+    address: {
+      type: DataTypes.STRING,
+      allowNull: true
+    },
+
+    // 2FA Fields
+    otp: {
+      type: DataTypes.STRING,
+      allowNull: true
+    },
+    otpExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    is2FAEnabled: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     }
+
   }, {
     tableName: 'Users',
     timestamps: true

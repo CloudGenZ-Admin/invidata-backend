@@ -87,6 +87,11 @@ const startServer = async () => {
     await db.sequelize.authenticate();
     logger.info("Database connection has been established successfully.");
 
+    // Sync database schema When i tested i need this to sync the database schema with the models
+    // remove this if you have any error trying to connect to the database
+    await db.sequelize.sync({ alter: true });
+    logger.info("Database schema synced (tables altered to match models).");
+
     const PORT = process.env.PORT || 3001;
     app.listen(PORT, () => {
       logger.info(`Server is running on port ${PORT} in ${process.env.NODE_ENV} mode.`);

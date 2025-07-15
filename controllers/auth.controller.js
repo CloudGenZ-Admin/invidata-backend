@@ -59,7 +59,7 @@ export const register = async (req, res) => {
     });
 
     await Promise.all([
-      sendOTPSMS(mobile, otp),
+      // sendOTPSMS(mobile, otp), // Disabled for local/dev testing without SMS
       sendOTPEmail(email, otp)
     ]);
 
@@ -109,7 +109,7 @@ export const login = async (req, res) => {
       const otp = generateOTP();
       const hashedOTP = hashOTP(otp);
       await user.update({ otp: hashedOTP, otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000) });
-      await sendOTPSMS(user.mobile, otp);
+      // await sendOTPSMS(user.mobile, otp); // Disabled for local/dev testing without SMS
       return res.status(206).json({ message: 'A 2FA OTP has been sent to your mobile.', twoFA: true });
     }
 
@@ -200,5 +200,23 @@ export const logout = async (req, res) => {
   } catch (err) {
     logger.error(err);
     return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+export const resendSignupOTP = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ message: 'Email is required.' });
+    const user = await findUserByIdentifier(email);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+    if (user.isVerified) return res.status(400).json({ message: 'Account already verified.' });
+    const otp = generateOTP();
+    const hashedOTP = hashOTP(otp);
+    await user.update({ otp: hashedOTP, otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000) });
+    await sendOTPEmail(user.email, otp);
+    return res.status(200).json({ message: 'OTP resent to your email.' });
+  } catch (err) {
+    logger.error('Resend OTP failed:', err);
+    return res.status(500).json({ message: 'Failed to resend OTP.' });
   }
 };

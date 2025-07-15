@@ -5,7 +5,8 @@ import {
   verify2FA,
   logout,
   refresh,
-  verifySignupOTP
+  verifySignupOTP,
+  resendSignupOTP
 } from '../controllers/auth.controller.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
@@ -23,5 +24,6 @@ router.post('/login', loginRateLimiter, validate(loginSchema), login);
 router.post('/2fa/verify', validate(otpVerifySchema), verify2FA);
 router.post('/refresh', refresh);
 router.post('/logout', logout); // Client should send the refresh token in the Bearer header for this
+router.post('/resend-otp', resendSignupOTP);
 
 export default router;

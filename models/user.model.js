@@ -10,7 +10,7 @@ export default (sequelize, DataTypes) => {
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
-    is2FAEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
+    is2FAEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     resetToken: { type: DataTypes.STRING },
     resetTokenExpiresAt: { type: DataTypes.DATE },

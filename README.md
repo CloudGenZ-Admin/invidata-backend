@@ -1,6 +1,54 @@
 # Backend
 
 
+## Environment Variables
+
+Create a `.env` file in the backend directory with the following variables:
+
+```
+
+# Server Settings
+NODE_ENV=test
+PORT=3000
+
+# Database Configuration
+DB_HOST=your-database-host
+DB_USER=your-database-username
+DB_PASS=your-database-password
+DB_NAME=your-database-name
+DB_DIALECT=mysql
+
+# JWT Settings
+JWT_SECRET=your_super_strong_and_long_random_secret_for_access_token
+JWT_REFRESH_SECRET=your_completely_different_super_strong_random_secret_for_refresh_token
+
+# Email Configuration Test SMTP Provided(Gmail SMTP Example)
+EMAIL_USER=your-email@gmail.com # (mayur72104@gmail.com)
+EMAIL_PASS=your-app-password # (bppi lswj lywo msti)
+
+# Not Working Right Now
+TWILIO_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=your_twilio_auth_token_from_dashboard
+TWILIO_PHONE=+1xxxxxxxxxx
+
+
+```
+- `EMAIL_USER` and `EMAIL_PASS` are used for sending OTP emails (Gmail recommended, use an App Password if 2FA is enabled).
+- `JWT_SECRET` is used for signing JWT tokens.
+- `PORT` is the port the backend will run on (default 3000).
+
+## How to Start the Backend
+
+1. Install dependencies:
+   ```bash
+   npm install
+3. Start the backend server:
+   ```bash
+   npm start
+   ```
+
+The backend will be available at `http://localhost:3001` by default.
+
 
 ## Getting started
 

@@ -18,7 +18,7 @@ const allowedOrigins = [
 const corsOptions = {
   origin: allowedOrigins,
   credentials: true, // Allow cookies (for JWT)
-};
+};-
 
 app.use(cors(corsOptions));
 app.use(express.json());
@@ -48,11 +48,6 @@ const startServer = async () => {
     await db.sequelize.authenticate();
     console.log(" DB connected");
 
-    if (process.env.NODE_ENV !== 'production') {
-      console.log("Syncing Models...");
-      await db.sequelize.sync({ alter: true });
-      console.log("Models synced");
-    }
 
     const PORT = process.env.PORT || 3001;
     console.log(`Starting server on PORT ${PORT}...`);

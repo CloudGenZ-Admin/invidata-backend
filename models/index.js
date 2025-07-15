@@ -13,7 +13,7 @@ const files = fs.readdirSync(__dirname)
   .filter(file => file !== 'index.js' && file.endsWith('.js'));
 
 for (const file of files) {
-  const filePath = pathToFileURL(path.join(__dirname, file)).href; // ✅ file://C:/...
+  const filePath = pathToFileURL(path.join(__dirname, file)).href;
   const { default: modelDef } = await import(filePath);
   const model = modelDef(sequelize, DataTypes);
   db[model.name] = model;

@@ -1,13 +1,12 @@
 import express from 'express';
 import {
-  createUser,
-  loginUser,
+  register,
+  login,
   verify2FA,
-  logoutUser,
-  refreshTokenController,
+  logout,
+  refresh,
   verifySignupOTP
 } from '../controllers/auth.controller.js';
-
 import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import {
@@ -18,11 +17,11 @@ import {
 
 const router = express.Router();
 
-router.post('/register', validate(registerSchema), createUser);
-router.post('/login', loginRateLimiter, validate(loginSchema), loginUser);
-router.post('/2fa/verify', validate(otpVerifySchema), verify2FA);
-router.post('/refresh', refreshTokenController);
-router.post('/logout', logoutUser);
+router.post('/register', validate(registerSchema), register);
 router.post('/verify-otp', validate(otpVerifySchema), verifySignupOTP);
+router.post('/login', loginRateLimiter, validate(loginSchema), login);
+router.post('/2fa/verify', validate(otpVerifySchema), verify2FA);
+router.post('/refresh', refresh);
+router.post('/logout', logout); // Client should send the refresh token in the Bearer header for this
 
 export default router;

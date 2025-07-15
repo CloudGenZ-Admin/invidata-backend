@@ -1,9 +1,41 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import Joi from 'joi';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-//  Load .env file from root
+// Load .env from project root
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
+
+const envSchema = Joi.object({
+  NODE_ENV: Joi.string().valid('development', 'production', 'test').required(),
+  PORT: Joi.number().default(3000),
+
+  
+  JWT_SECRET: Joi.string().min(32).required(),
+  JWT_REFRESH_SECRET: Joi.string().min(32).required().not(Joi.ref('JWT_SECRET')),
+
+  EMAIL_USER: Joi.string().email().required(),
+  EMAIL_PASS: Joi.string().required(),
+
+  TWILIO_SID: Joi.string().required(),
+  TWILIO_AUTH_TOKEN: Joi.string().required(),
+  TWILIO_PHONE: Joi.string().required(),
+
+  DB_HOST: Joi.string().required(),
+  DB_USER: Joi.string().required(),
+ 
+  DB_PASS: Joi.string().required(),
+  DB_NAME: Joi.string().required(),
+  DB_DIALECT: Joi.string().valid('mysql', 'postgres', 'mssql').required()
+}).unknown();
+
+const { error, value: env } = envSchema.validate(process.env, { abortEarly: false });
+if (error) {
+  console.error('❌ Env validation failed:', error.message);
+  process.exit(1);
+}
+
+export default env;

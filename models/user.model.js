@@ -1,52 +1,24 @@
 export default (sequelize, DataTypes) => {
   const User = sequelize.define('User', {
-    fullname: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-    email: {
-      type: DataTypes.STRING,
-      allowNull: false,
-      unique: true,
-      validate: {
-        isEmail: true
-      }
-    },
-    password: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-    mobile: {
-      type: DataTypes.STRING,
-      allowNull: false
-    },
-    address: {
-      type: DataTypes.STRING,
-      allowNull: true
-    },
+    username: { type: DataTypes.STRING, allowNull: false, unique: true },
+    fullname: { type: DataTypes.STRING, allowNull: false },
+    email: { type: DataTypes.STRING, allowNull: false, unique: true },
+    mobile: { type: DataTypes.STRING, allowNull: false, unique: true },
+    password: { type: DataTypes.STRING, allowNull: false },
+    address: { type: DataTypes.STRING },
 
-    // 2FA Fields
-    otp: {
-      type: DataTypes.STRING,
-      allowNull: true
-    },
-    otpExpiresAt: {
-      type: DataTypes.DATE,
-      allowNull: true
-    },
-    is2FAEnabled: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false
-    },
-    isVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false
-    }
+    otp: { type: DataTypes.STRING },
+    otpExpiresAt: { type: DataTypes.DATE },
+    isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
+    is2FAEnabled: { type: DataTypes.BOOLEAN, defaultValue: true },
 
-  }, {
-    tableName: 'Users',
-    timestamps: true
-  });
+    resetToken: { type: DataTypes.STRING },
+    resetTokenExpiresAt: { type: DataTypes.DATE },
+  }, { tableName: 'Users' });
+
+  User.associate = (models) => {
+    User.hasMany(models.RefreshToken, { foreignKey: 'userId', onDelete: 'CASCADE' });
+  };
 
   return User;
 };

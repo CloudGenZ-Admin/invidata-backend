@@ -7,7 +7,20 @@ import { sendOTPEmail } from '../utils/sendEmail.js';
 
 const User = db.User;
 
-// REGISTER
+// helpers
+const generateAccessToken = (user) => {
+  return jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
+    expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m',
+  });
+};
+
+const generateRefreshToken = (user) => {
+  return jwt.sign({ id: user.id, email: user.email }, process.env.JWT_REFRESH_SECRET, {
+    expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d',
+  });
+};
+
+//  REGISTER
 export const createUser = async (req, res) => {
   try {
     const { fullname, email, password, mobile, address } = req.body;
@@ -20,8 +33,9 @@ export const createUser = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
     const otp = generateOTP();
-    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
-    const user = await User.create({
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await User.create({
       fullname,
       email,
       password: hashedPassword,
@@ -29,7 +43,7 @@ export const createUser = async (req, res) => {
       address,
       otp,
       otpExpiresAt,
-      isVerified: false
+      isVerified: false,
     });
 
     await sendOTPEmail(email, otp);
@@ -37,7 +51,7 @@ export const createUser = async (req, res) => {
 
     return res.status(201).json({
       message: 'User created. OTP sent to email for verification.',
-      email: user.email
+      email,
     });
   } catch (err) {
     logger.error(`Register Error: ${err.stack}`);
@@ -45,7 +59,7 @@ export const createUser = async (req, res) => {
   }
 };
 
-// VERIFY SIGNUP OTP
+//  VERIFY SIGNUP OTP
 export const verifySignupOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -66,7 +80,7 @@ export const verifySignupOTP = async (req, res) => {
   }
 };
 
-// LOGIN
+//  LOGIN
 export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -83,51 +97,33 @@ export const loginUser = async (req, res) => {
 
     if (user.is2FAEnabled) {
       const otp = generateOTP();
-      const expiry = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
+      const expiry = new Date(Date.now() + 5 * 60 * 1000);
       await user.update({ otp, otpExpiresAt: expiry });
       await sendOTPEmail(email, otp);
 
       return res.status(206).json({
         message: '2FA OTP sent to email.',
-        twoFA: true
+        twoFA: true,
       });
     }
 
-    const accessToken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m' }
-    );
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
 
-    const refreshToken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d' }
-    );
-
-    res.cookie('token', accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict',
-      maxAge: 15 * 60 * 1000
-    });
-
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    // store refreshToken in DB
+    await user.update({ refreshToken });
 
     logger.info(`User logged in: ${email} from IP ${ip}`);
 
     return res.status(200).json({
       message: 'Login successful.',
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         fullname: user.fullname,
-        email: user.email
-      }
+        email: user.email,
+      },
     });
   } catch (err) {
     logger.error(`Login Error: ${err.stack}`);
@@ -135,7 +131,7 @@ export const loginUser = async (req, res) => {
   }
 };
 
-// VERIFY OTP
+//  VERIFY 2FA
 export const verify2FA = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -144,46 +140,25 @@ export const verify2FA = async (req, res) => {
     if (!user || !user.otp || user.otp !== otp) {
       return res.status(401).json({ message: 'Invalid OTP' });
     }
-
     if (new Date() > user.otpExpiresAt) {
       return res.status(401).json({ message: 'OTP expired' });
     }
 
     await user.update({ otp: null, otpExpiresAt: null });
 
-    const accessToken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m' }
-    );
-
-    const refreshToken = jwt.sign(
-      { id: user.id, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || '7d' }
-    );
-
-    res.cookie('token', accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict',
-      maxAge: 15 * 60 * 1000
-    });
-
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
+    const accessToken = generateAccessToken(user);
+    const refreshToken = generateRefreshToken(user);
+    await user.update({ refreshToken });
 
     return res.status(200).json({
       message: '2FA verified, login successful.',
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         fullname: user.fullname,
-        email: user.email
-      }
+        email: user.email,
+      },
     });
   } catch (err) {
     logger.error(`2FA Verify Error: ${err.stack}`);
@@ -191,39 +166,38 @@ export const verify2FA = async (req, res) => {
   }
 };
 
-// REFRESH
-export const refreshTokenController = (req, res) => {
+//  REFRESH TOKEN
+export const refreshTokenController = async (req, res) => {
   try {
-    const refreshToken = req.cookies.refreshToken;
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ message: 'Refresh token missing' });
+    }
 
-    if (!refreshToken) return res.status(401).json({ message: 'Refresh token missing' });
+    const refreshToken = authHeader.split(' ')[1];
+    const user = await User.findOne({ where: { refreshToken } });
+    if (!user) return res.status(403).json({ message: 'Invalid refresh token' });
 
-    const payload = jwt.verify(refreshToken, process.env.JWT_SECRET);
+    const payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    const newAccessToken = generateAccessToken(user);
 
-    const newAccessToken = jwt.sign(
-      { id: payload.id, email: payload.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || '15m' }
-    );
-
-    res.cookie('token', newAccessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict',
-      maxAge: 15 * 60 * 1000
+    return res.status(200).json({
+      message: 'Access token refreshed',
+      accessToken: newAccessToken,
     });
-
-    return res.status(200).json({ message: 'Access token refreshed' });
   } catch (err) {
-    return res.status(401).json({ message: 'Invalid refresh token' });
+    return res.status(401).json({ message: 'Invalid or expired refresh token' });
   }
 };
 
-// LOGOUT
-export const logoutUser = (req, res) => {
+//  LOGOUT
+export const logoutUser = async (req, res) => {
   try {
-    res.clearCookie('token');
-    res.clearCookie('refreshToken');
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const refreshToken = authHeader.split(' ')[1];
+      await User.update({ refreshToken: null }, { where: { refreshToken } });
+    }
     return res.status(200).json({ message: 'Logged out successfully.' });
   } catch (err) {
     logger.error(`Logout Error: ${err.stack}`);

@@ -1,28 +1,75 @@
-import './config/env.js';
+import './config/env.js'; 
 import express from 'express';
-import db from './models/index.js';
+import helmet from 'helmet';
 import cors from 'cors';
-import cookieParser from 'cookie-parser';
-
+import db from './models/index.js';
 import logger from './utils/logger.js';
 import authRoutes from './routes/auth.routes.js';
 
 const app = express();
 
-// ✅ CORS Setup for React
+
+app.use(helmet());
+
+
 const allowedOrigins = [
-  'http://localhost:5173', // React dev
-   // Production frontend domain
+  'http://localhost:5173', // React dev environment
+  // 'https://your-production-domain.com' // Add your production frontend domain here
 ];
 
 const corsOptions = {
-  origin: allowedOrigins,
-  credentials: true, // Allow cookies (for JWT)
-};-
+  origin: (origin, callback) => {
+    // Allow server-to-server requests or tools like Postman (where origin is undefined)
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('This origin is not allowed by CORS'));
+    }
+  },
+  credentials: true,
+};
 
 app.use(cors(corsOptions));
-app.use(express.json());
-app.use(cookieParser());
+
+app.use(express.json({ limit: '10kb' }));
+app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    message: 'Invidata Backend API is healthy and running!'
+  });
+});
+
+// API Routes for Authentication
+app.use('/api/auth', authRoutes);
+
+
+
+// 404 Not Found handler for requests to non-existent routes
+app.use((req, res, next) => {
+  const error = new Error(`Route Not Found - ${req.method} ${req.originalUrl}`);
+  error.statusCode = 404;
+  next(error);
+});
+
+// Global Error Handler to catch all errors
+app.use((err, req, res, next) => {
+  const statusCode = err.statusCode || 500;
+  
+  // Do not leak stack trace in production for 500 errors
+  const message = (process.env.NODE_ENV === 'production' && statusCode === 500)
+    ? 'An unexpected error occurred on the server.'
+    : err.message;
+  
+  // Log the full error stack for debugging
+  logger.error(err.stack);
+  
+  res.status(statusCode).json({
+    status: 'error',
+    message: message
+  });
+});
 
 // Health Check
 app.get('/', (req, res) => {
@@ -32,35 +79,23 @@ app.get('/', (req, res) => {
   });
 });
 
-//  Routes
-app.use('/api/auth', authRoutes);
 
-//  Global Error Handling
-app.use((err, req, res, next) => {
-  logger.error(err.stack);
-  res.status(500).json({ message: 'Internal Server Error' });
-});
 
-//  Start Server After DB
 const startServer = async () => {
   try {
-    console.log(" Authenticating DB...");
+    logger.info("Attempting to authenticate database connection...");
     await db.sequelize.authenticate();
-    console.log(" DB connected");
-
+    logger.info("Database connection has been established successfully.");
 
     const PORT = process.env.PORT || 3001;
-    console.log(`Starting server on PORT ${PORT}...`);
-
     app.listen(PORT, () => {
-      console.log(` Server running on port ${PORT}`);
+      logger.info(`Server is running on port ${PORT} in ${process.env.NODE_ENV} mode.`);
     });
 
   } catch (err) {
-    console.log("❌ ERROR:", err);
-    process.exit(1);
+    logger.error("Unable to start server or connect to the database:", err);
+    process.exit(1); // Exit the process with a failure code
   }
 };
-
 
 startServer();

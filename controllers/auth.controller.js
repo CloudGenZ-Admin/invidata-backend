@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { Op } from 'sequelize';
 import { generateOTP, hashOTP } from '../utils/otp.js';
 import { sendOTPSMS } from '../utils/sms.js';
-import { sendOTPEmail } from '../utils/email.js';
+import { sendOTPEmail } from '../utils/sendEmail.js';
 import logger from '../utils/logger.js';
 import env from '../config/env.js';
 

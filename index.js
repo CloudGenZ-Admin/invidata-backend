@@ -5,6 +5,9 @@ import cors from 'cors';
 import db from './models/index.js';
 import logger from './utils/logger.js';
 import authRoutes from './routes/auth.routes.js';
+import planRoutes from './routes/plan.routes.js';
+import subscriptionRoutes from './routes/subscription.routes.js';
+
 
 const app = express();
 
@@ -43,6 +46,8 @@ app.get('/', (req, res) => {
 
 // API Routes for Authentication
 app.use('/api/auth', authRoutes);
+app.use('/api/plans', planRoutes);
+app.use('/api/subscription', subscriptionRoutes);
 
 
 

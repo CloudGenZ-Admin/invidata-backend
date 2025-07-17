@@ -1,23 +1,54 @@
 export default (sequelize, DataTypes) => {
   const User = sequelize.define('User', {
-    username: { type: DataTypes.STRING, allowNull: false, unique: true },
-    fullname: { type: DataTypes.STRING, allowNull: false },
-    email: { type: DataTypes.STRING, allowNull: false, unique: true },
-    mobile: { type: DataTypes.STRING, allowNull: false, unique: true },
-    password: { type: DataTypes.STRING, allowNull: false },
+    userID: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true
+    },
+
+  
+    userFullname: { type: DataTypes.STRING, allowNull: false },
+    userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
+    userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
+    userPassword: { type: DataTypes.STRING, allowNull: false },
+
+ 
     address: { type: DataTypes.STRING },
 
+    // subscription flags
+    userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' }, // 'Yes' / 'No'
+    userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
+
+    userType: {
+      type: DataTypes.ENUM('Single User', 'Multiple User'),
+      allowNull: false,
+      defaultValue: 'Single User'
+    },
+    userSubscribedTally: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
+    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
+
+    //  Security & verification fields
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
     is2FAEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     resetToken: { type: DataTypes.STRING },
-    resetTokenExpiresAt: { type: DataTypes.DATE },
-  }, { tableName: 'Users' });
+    resetTokenExpiresAt: { type: DataTypes.DATE }
+  }, {
+    tableName: 'Users'
+  });
 
+  // ✅ Associations
   User.associate = (models) => {
-    User.hasMany(models.RefreshToken, { foreignKey: 'userId', onDelete: 'CASCADE' });
+    User.hasMany(models.Subscription, {
+      foreignKey: 'userID',
+      onDelete: 'CASCADE'
+    });
+    User.hasMany(models.RefreshToken, {
+      foreignKey: 'userId',
+      onDelete: 'CASCADE'
+    });
   };
 
   return User;

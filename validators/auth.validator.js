@@ -37,3 +37,13 @@ export const resetPasswordSchema = Joi.object({
       'string.min': 'New password must be at least 8 characters long.'
   })
 });
+
+
+export const createSubscriptionSchema = Joi.object({
+  planID: Joi.number().integer().required(),
+  productID: Joi.number().integer().required()
+});
+
+export const cancelSubscriptionSchema = Joi.object({
+  usersubscriptionID: Joi.number().integer().required()
+});

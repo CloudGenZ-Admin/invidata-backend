@@ -1,13 +1,13 @@
 import Joi from 'joi';
 
 export const registerSchema = Joi.object({
-  username: Joi.string().alphanum().min(3).max(30).required(),
-  fullname: Joi.string().min(3).required(),
-  email: Joi.string().email().required(),
-  mobile: Joi.string().pattern(/^[0-9]{10}$/).required().messages({
+  userName: Joi.string().alphanum().min(3).max(30).required(),
+  userFullname: Joi.string().min(3).required(),
+  userEmail: Joi.string().email().required(),
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).required().messages({
     'string.pattern.base': 'Mobile number must be 10 digits.'
   }),
-  password: Joi.string().min(8).required().messages({
+  userPassword: Joi.string().min(8).required().messages({
     'string.min': 'Password must be at least 8 characters long.'
   }),
   address: Joi.string().allow('', null),

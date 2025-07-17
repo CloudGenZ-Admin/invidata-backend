@@ -23,9 +23,9 @@ const envSchema = Joi.object({
   BREVO_PASS: Joi.string().required(),
 
 
-  TWILIO_SID: Joi.string().required(),
-  TWILIO_AUTH_TOKEN: Joi.string().required(),
-  TWILIO_PHONE: Joi.string().required(),
+  // TWILIO_SID: Joi.string().required(),
+  // TWILIO_AUTH_TOKEN: Joi.string().required(),
+  // TWILIO_PHONE: Joi.string().required(),
 
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),

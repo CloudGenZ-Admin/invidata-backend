@@ -2,6 +2,8 @@ import db from '../models/index.js';
 import { createSubscriptionSchema, cancelSubscriptionSchema } from '../validators/subscription.validator.js';
 import { Op } from 'sequelize';
 
+
+
 //  Activate free trial if first login
 export const activateFreeTrial = async (req, res) => {
   try {

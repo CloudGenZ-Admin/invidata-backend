@@ -8,6 +8,7 @@ export default (sequelize, DataTypes) => {
 
   
     userFullname: { type: DataTypes.STRING, allowNull: false },
+    userName: { type: DataTypes.STRING, allowNull: false, unique: true },
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
     userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
     userPassword: { type: DataTypes.STRING, allowNull: false },
@@ -31,7 +32,7 @@ export default (sequelize, DataTypes) => {
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
-    is2FAEnabled: { type: DataTypes.BOOLEAN, defaultValue: false },
+    is2FACompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     resetToken: { type: DataTypes.STRING },
     resetTokenExpiresAt: { type: DataTypes.DATE }

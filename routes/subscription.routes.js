@@ -5,7 +5,7 @@ import {
   getMySubscriptions,
   cancelSubscription
 } from '../controllers/subscription.controller.js';
-import { ensureAuthenticated } from '../middleware/ensureAuthenticated.js';
+import { ensureAuthenticated } from '../middlewares/ensureAuthenticated.js';
 
 const router = express.Router();
 

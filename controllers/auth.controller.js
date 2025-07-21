@@ -47,7 +47,7 @@ const findUserByIdentifier = async (identifier) => {
 export const register = async (req, res) => {
   let newUser = null;
   try {
-    const { userFullname, userName, userEmail, userMobile, userPassword, address } = req.body;
+    const { userFullname, userName, userEmail, userMobile, userPassword, address, referral } = req.body;
 
     if (await User.findOne({ where: { userEmail } })) {
       return res.status(409).json({ message: 'A user with this email already exists.' });
@@ -69,6 +69,7 @@ export const register = async (req, res) => {
     newUser = await User.create({
       userFullname, userName, userEmail, userMobile, address,
       userPassword: hashed,
+      referral, // store referral if provided
       otp: hashedOTP,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       isVerified: false

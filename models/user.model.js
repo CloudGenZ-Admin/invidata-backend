@@ -13,7 +13,9 @@ export default (sequelize, DataTypes) => {
     userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
     userPassword: { type: DataTypes.STRING, allowNull: false },
 
- 
+    // Optional referral code
+    referral: { type: DataTypes.STRING, allowNull: true },
+
     address: { type: DataTypes.STRING },
 
     // subscription flags

@@ -8,6 +8,9 @@ import authRoutes from './routes/auth.routes.js';
 import planRoutes from './routes/plan.routes.js';
 import subscriptionRoutes from './routes/subscription.routes.js';
 
+import partnerRoutes from './routes/partner/partner.routes.js';
+import adminRoutes from './routes/admin/admin.routes.js';
+
 
 const app = express();
 
@@ -48,6 +51,9 @@ app.get('/', (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/plans', planRoutes);
 app.use('/api/subscription', subscriptionRoutes);
+
+app.use('/api/partners', partnerRoutes);
+app.use('/api/admin', adminRoutes);
 
 
 

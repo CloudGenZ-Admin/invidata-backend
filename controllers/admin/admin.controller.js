@@ -10,7 +10,7 @@ const generateToken = (adminID, role) => {
     return jwt.sign({ adminID, role }, env.JWT_SECRET_ADMIN, { expiresIn: '8h' });
 };
 
-// API: Admin Login
+
 export const login = async (req, res) => {
     const { email, password } = req.body;
 

@@ -16,16 +16,13 @@ const envSchema = Joi.object({
   
   JWT_SECRET: Joi.string().min(32).required(),
   JWT_REFRESH_SECRET: Joi.string().min(32).required().not(Joi.ref('JWT_SECRET')),
-
+  JWT_SECRET_ADMIN: Joi.string().min(32).required(),
+  
   BREVO_HOST: Joi.string().default('smtp-relay.brevo.com'),
   BREVO_PORT: Joi.number().default(587),
   BREVO_USER: Joi.string().email().required(),
   BREVO_PASS: Joi.string().required(),
 
-
-  // TWILIO_SID: Joi.string().required(),
-  // TWILIO_AUTH_TOKEN: Joi.string().required(),
-  // TWILIO_PHONE: Joi.string().required(),
 
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),

@@ -19,3 +19,4 @@ export const sendOTPSMS = async (mobile) => {
     message: `Mock SMS sent to ${mobile} with OTP: 1234`
   };
 };
+

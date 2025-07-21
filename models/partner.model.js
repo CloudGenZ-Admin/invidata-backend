@@ -30,14 +30,13 @@ export default (sequelize) => {
         allowNull: false
     },
     altEmail: {
-      type: DataTypes.STRING(150)
+      type: DataTypes.STRING(150),
+      allowNull: true
     },
     whatsappNumber: {
-      type: DataTypes.STRING(20)
+      type: DataTypes.STRING(20),
+      allowNull: true
     },
-
-
-    
     // --- Fields for Phase 2 (Profile Completion) ---
     companyName: {
       type: DataTypes.STRING(200)
@@ -103,4 +102,4 @@ export default (sequelize) => {
   });
 
   return Partner;
-};
+}; 

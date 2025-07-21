@@ -38,3 +38,11 @@ export const completeProfileSchema = Joi.object({
     addressState: Joi.string().required(),
     addressPincode: Joi.string().required(),
 });
+
+export const twoFaVerifySchema = Joi.object({
+  email: Joi.string().email().required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
+    'string.length': 'OTP must be 6 digits.',
+    'string.pattern.base': 'OTP must only contain numbers.'
+  })
+}); 

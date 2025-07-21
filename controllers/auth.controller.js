@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { Op } from 'sequelize';
 import { generateOTP, hashOTP } from '../utils/otp.js';
 import { sendOTPSMS } from '../utils/sms.js';
-import { sendOTPEmail } from '../utils/sendEmail.js';
+import { sendVerificationEmail} from '../utils/sendEmail.js';
 import logger from '../utils/logger.js';
 import env from '../config/env.js';
 
@@ -237,7 +237,7 @@ export const resendSignupOTP = async (req, res) => {
     const otp = generateOTP();
     const hashedOTP = hashOTP(otp);
     await user.update({ otp: hashedOTP, otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000) });
-    await sendOTPEmail(user.userEmail, otp);
+    await sendVerificationEmail(user.userEmail, otp);
     return res.status(200).json({ message: 'OTP resent to your email.' });
   } catch (err) {
     logger.error('Resend OTP failed:', err);

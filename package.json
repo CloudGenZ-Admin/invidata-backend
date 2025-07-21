@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "mocha",
-    "start": "node ./index.js"
+    "build": "esbuild index.js --bundle --platform=node --format=esm --outfile=dist/index.js",
+    "start": "node dist/index.js"
   },
   "repository": {
     "type": "git",
@@ -30,6 +31,7 @@
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.14.2",
     "nodemailer": "^7.0.5",
+    "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.7",
     "twilio": "^5.7.3",
     "winston": "^3.17.0",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "chai": "^5.2.1",
+    "esbuild": "^0.25.8",
     "mocha": "^11.7.1",
     "supertest": "^7.1.3"
   }

@@ -22,15 +22,14 @@ const createRefreshToken = async (partnerID) => {
 
 export const register = async (req, res) => {
   const { fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
-
-  if (!fullName || !mobileNumber || !email || !password || !altEmail || !whatsappNumber) {
-    return res.status(400).json({ message: 'Full name, mobile number, email, and password are required.' });
-  }
-
   try {
-    const partnerExists = await Partner.findOne({ where: { email } });
-    if (partnerExists) {
-      return res.status(409).json({ message: 'Partner with this email already exists.' });
+    const emailExists = await Partner.findOne({ where: { email } });
+    if (emailExists) {
+      return res.status(409).json({ message: 'A partner with this email already exists.' });
+    }
+    const mobileExists = await Partner.findOne({ where: { mobileNumber } });
+    if (mobileExists) {
+      return res.status(409).json({ message: 'A partner with this mobile number already exists.' });
     }
     const hashedPassword = await bcrypt.hash(password, 12);
     const mobileOtp = hashOTP('123456'); // Always use 123456 for mobile 2FA, hashed
@@ -123,45 +122,13 @@ export const login = async (req, res) => {
     if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({ message: 'Account not fully verified. Please verify both your email and mobile number.' });
     }
-
-    if (!partner.is2FACompleted) {
-      // For dev: always use 123456 as OTP, hash and store it
-      const otp = '123456';
-      const hashedOTP = hashOTP(otp);
-      await partner.update({ mobileOtp: hashedOTP, otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000) });
-      logger.info(`2FA OTP for ${partner.mobileNumber}: 123456`);
-      return res.status(200).json({ message: 'A one-time verification OTP has been sent to your mobile.', twoFA: true });
-    }
+    // No 2FA OTP step here!
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
     return res.status(200).json({ accessToken, refreshToken });
   } catch (error) {
     logger.error('Partner login failed:', error);
     res.status(500).json({ message: 'Server error during login.' });
-  }
-};
-
-export const verify2FA = async (req, res) => {
-  const { email, otp } = req.body;
-
-  if (!email || !otp) {
-    return res.status(400).json({ message: 'Email and OTP are required.' });
-  }
-
-
-
-  try {
-    const partner = await Partner.findOne({ where: { email } });
-    if (!partner || !partner.mobileOtp || partner.mobileOtp !== hashOTP(otp) || new Date() > partner.otpExpiresAt) {
-      return res.status(400).json({ message: 'Invalid or expired OTP.' });
-    }
-    await partner.update({ mobileOtp: null, otpExpiresAt: null, is2FACompleted: true });
-    
-
-    return res.status(200).json({ message: 'Verification successful. You can now log in to complete your profile.' });
-  } catch (error) {
-    logger.error('Partner 2FA verification failed:', error);
-    res.status(500).json({ message: 'Server error during 2FA verification.' });
   }
 };
 
@@ -193,6 +160,24 @@ export const refresh = async (req, res) => {
   } catch (error) {
     logger.error('Partner refresh token failed:', error);
     res.status(500).json({ message: 'Server error during token refresh.' });
+  }
+};
+
+export const logout = async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith('Bearer ')) {
+      return res.status(401).json({ message: 'Refresh token is missing.' });
+    }
+    const token = authHeader.split(' ')[1];
+    const record = await PartnerRefreshToken.findOne({ where: { token } });
+    if (record) {
+      await record.destroy();
+    }
+    return res.status(200).json({ message: 'Logged out successfully.' });
+  } catch (error) {
+    logger.error('Partner logout failed:', error);
+    res.status(500).json({ message: 'Server error during logout.' });
   }
 };
 

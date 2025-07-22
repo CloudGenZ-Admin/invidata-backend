@@ -27,11 +27,11 @@ router.post(
     partnerController.login
 );
 
-router.post(
-    '/2fa/verify',
-    validate(partnerValidator.twoFaVerifySchema),
-    partnerController.verify2FA
-);
+// router.post(
+//     '/2fa/verify',
+//     validate(partnerValidator.twoFaVerifySchema),
+//     partnerController.verify2FA
+// );
 
 // @route   PUT /api/partners/complete-profile
 // @desc    Fill in remaining details after first login
@@ -42,5 +42,7 @@ router.put(
     validate(partnerValidator.completeProfileSchema),
     partnerController.completeProfile
 );
+
+router.post('/logout', partnerController.logout);
 
 export default router;

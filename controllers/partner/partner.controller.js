@@ -44,7 +44,6 @@ export const register = async (req, res) => {
       otpExpiresAt,
       isMobileVerified: false,
       isEmailVerified: false,
-      is2FACompleted: false
     });
     logger.info(`Saving emailOtp to DB: ${emailOtpRaw}`);
     logger.info(`Sending emailOtp: ${emailOtpRaw}`);
@@ -132,9 +131,10 @@ export const verify2FA = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
     await partner.update({ mobileOtp: null, otpExpiresAt: null, is2FACompleted: true });
-    const accessToken = generateAccessToken(partner);
-    const refreshToken = await createRefreshToken(partner.partnerID);
-    return res.status(200).json({ accessToken, refreshToken });
+    // const accessToken = generateAccessToken(partner);
+    // const refreshToken = await createRefreshToken(partner.partnerID);
+
+    return res.status(200).json({ message: 'You Can login Now' });
   } catch (error) {
     logger.error('Partner 2FA verification failed:', error);
     res.status(500).json({ message: 'Server error during 2FA verification.' });

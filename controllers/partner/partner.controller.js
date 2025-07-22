@@ -106,13 +106,14 @@ export const login = async (req, res) => {
     if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({ message: 'Account not fully verified. Please verify both your email and mobile number.' });
     }
+
     if (!partner.is2FACompleted) {
       // For dev: always use 123456 as OTP, hash and store it
       const otp = '123456';
       const hashedOTP = hashOTP(otp);
       await partner.update({ mobileOtp: hashedOTP, otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000) });
       logger.info(`2FA OTP for ${partner.mobileNumber}: 123456`);
-      return res.status(200).json({ message: 'A 2FA OTP has been sent to your mobile.', twoFA: true });
+      return res.status(200).json({ message: 'A one-time verification OTP has been sent to your mobile.', twoFA: true });
     }
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
@@ -131,10 +132,9 @@ export const verify2FA = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
     await partner.update({ mobileOtp: null, otpExpiresAt: null, is2FACompleted: true });
-    // const accessToken = generateAccessToken(partner);
-    // const refreshToken = await createRefreshToken(partner.partnerID);
+    
 
-    return res.status(200).json({ message: 'You Can login Now' });
+    return res.status(200).json({ message: 'Verification successful. You can now log in to complete your profile.' });
   } catch (error) {
     logger.error('Partner 2FA verification failed:', error);
     res.status(500).json({ message: 'Server error during 2FA verification.' });

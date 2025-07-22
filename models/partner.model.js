@@ -95,6 +95,11 @@ export default (sequelize) => {
     isProfileComplete: { // To track if they have filled the second form
         type: DataTypes.BOOLEAN,
         defaultValue: false
+    },
+    is2FACompleted: { 
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+        allowNull: false
     }
   }, {
     tableName: 'partner_partners',

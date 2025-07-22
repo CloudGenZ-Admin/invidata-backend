@@ -22,6 +22,11 @@ const createRefreshToken = async (partnerID) => {
 
 export const register = async (req, res) => {
   const { fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
+
+  if (!fullName || !mobileNumber || !email || !password || !altEmail || !whatsappNumber) {
+    return res.status(400).json({ message: 'Full name, mobile number, email, and password are required.' });
+  }
+
   try {
     const partnerExists = await Partner.findOne({ where: { email } });
     if (partnerExists) {
@@ -62,6 +67,12 @@ export const register = async (req, res) => {
 
 export const verifyOtp = async (req, res) => {
   const { email, otp } = req.body;
+  if (!email || !otp) {
+    return res.status(400).json({ message: 'Email and OTP are required.' });
+  }
+
+
+
   try {
     const partner = await Partner.findOne({ where: { email } });
     if (!partner) {
@@ -98,6 +109,12 @@ export const verifyOtp = async (req, res) => {
 
 export const login = async (req, res) => {
   const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required.' });
+  }
+
+
+
   try {
     const partner = await Partner.findOne({ where: { email } });
     if (!partner || !(await bcrypt.compare(password, partner.password))) {
@@ -126,6 +143,13 @@ export const login = async (req, res) => {
 
 export const verify2FA = async (req, res) => {
   const { email, otp } = req.body;
+
+  if (!email || !otp) {
+    return res.status(400).json({ message: 'Email and OTP are required.' });
+  }
+
+
+
   try {
     const partner = await Partner.findOne({ where: { email } });
     if (!partner || !partner.mobileOtp || partner.mobileOtp !== hashOTP(otp) || new Date() > partner.otpExpiresAt) {
@@ -176,6 +200,10 @@ export const completeProfile = async (req, res) => {
   
     const partnerId = req.partner.partnerID;
     const { companyName, businessType, gstNumber, panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode } = req.body;
+    // Validate required fields
+    if (!companyName || !businessType || !panNumber || !addressStreet || !addressCity || !addressState || !addressPincode  ) {
+        return res.status(400).json({ message: 'All fields are required to complete the profile.' });
+    }
 
     try {
         const partner = await Partner.findByPk(partnerId);

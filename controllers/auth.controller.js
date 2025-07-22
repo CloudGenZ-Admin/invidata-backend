@@ -48,6 +48,8 @@ export const register = async (req, res) => {
   let newUser = null;
   try {
     const { userFullname, userName, userEmail, userMobile, userPassword, address, referral } = req.body;
+    if (!userFullname || !userName || !userEmail || !userMobile || !userPassword ,!address ) {
+      return res.status(400).json({ message: 'Full name, username, email, mobile number, and password are required.' });}
 
     if (await User.findOne({ where: { userEmail } })) {
       return res.status(409).json({ message: 'A user with this email already exists.' });
@@ -94,6 +96,9 @@ export const register = async (req, res) => {
 export const verifySignupOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
+    if (!identifier || !otp) {
+      return res.status(400).json({ message: 'Identifier and OTP are required.' });}
+
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
     if (user.isVerified) return res.status(400).json({ message: 'Account already verified.' });
@@ -117,6 +122,11 @@ export const verifySignupOTP = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { identifier, password } = req.body;
+    if (!identifier || !password) {
+      return res.status(400).json({ message: 'Identifier and password are required.' });}
+
+
+
     const user = await findUserByIdentifier(identifier);
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
       return res.status(401).json({ message: 'Invalid credentials.' });
@@ -149,6 +159,12 @@ export const login = async (req, res) => {
 export const verify2FA = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
+
+
+    if (!identifier || !otp) {
+      return res.status(400).json({ message: 'Identifier and OTP are required.' });}
+
+
     const user = await findUserByIdentifier(identifier);
 
     // Always hash and compare OTP for 2FA (same as email OTP)
@@ -230,6 +246,9 @@ export const logout = async (req, res) => {
 export const resendSignupOTP = async (req, res) => {
   try {
     const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required.' });
+    }
     if (!email) return res.status(400).json({ message: 'Email is required.' });
     const user = await findUserByIdentifier(email);
     if (!user) return res.status(404).json({ message: 'User not found.' });

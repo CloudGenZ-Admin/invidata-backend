@@ -23,6 +23,11 @@ const envSchema = Joi.object({
   BREVO_USER: Joi.string().email().required(),
   BREVO_PASS: Joi.string().required(),
 
+  BREVO_API_KEY : Joi.string().required(),
+  BREVO_SENDER_EMAIL : Joi.string().email().required(),
+  BREVO_SENDER_NAME : Joi.string().required(),
+
+
 
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),

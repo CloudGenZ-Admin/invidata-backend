@@ -63,8 +63,8 @@ export const register = async (req, res) => {
     }
 
     const hashed = await bcrypt.hash(userPassword, 12);
-    // For dev: always use 123456 as OTP
-    const otp = '123456';
+    // Generate a real OTP
+    const otp = generateOTP();
     const hashedOTP = hashOTP(otp);
     console.log(req.body);
     
@@ -78,10 +78,11 @@ export const register = async (req, res) => {
       isVerified: false
     });
 
-    // Simulate sending OTP (always 123456)
-    // await sendOTPSMS(userMobile, otp); // Disabled for local/dev testing without SMS
-    // await sendOTPEmail(userEmail, otp); // Disabled for dev
-    logger.info(`Signup OTP for ${userEmail}: 123456`);
+    // Send OTP email using Brevo
+    await sendVerificationEmail(userEmail, otp);
+    // Optionally, you can also send SMS if needed
+    // await sendOTPSMS(userMobile, otp);
+    logger.info(`Signup OTP for ${userEmail}: ${otp} (sent via Brevo)`);
 
     return res.status(201).json({ message: 'User created. An OTP has been sent to your mobile and email for verification.' });
   } catch (err) {
@@ -98,18 +99,16 @@ export const verifySignupOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
     if (!identifier || !otp) {
-      return res.status(400).json({ message: 'Identifier and OTP are required.' });}
+      return res.status(400).json({ message: 'Identifier and OTP are required.' });
+    }
 
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
     if (user.isVerified) return res.status(400).json({ message: 'Account already verified.' });
 
-    // Accept 123456 as valid OTP for dev
-    if (otp !== '123456') {
-      const hashedOTP = hashOTP(otp);
-      if (user.otp !== hashedOTP || new Date() > user.otpExpiresAt) {
-        return res.status(400).json({ message: 'Invalid or expired OTP.' });
-      }
+    const hashedOTP = hashOTP(otp);
+    if (user.otp !== hashedOTP || new Date() > user.otpExpiresAt) {
+      return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
     await user.update({ isVerified: true, otp: null, otpExpiresAt: null });
     return res.status(200).json({ message: 'Verification successful. You can now log in.' });

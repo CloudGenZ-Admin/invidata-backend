@@ -17,7 +17,8 @@ const generateAccessToken = (user) => {
     logger.error('generateAccessToken: user.userID missing!', { user });
     throw new Error('User ID missing for access token');
   }
-  return jwt.sign({ userID: user.userID, userEmail: user.userEmail, userName: user.userName }, env.JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign({ userID: user.userID, userEmail: user.userEmail, userName: user.userName ,  emailVerified: user.userEmailOTPVerified ,  
+      mobileVerified: user.userMobileOTPVerified  }, env.JWT_SECRET, { expiresIn: '15m' });
 };
 
 const createRefreshToken = async (userID) => {

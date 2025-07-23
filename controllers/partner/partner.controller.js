@@ -10,7 +10,11 @@ const Partner = db.Partner;
 const PartnerRefreshToken = db.PartnerRefreshToken;
 
 const generateAccessToken = (partner) => {
-  return jwt.sign({ partnerID: partner.partnerID, email: partner.email }, env.JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign({ partnerID: partner.partnerID, email: partner.email ,
+
+      mobileVerified: partner.isMobileVerified ,
+      emailVerified: partner.isEmailVerified
+   }, env.JWT_SECRET, { expiresIn: '15m' });
 };
 
 const createRefreshToken = async (partnerID) => {

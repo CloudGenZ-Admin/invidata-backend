@@ -46,3 +46,19 @@ export const twoFaVerifySchema = Joi.object({
     'string.pattern.base': 'OTP must only contain numbers.'
   })
 }); 
+
+export const emailOtpSchema = Joi.object({
+  email: Joi.string().email().required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
+    'string.length': 'OTP must be 6 digits.',
+    'string.pattern.base': 'OTP must only contain numbers.'
+  })
+});
+
+export const mobileOtpSchema = Joi.object({
+  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
+    'string.length': 'OTP must be 6 digits.',
+    'string.pattern.base': 'OTP must only contain numbers.'
+  })
+});

@@ -161,7 +161,7 @@ export const verifyMobileOtp = async (req, res) => {
     const refreshToken = await createRefreshToken(partner.partnerID);
 
     return res.status(200).json({
-      message: '✅ Mobile verified. Signup complete.',
+      message: 'Mobile verified. Signup complete.',
       accessToken,
       refreshToken,
     });
@@ -230,7 +230,7 @@ export const login = async (req, res) => {
   try {
     const partner = await Partner.findOne({ where: { email } });
     if (!partner || !(await bcrypt.compare(password, partner.password)))
-      return res.status(401).json({ message: 'Invalid credentials.' });
+      return res.status(401).json({ message: 'Invalid credentials.',   });
 
     if (!partner.isEmailVerified)
       return res.status(403).json({ message: 'Email not verified. Please verify your email first.' });

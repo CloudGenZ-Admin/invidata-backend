@@ -28,7 +28,7 @@ logs
 
 #  Uploaded folder rules
 # Ignore everything inside uploaded/partners
-uploaded/partners/*
+uploads/partners/*
 
 # But keep the .gitkeep file so folder is tracked
-!uploaded/partners/.gitkeep
+!uploads/partners/.gitkeep

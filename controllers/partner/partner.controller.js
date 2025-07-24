@@ -298,7 +298,7 @@ export const completeProfile = async (req, res) => {
   const partnerId = req.partner.partnerID;
 
   try {
-    // 🔹 Disk space check
+    //  Disk space check
     try {
       await checkDiskSpace();
     } catch (diskErr) {
@@ -308,7 +308,7 @@ export const completeProfile = async (req, res) => {
         .json({ message: 'Disk space check failed. Try again later.' });
     }
 
-    // 🔹 Check if required files present
+    //  Check if required files present
     if (!req.files?.panFile || !req.files?.incorporationFile) {
       logger.error(
         `Partner ${partnerId} tried to complete profile without required documents.`
@@ -321,11 +321,11 @@ export const completeProfile = async (req, res) => {
     const panFileBuffer = req.files.panFile[0];
     const incFileBuffer = req.files.incorporationFile[0];
 
-    // 🔹 Save buffers to disk (temporary) for scanning
+    //  Save buffers to disk (temporary) for scanning
     const panPath = await saveFileFromMemory(panFileBuffer, partnerId);
     const incPath = await saveFileFromMemory(incFileBuffer, partnerId);
 
-    // 🔹 Magic byte scan
+    //  Magic byte scan
     try {
       await validateMagicBytes(panPath);
       await validateMagicBytes(incPath);
@@ -338,7 +338,7 @@ export const completeProfile = async (req, res) => {
         .json({ message: 'Invalid or malicious file detected.' });
     }
 
-    // 🔹 Start transaction
+    //  Start transaction
     const t = await db.sequelize.transaction();
     try {
       const partner = await Partner.findByPk(partnerId, { transaction: t });
@@ -380,7 +380,7 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      // 🔹 PAN document versioning
+      //  PAN document versioning
       const panPrev = await PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: 'PAN', isLatest: true },
         transaction: t,
@@ -402,7 +402,7 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      // 🔹 Incorporation document versioning
+      // Incorporation document versioning
       const incPrev = await PartnerDocument.findOne({
         where: {
           partnerID: partnerId,
@@ -435,7 +435,7 @@ export const completeProfile = async (req, res) => {
       await t.rollback();
       logger.error(`Transaction failed for Partner ${partnerId}`, err);
 
-      // 🔹 Orphan files cleanup
+      //  Orphan files cleanup
       await fs.unlink(panPath).catch((unlinkErr) => {
         logger.error(
           `Failed to delete orphan PAN file for Partner ${partnerId}`,

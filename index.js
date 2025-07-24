@@ -4,6 +4,9 @@ import helmet from 'helmet';
 import cors from 'cors';
 import db from './models/index.js';
 import logger from './utils/logger.js';
+
+import './jobs/cleanupCron.js'; 
+
 import authRoutes from './routes/auth.routes.js';
 import planRoutes from './routes/plan.routes.js';
 import subscriptionRoutes from './routes/subscription.routes.js';

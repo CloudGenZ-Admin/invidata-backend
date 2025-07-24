@@ -1,20 +1,34 @@
+import fs from 'fs'
+
+import { validateMagicBytes } from '../../storage/fileScanner.js';
+import { checkDiskSpace } from '../../storage/diskMonitor.js';
+
+const PartnerDocument = db.PartnerDocument;
+
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import db from '../../models/index.js';
 import { generateOTP, hashOTP } from '../../utils/otp.js';
 import { sendVerificationEmail } from '../../utils/sendEmail.js';
+import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
 import env from '../../config/env.js';
 
 const Partner = db.Partner;
 const PartnerRefreshToken = db.PartnerRefreshToken;
 
+/* -------------------- Helpers -------------------- */
 const generateAccessToken = (partner) => {
-  return jwt.sign({ partnerID: partner.partnerID, email: partner.email ,
-
-      mobileVerified: partner.isMobileVerified ,
-      emailVerified: partner.isEmailVerified
-   }, env.JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign(
+    {
+      partnerID: partner.partnerID,
+      email: partner.email,
+      emailVerified: partner.isEmailVerified,
+      mobileVerified: partner.isMobileVerified,
+    },
+    env.JWT_SECRET,
+    { expiresIn: '15m' }
+  );
 };
 
 const createRefreshToken = async (partnerID) => {
@@ -24,206 +38,373 @@ const createRefreshToken = async (partnerID) => {
   return token;
 };
 
+/* -------------------- Signup -------------------- */
 export const register = async (req, res) => {
-  const { fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
+  let newPartner = null;
   try {
-    const emailExists = await Partner.findOne({ where: { email } });
-    if (emailExists) {
-      return res.status(409).json({ message: 'A partner with this email already exists.' });
+    const { fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
+
+    // Validate required fields
+    if (!fullName || !mobileNumber || !email || !password) {
+      return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
     }
-    const mobileExists = await Partner.findOne({ where: { mobileNumber } });
-    if (mobileExists) {
-      return res.status(409).json({ message: 'A partner with this mobile number already exists.' });
+
+    // Uniqueness checks
+    if (await Partner.findOne({ where: { email } })) {
+      return res.status(409).json({ message: 'Email already registered.' });
     }
+    if (await Partner.findOne({ where: { mobileNumber } })) {
+      return res.status(409).json({ message: 'Mobile number already registered.' });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
-    const mobileOtp = hashOTP('123456'); // Always use 123456 for mobile 2FA, hashed
+
+    // Step 1: Generate Email OTP first
     const emailOtpRaw = generateOTP();
-    const emailOtp = hashOTP(emailOtpRaw);
-    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    const newPartner = await Partner.create({
+    const emailOtpHashed = hashOTP(emailOtpRaw);
+
+    newPartner = await Partner.create({
       fullName,
       mobileNumber,
       email,
-      password: hashedPassword,
       altEmail,
       whatsappNumber,
-      mobileOtp,
-      emailOtp,
-      otpExpiresAt,
-      isMobileVerified: false,
+      password: hashedPassword,
       isEmailVerified: false,
+      isMobileVerified: false,
+      emailOtp: emailOtpHashed,
+      mobileOtp: null,
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
-    logger.info(`Saving emailOtp to DB: ${emailOtpRaw}`);
-    logger.info(`Sending emailOtp: ${emailOtpRaw}`);
+
+    // Send email OTP
     await sendVerificationEmail(email, emailOtpRaw);
-    logger.info(`Partner Signup: Email OTP for ${email} is ${emailOtpRaw}`);
-    logger.info(`Partner Signup: Mobile OTP for ${mobileNumber} is 123456`);
-    res.status(201).json({
-      message: 'Registration successful. Please check your email and mobile for OTPs to verify your account.',
+    logger.info(`Signup Partner Email OTP for ${email}: ${emailOtpRaw}`);
+
+    return res.status(201).json({
+      message: '✅ Partner registered. Email OTP sent. Please verify your email first.',
+      nextStep: 'EMAIL_VERIFICATION',
       partnerId: newPartner.partnerID
     });
-  } catch (error) {
-    logger.error('Partner registration failed:', error);
-    res.status(500).json({ message: 'Server error during registration.' });
+  } catch (err) {
+    logger.error('Partner register error:', err);
+    if (newPartner) {
+      // rollback if error after creation
+      await Partner.destroy({ where: { partnerID: newPartner.partnerID } });
+    }
+    res.status(500).json({ message: 'Registration failed.' });
   }
 };
 
-export const verifyOtp = async (req, res) => {
-  const { email, otp } = req.body;
-  if (!email || !otp) {
-    return res.status(400).json({ message: 'Email and OTP are required.' });
-  }
 
-
-
+/* -------------------- Verify Email OTP -------------------- */
+export const verifyEmailOtp = async (req, res) => {
   try {
+    const { email, otp } = req.body;
+    if (!email || !otp)
+      return res.status(400).json({ message: 'Email and OTP are required.' });
+
     const partner = await Partner.findOne({ where: { email } });
-    if (!partner) {
-      return res.status(404).json({ message: 'Partner not found.' });
-    }
-    if (new Date() > partner.otpExpiresAt) {
-      return res.status(400).json({ message: 'OTP has expired. Please request a new one.' });
-    }
-    let verified = false;
-    if (partner.emailOtp && !partner.isEmailVerified && partner.emailOtp === hashOTP(otp)) {
-      await partner.update({ isEmailVerified: true, emailOtp: null });
-      verified = true;
-    }
-    if (partner.mobileOtp && !partner.isMobileVerified && partner.mobileOtp === hashOTP(otp)) {
-      await partner.update({ isMobileVerified: true, mobileOtp: null });
-      verified = true;
-    }
-    if (!verified) {
-      return res.status(400).json({ message: 'Invalid OTP.' });
-    }
-    const updatedPartner = await Partner.findByPk(partner.partnerID);
-    if (updatedPartner.isEmailVerified && updatedPartner.isMobileVerified) {
-      await updatedPartner.update({ otpExpiresAt: null });
-      return res.status(200).json({ message: 'Account successfully verified! You can now log in.' });
-    } else {
-      const nextVerification = updatedPartner.isEmailVerified ? 'mobile' : 'email';
-      return res.status(200).json({ message: `Verification successful. Please verify your ${nextVerification} now.` });
-    }
-  } catch (error) {
-    logger.error('OTP verification failed:', error);
-    res.status(500).json({ message: 'Server error during OTP verification.' });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+    if (partner.isEmailVerified) return res.status(400).json({ message: 'Email already verified.' });
+
+    if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
+
+    if (partner.emailOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
+
+    // mark email verified
+    await partner.update({ isEmailVerified: true, emailOtp: null });
+
+    // now generate & send mobile OTP
+    const mobileOtpRaw = generateOTP();
+    await partner.update({
+      mobileOtp: hashOTP(mobileOtpRaw),
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    await sendOTPSMS(partner.mobileNumber, mobileOtpRaw);
+    logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
+
+    return res.status(200).json({
+      message: '✅ Email verified. Mobile OTP sent. Please verify your mobile.',
+      nextStep: 'MOBILE_VERIFICATION',
+    });
+  } catch (err) {
+    logger.error('Verify Email OTP error:', err);
+    res.status(500).json({ message: 'Verification failed.' });
   }
 };
 
-export const login = async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ message: 'Email and password are required.' });
-  }
 
-
-
+/* -------------------- Verify Mobile OTP -------------------- */
+export const verifyMobileOtp = async (req, res) => {
   try {
-    const partner = await Partner.findOne({ where: { email } });
-    if (!partner || !(await bcrypt.compare(password, partner.password))) {
-      return res.status(401).json({ message: 'Invalid email or password.' });
-    }
-    if (!partner.isEmailVerified || !partner.isMobileVerified) {
-      return res.status(403).json({ message: 'Account not fully verified. Please verify both your email and mobile number.' });
-    }
-    // No 2FA OTP step here!
+    const { mobileNumber, otp } = req.body;
+    if (!mobileNumber || !otp)
+      return res.status(400).json({ message: 'Mobile and OTP are required.' });
+
+    const partner = await Partner.findOne({ where: { mobileNumber } });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+    if (partner.isMobileVerified) return res.status(400).json({ message: 'Mobile already verified.' });
+
+    if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
+
+    if (partner.mobileOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
+
+    await partner.update({
+      isMobileVerified: true,
+      mobileOtp: null,
+      otpExpiresAt: null,
+    });
+
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
-    return res.status(200).json({ accessToken, refreshToken });
-  } catch (error) {
-    logger.error('Partner login failed:', error);
-    res.status(500).json({ message: 'Server error during login.' });
+
+    return res.status(200).json({
+      message: '✅ Mobile verified. Signup complete.',
+      accessToken,
+      refreshToken,
+    });
+  } catch (err) {
+    logger.error('Verify Mobile OTP error:', err);
+    res.status(500).json({ message: 'Verification failed.' });
   }
 };
 
+
+/* -------------------- Resend OTP -------------------- */
+export const resendEmailOtp = async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ message: 'Email is required.' });
+
+  try {
+    const partner = await Partner.findOne({ where: { email } });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    if (partner.isEmailVerified)
+      return res.status(400).json({ message: 'Email already verified.' });
+
+    const otp = generateOTP();
+    await partner.update({
+      emailOtp: hashOTP(otp),
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    await sendVerificationEmail(email, otp);
+    res.status(200).json({ message: 'New email OTP sent.' });
+  } catch (err) {
+    logger.error('Resend Email OTP error:', err);
+    res.status(500).json({ message: 'Resend failed.' });
+  }
+};
+
+export const resendMobileOtp = async (req, res) => {
+  const { mobileNumber } = req.body;
+  if (!mobileNumber) return res.status(400).json({ message: 'Mobile number is required.' });
+
+  try {
+    const partner = await Partner.findOne({ where: { mobileNumber } });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    if (partner.isMobileVerified)
+      return res.status(400).json({ message: 'Mobile already verified.' });
+
+    const otp = generateOTP();
+    await partner.update({
+      mobileOtp: hashOTP(otp),
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+    await sendOTPSMS(mobileNumber, otp);
+    res.status(200).json({ message: 'New mobile OTP sent.' });
+  } catch (err) {
+    logger.error('Resend Mobile OTP error:', err);
+    res.status(500).json({ message: 'Resend failed.' });
+  }
+};
+
+/* -------------------- Login -------------------- */
+export const login = async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password)
+    return res.status(400).json({ message: 'Email and password are required.' });
+
+  try {
+    const partner = await Partner.findOne({ where: { email } });
+    if (!partner || !(await bcrypt.compare(password, partner.password)))
+      return res.status(401).json({ message: 'Invalid credentials.' });
+
+    if (!partner.isEmailVerified)
+      return res.status(403).json({ message: 'Email not verified. Please verify your email first.' });
+
+    if (!partner.isMobileVerified)
+      return res.status(403).json({ message: 'Mobile not verified. Please verify your mobile number.' });
+
+    const accessToken = generateAccessToken(partner);
+    const refreshToken = await createRefreshToken(partner.partnerID);
+    res.status(200).json({ accessToken, refreshToken });
+  } catch (err) {
+    logger.error('Partner login error:', err);
+    res.status(500).json({ message: 'Login failed.' });
+  }
+};
+
+/* -------------------- Refresh & Logout -------------------- */
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'Refresh token is missing.' });
-    }
+    if (!authHeader?.startsWith('Bearer '))
+      return res.status(401).json({ message: 'Refresh token missing.' });
+
     const token = authHeader.split(' ')[1];
     const record = await PartnerRefreshToken.findOne({ where: { token } });
-    if (!record) {
-      return res.status(403).json({ message: 'Invalid refresh token.' });
-    }
+    if (!record) return res.status(403).json({ message: 'Invalid refresh token.' });
+
     if (new Date() > record.expiresAt) {
       await record.destroy();
-      return res.status(403).json({ message: 'Refresh token expired. Please log in again.' });
+      return res.status(403).json({ message: 'Refresh token expired. Please login again.' });
     }
+
     const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
     const partner = await Partner.findByPk(decoded.partnerID);
-    if (!partner) {
-      return res.status(403).json({ message: 'Partner associated with this token not found.' });
-    }
-    // Token Rotation: Delete old token and issue new ones
+    if (!partner) return res.status(403).json({ message: 'Partner not found.' });
+
     await record.destroy();
-    const accessToken = generateAccessToken(partner);
-    const refreshToken = await createRefreshToken(partner.partnerID);
-    return res.status(200).json({ accessToken, refreshToken });
-  } catch (error) {
-    logger.error('Partner refresh token failed:', error);
-    res.status(500).json({ message: 'Server error during token refresh.' });
+    const newAccessToken = generateAccessToken(partner);
+    const newRefreshToken = await createRefreshToken(partner.partnerID);
+
+    res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+  } catch (err) {
+    logger.error('Partner refresh error:', err);
+    res.status(500).json({ message: 'Refresh failed.' });
   }
 };
 
 export const logout = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
-      return res.status(401).json({ message: 'Refresh token is missing.' });
+    if (authHeader?.startsWith('Bearer ')) {
+      const token = authHeader.split(' ')[1];
+      await PartnerRefreshToken.destroy({ where: { token } });
     }
-    const token = authHeader.split(' ')[1];
-    const record = await PartnerRefreshToken.findOne({ where: { token } });
-    if (record) {
-      await record.destroy();
-    }
-    return res.status(200).json({ message: 'Logged out successfully.' });
-  } catch (error) {
-    logger.error('Partner logout failed:', error);
-    res.status(500).json({ message: 'Server error during logout.' });
+    res.status(200).json({ message: 'Logged out successfully.' });
+  } catch (err) {
+    logger.error('Partner logout error:', err);
+    res.status(500).json({ message: 'Logout failed.' });
   }
 };
 
+
+
 export const completeProfile = async (req, res) => {
-  
-    const partnerId = req.partner.partnerID;
-    const { companyName, businessType, gstNumber, panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode } = req.body;
-    // Validate required fields
-    if (!companyName || !businessType || !panNumber || !addressStreet || !addressCity || !addressState || !addressPincode  ) {
-        return res.status(400).json({ message: 'All fields are required to complete the profile.' });
-    }
-
+  try {
+    // Check disk space
     try {
-        const partner = await Partner.findByPk(partnerId);
-        if (!partner) {
-            return res.status(404).json({ message: 'Partner not found.' });
-        }
-
-        if (partner.isProfileComplete) {
-            return res.status(400).json({ message: 'Profile has already been completed.' });
-        }
-
-        await partner.update({
-            companyName,
-            businessType,
-            gstNumber,
-            panNumber,
-            companyWebsite,
-            addressStreet,
-            addressCity,
-            addressState,
-            addressPincode,
-            isProfileComplete: true, 
-            status: 'Pending'
-        });
-
-        res.status(200).json({
-            message: 'Profile completed successfully. Your application is now pending approval.'
-        });
-
-    } catch (error) {
-        logger.error('Profile completion failed:', error);
-        res.status(500).json({ message: 'Server error during profile completion.' });
+      await checkDiskSpace();
+    } catch (diskErr) {
+      logger.error('Disk space check failed', diskErr);
+      return res.status(500).json({ message: 'Disk space check failed. Try again later.' });
     }
+
+    const partnerId = req.partner.partnerID;
+    const {
+      companyName, businessType, gstNumber, panNumber,
+      companyWebsite, addressStreet, addressCity, addressState, addressPincode
+    } = req.body;
+
+    if (!req.files?.panFile || !req.files?.incorporationFile) {
+      logger.error(`Partner ${partnerId} tried to complete profile without required documents.`);
+      return res.status(400).json({ message: 'PAN aur Incorporation file required.' });
+    }
+ 
+       const t = await db.sequelize.transaction();
+    try {
+      const partner = await Partner.findByPk(partnerId, { transaction: t });
+      if (!partner) {
+        logger.error(`Partner not found for ID: ${partnerId}`);
+        throw new Error('Partner not found.');
+      }
+      if (partner.isProfileComplete) {
+        logger.error(`Partner ${partnerId} tried to complete profile twice.`);
+        throw new Error('Profile already completed.');
+      }
+
+      // Magic byte scan for security
+      try {
+        await validateMagicBytes(req.files.panFile[0].path);
+        await validateMagicBytes(req.files.incorporationFile[0].path);
+      } catch (scanErr) {
+        logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
+        throw new Error('Invalid or malicious file detected.');
+      }
+
+      // Update partner profile
+      await partner.update({
+        companyName, businessType, gstNumber, panNumber,
+        companyWebsite, addressStreet, addressCity, addressState, addressPincode,
+        isProfileComplete: true, status: 'Pending'
+      }, { transaction: t });
+
+      // Handle PAN document with versioning
+      const panDocPrev = await PartnerDocument.findOne({
+        where: { partnerID: partnerId, documentType: 'PAN', isLatest: true },
+        transaction: t
+      });
+      if (panDocPrev) {
+        await panDocPrev.update({ isLatest: false }, { transaction: t });
+      }
+      const panVersion = panDocPrev ? panDocPrev.version + 1 : 1;
+      await PartnerDocument.create({
+        partnerID: partnerId,
+        documentType: 'PAN',
+        filePath: req.files.panFile[0].path,
+        fileOriginalName: req.files.panFile[0].originalname,
+        fileMimeType: req.files.panFile[0].mimetype,
+        version: panVersion,
+        isLatest: true
+      }, { transaction: t });
+
+      // Handle Incorporation document with versioning
+      const incDocPrev = await PartnerDocument.findOne({
+        where: { partnerID: partnerId, documentType: 'INCORPORATION', isLatest: true },
+        transaction: t
+      });
+      if (incDocPrev) {
+        await incDocPrev.update({ isLatest: false }, { transaction: t });
+      }
+      const incVersion = incDocPrev ? incDocPrev.version + 1 : 1;
+      await PartnerDocument.create({
+        partnerID: partnerId,
+        documentType: 'INCORPORATION',
+        filePath: req.files.incorporationFile[0].path,
+        fileOriginalName: req.files.incorporationFile[0].originalname,
+        fileMimeType: req.files.incorporationFile[0].mimetype,
+        version: incVersion,
+        isLatest: true
+      }, { transaction: t });
+
+      await t.commit();
+      logger.info(`Partner ${partnerId} profile completed successfully.`);
+      return res.status(200).json({ message: 'Profile completed successfully.' });
+
+    } catch (err) {
+      await t.rollback();
+      logger.error(`Transaction failed for Partner ${partnerId}`, err);
+
+      // Cleanup orphan files
+      if (req.files?.panFile) {
+        await fs.unlink(req.files.panFile[0].path).catch(unlinkErr => {
+          logger.error(`Failed to delete orphan PAN file for Partner ${partnerId}`, unlinkErr);
+        });
+      }
+      if (req.files?.incorporationFile) {
+        await fs.unlink(req.files.incorporationFile[0].path).catch(unlinkErr => {
+          logger.error(`Failed to delete orphan Incorporation file for Partner ${partnerId}`, unlinkErr);
+        });
+      }
+
+      return res.status(500).json({ message: err.message });
+    }
+
+  } catch (outerErr) {
+    logger.error('Outer error in completeProfile', outerErr);
+    return res.status(500).json({ message: outerErr.message });
+  }
 };

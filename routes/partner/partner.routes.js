@@ -1,31 +1,24 @@
 import express from 'express';
-import * as partnerController from '../../controllers/partner/partner.controller.js';
+import * as partnerAuth from '../../controllers/partner/partner.controller.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { protectPartner } from '../../middlewares/auth.middleware.js';
 import * as partnerValidator from '../../validators/partner.validator.js';
 
+import { partnerUpload } from '../../storage/partnerStorage.js';
+
+
 const router = express.Router();
 
 
-router.post(
-    '/register',
-    validate(partnerValidator.registerSchema),
-    partnerController.register
-);
+router.post('/register', validate(partnerValidator.registerSchema), partnerAuth.register);
+router.post('/verify-email-otp', validate(partnerValidator.emailOtpSchema), partnerAuth.verifyEmailOtp);
+router.post('/verify-mobile-otp', validate(partnerValidator.mobileOtpSchema), partnerAuth.verifyMobileOtp);
+router.post('/resend-email-otp', partnerAuth.resendEmailOtp);
+router.post('/resend-mobile-otp', partnerAuth.resendMobileOtp);
+router.post('/login', validate(partnerValidator.loginSchema), partnerAuth.login);
+router.post('/refresh', partnerAuth.refresh);
+router.post('/logout', partnerAuth.logout);
 
-
-router.post(
-    '/verify-otp',
-    validate(partnerValidator.otpVerifySchema),
-    partnerController.verifyOtp
-);
-
-
-router.post(
-    '/login',
-    validate(partnerValidator.loginSchema),
-    partnerController.login
-);
 
 // router.post(
 //     '/2fa/verify',
@@ -37,12 +30,11 @@ router.post(
 // @desc    Fill in remaining details after first login
 // @access  Private (Partner must be logged in)
 router.put(
-    '/complete-profile',
-    protectPartner, // Middleware to ensure partner is logged in
-    validate(partnerValidator.completeProfileSchema),
-    partnerController.completeProfile
+  '/complete-profile',
+  protectPartner,
+  partnerUpload,
+  validate(partnerValidator.completeProfileSchema),
+  partnerAuth.completeProfile
 );
-
-router.post('/logout', partnerController.logout);
 
 export default router;

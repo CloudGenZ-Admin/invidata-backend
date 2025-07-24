@@ -2,6 +2,7 @@ import fs from 'fs'
 
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
+import { saveFileFromMemory } from '../../storage/fileUtils.js';
 
 const PartnerDocument = db.PartnerDocument;
 
@@ -82,7 +83,7 @@ export const register = async (req, res) => {
     logger.info(`Signup Partner Email OTP for ${email}: ${emailOtpRaw}`);
 
     return res.status(201).json({
-      message: '✅ Partner registered. Email OTP sent. Please verify your email first.',
+      message: 'Partner registered. Email OTP sent. Please verify your email first.',
       nextStep: 'EMAIL_VERIFICATION',
       partnerId: newPartner.partnerID
     });
@@ -125,7 +126,7 @@ export const verifyEmailOtp = async (req, res) => {
     logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
 
     return res.status(200).json({
-      message: '✅ Email verified. Mobile OTP sent. Please verify your mobile.',
+      message: ' Email verified. Mobile OTP sent. Please verify your mobile.',
       nextStep: 'MOBILE_VERIFICATION',
     });
   } catch (err) {
@@ -294,8 +295,10 @@ export const logout = async (req, res) => {
 
 
 export const completeProfile = async (req, res) => {
+  const partnerId = req.partner.partnerID;
+
   try {
-    // Check disk space
+    //  Disk space check
     try {
       await checkDiskSpace();
     } catch (diskErr) {
@@ -303,18 +306,32 @@ export const completeProfile = async (req, res) => {
       return res.status(500).json({ message: 'Disk space check failed. Try again later.' });
     }
 
-    const partnerId = req.partner.partnerID;
-    const {
-      companyName, businessType, gstNumber, panNumber,
-      companyWebsite, addressStreet, addressCity, addressState, addressPincode
-    } = req.body;
-
+    
     if (!req.files?.panFile || !req.files?.incorporationFile) {
       logger.error(`Partner ${partnerId} tried to complete profile without required documents.`);
       return res.status(400).json({ message: 'PAN aur Incorporation file required.' });
     }
- 
-       const t = await db.sequelize.transaction();
+
+    const panFileBuffer = req.files.panFile[0];
+    const incFileBuffer = req.files.incorporationFile[0];
+
+    //  Save buffers to disk (temporary) for scanning
+    const panPath = await saveFileFromMemory(panFileBuffer, partnerId);
+    const incPath = await saveFileFromMemory(incFileBuffer, partnerId);
+
+    //  Magic byte scan
+    try {
+      await validateMagicBytes(panPath);
+      await validateMagicBytes(incPath);
+    } catch (scanErr) {
+      logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
+      await fs.unlink(panPath).catch(() => {});
+      await fs.unlink(incPath).catch(() => {});
+      return res.status(400).json({ message: 'Invalid or malicious file detected.' });
+    }
+
+    //  Start transaction
+    const t = await db.sequelize.transaction();
     try {
       const partner = await Partner.findByPk(partnerId, { transaction: t });
       if (!partner) {
@@ -326,56 +343,59 @@ export const completeProfile = async (req, res) => {
         throw new Error('Profile already completed.');
       }
 
-      // Magic byte scan for security
-      try {
-        await validateMagicBytes(req.files.panFile[0].path);
-        await validateMagicBytes(req.files.incorporationFile[0].path);
-      } catch (scanErr) {
-        logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
-        throw new Error('Invalid or malicious file detected.');
-      }
-
-      // Update partner profile
-      await partner.update({
+      const {
         companyName, businessType, gstNumber, panNumber,
-        companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-        isProfileComplete: true, status: 'Pending'
+        companyWebsite, addressStreet, addressCity, addressState, addressPincode
+      } = req.body;
+
+      await partner.update({
+        companyName,
+        businessType,
+        gstNumber,
+        panNumber,
+        companyWebsite,
+        addressStreet,
+        addressCity,
+        addressState,
+        addressPincode,
+        isProfileComplete: true,
+        status: 'Pending'
       }, { transaction: t });
 
-      // Handle PAN document with versioning
-      const panDocPrev = await PartnerDocument.findOne({
+      //  PAN document versioning
+      const panPrev = await PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: 'PAN', isLatest: true },
         transaction: t
       });
-      if (panDocPrev) {
-        await panDocPrev.update({ isLatest: false }, { transaction: t });
+      if (panPrev) {
+        await panPrev.update({ isLatest: false }, { transaction: t });
       }
-      const panVersion = panDocPrev ? panDocPrev.version + 1 : 1;
+      const panVersion = panPrev ? panPrev.version + 1 : 1;
       await PartnerDocument.create({
         partnerID: partnerId,
         documentType: 'PAN',
-        filePath: req.files.panFile[0].path,
-        fileOriginalName: req.files.panFile[0].originalname,
-        fileMimeType: req.files.panFile[0].mimetype,
+        filePath: panPath,
+        fileOriginalName: panFileBuffer.originalname,
+        fileMimeType: panFileBuffer.mimetype,
         version: panVersion,
         isLatest: true
       }, { transaction: t });
 
-      // Handle Incorporation document with versioning
-      const incDocPrev = await PartnerDocument.findOne({
+      //  Incorporation document versioning
+      const incPrev = await PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: 'INCORPORATION', isLatest: true },
         transaction: t
       });
-      if (incDocPrev) {
-        await incDocPrev.update({ isLatest: false }, { transaction: t });
+      if (incPrev) {
+        await incPrev.update({ isLatest: false }, { transaction: t });
       }
-      const incVersion = incDocPrev ? incDocPrev.version + 1 : 1;
+      const incVersion = incPrev ? incPrev.version + 1 : 1;
       await PartnerDocument.create({
         partnerID: partnerId,
         documentType: 'INCORPORATION',
-        filePath: req.files.incorporationFile[0].path,
-        fileOriginalName: req.files.incorporationFile[0].originalname,
-        fileMimeType: req.files.incorporationFile[0].mimetype,
+        filePath: incPath,
+        fileOriginalName: incFileBuffer.originalname,
+        fileMimeType: incFileBuffer.mimetype,
         version: incVersion,
         isLatest: true
       }, { transaction: t });
@@ -388,17 +408,13 @@ export const completeProfile = async (req, res) => {
       await t.rollback();
       logger.error(`Transaction failed for Partner ${partnerId}`, err);
 
-      // Cleanup orphan files
-      if (req.files?.panFile) {
-        await fs.unlink(req.files.panFile[0].path).catch(unlinkErr => {
-          logger.error(`Failed to delete orphan PAN file for Partner ${partnerId}`, unlinkErr);
-        });
-      }
-      if (req.files?.incorporationFile) {
-        await fs.unlink(req.files.incorporationFile[0].path).catch(unlinkErr => {
-          logger.error(`Failed to delete orphan Incorporation file for Partner ${partnerId}`, unlinkErr);
-        });
-      }
+      // Orphan files cleanup
+      await fs.unlink(panPath).catch(unlinkErr => {
+        logger.error(`Failed to delete orphan PAN file for Partner ${partnerId}`, unlinkErr);
+      });
+      await fs.unlink(incPath).catch(unlinkErr => {
+        logger.error(`Failed to delete orphan INC file for Partner ${partnerId}`, unlinkErr);
+      });
 
       return res.status(500).json({ message: err.message });
     }

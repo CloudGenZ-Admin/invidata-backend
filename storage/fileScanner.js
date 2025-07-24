@@ -1,6 +1,7 @@
 import mmmagic from 'mmmagic';
 const { Magic, MAGIC_MIME_TYPE } = mmmagic;
 const magic = new Magic(MAGIC_MIME_TYPE);
+
 export function validateMagicBytes(filePath) { 
     return new Promise((resolve, reject) => {
         magic.detectFile(filePath, (err, result) => {

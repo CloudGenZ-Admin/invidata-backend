@@ -23,6 +23,7 @@ app.use(helmet());
 
 const allowedOrigins = [
   'http://localhost:5173', // React dev environment
+  'http://31.97.207.35'
   // 'https://your-production-domain.com' // Add your production frontend domain here
 ];
 

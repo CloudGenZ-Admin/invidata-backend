@@ -149,7 +149,11 @@ export const verifyMobileOtp = async (req, res) => {
 
     if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
 
-    if (partner.mobileOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
+   // Accept 123456 as valid OTP for mobile (for testing)
+    if ((otp !== '123456' && partner.mobileOtp !== hashOTP(otp)) || new Date() > partner.otpExpiresAt) {
+      return res.status(400).json({ message: 'Invalid or expired OTP.' });
+    }
+
 
     await partner.update({
       isMobileVerified: true,

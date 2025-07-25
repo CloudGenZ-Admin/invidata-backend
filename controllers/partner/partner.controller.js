@@ -226,29 +226,27 @@ export const resendMobileOtp = async (req, res) => {
 
 /* -------------------- Login -------------------- */
 export const login = async (req, res) => {
-  const { email, password } = req.body;
+  const { identifier, password } = req.body;
 
   //  Basic validation
-  if (!email || !password) {
-    logger.info({
-      status: 400,
-      message: 'Email and password are required.',
-      email
-    });
-    return res.status(400).json({ message: 'Email and password are required.' });
+  if (!identifier || !password) {
+    return res.status(400).json({ message: 'Identifier (email / mobile / fullName) and password are required.' });
   }
 
   try {
-    // Find partner by email
-    const partner = await Partner.findOne({ where: { email } });
+    // Find partner by email OR mobileNumber OR fullName
+    const partner = await Partner.findOne({
+      where: {
+        [Op.or]: [
+          { email: identifier },
+          { mobileNumber: identifier },
+          { fullName: identifier }
+        ]
+      }
+    });
 
-    //  Check credentials
+    //  Credentials check
     if (!partner || !(await bcrypt.compare(password, partner.password))) {
-      logger.info({
-        status: 401,
-        message: 'Invalid credentials.',
-        email
-      });
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
@@ -259,14 +257,7 @@ export const login = async (req, res) => {
         emailOtp: hashOTP(otp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
-
       await sendVerificationEmail(partner.email, otp);
-      logger.info({
-        status: 403,
-        message: `Email not verified. OTP sent to ${partner.email}`,
-        partnerId: partner.partnerID
-      });
-
       return res.status(403).json({
         message: 'Email not verified. OTP sent to your email.',
         nextStep: 'EMAIL_VERIFICATION'
@@ -280,29 +271,16 @@ export const login = async (req, res) => {
         mobileOtp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
-
       await sendOTPSMS(partner.mobileNumber, mobOtp);
-      logger.info({
-        status: 403,
-        message: `Mobile not verified. OTP sent to ${partner.mobileNumber}`,
-        partnerId: partner.partnerID
-      });
-
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
         nextStep: 'MOBILE_VERIFICATION'
       });
     }
 
-    //  Both verified, issue tokens
+    //  Both verified
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
-
-    logger.info({
-      status: 200,
-      message: 'Login successful.',
-      partnerId: partner.partnerID
-    });
 
     return res.status(200).json({
       message: 'Login successful.',
@@ -311,7 +289,7 @@ export const login = async (req, res) => {
     });
 
   } catch (err) {
-    logger.error('Partner login error:', err);
+    console.error('Partner login error:', err);
     return res.status(500).json({ message: 'Login failed.' });
   }
 };

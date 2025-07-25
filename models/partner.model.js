@@ -10,7 +10,8 @@ export default (sequelize) => {
     },
     fullName: {
       type: DataTypes.STRING(150),
-      allowNull: false
+      allowNull: false,
+      unique: true
     },
     mobileNumber: {
       type: DataTypes.STRING(20),

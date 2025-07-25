@@ -26,9 +26,9 @@ export default (sequelize) => {
         isEmail: true
       }
     },
-    password: { 
-        type: DataTypes.STRING(255),
-        allowNull: false
+    password: {
+      type: DataTypes.STRING(255),
+      allowNull: false
     },
     altEmail: {
       type: DataTypes.STRING(150),
@@ -77,31 +77,41 @@ export default (sequelize) => {
     },
     // --- Verification & Profile Status Fields ---
     mobileOtp: {
-        type: DataTypes.STRING,
+      type: DataTypes.STRING,
     },
     emailOtp: {
-        type: DataTypes.STRING,
+      type: DataTypes.STRING,
     },
     otpExpiresAt: {
-        type: DataTypes.DATE,
+      type: DataTypes.DATE,
     },
     isMobileVerified: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: false
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     },
     isEmailVerified: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: false
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     },
     isProfileComplete: { // To track if they have filled the second form
-        type: DataTypes.BOOLEAN,
-        defaultValue: false
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     },
-    is2FACompleted: { 
-        type: DataTypes.BOOLEAN,
-        defaultValue: false,
-        allowNull: false
-    }
+    is2FACompleted: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      allowNull: false
+    },
+    
+    lastRequestIP: {
+      type: DataTypes.STRING(45), 
+      allowNull: true
+    },
+    lastRequestUA: {
+      type: DataTypes.STRING(255),
+      allowNull: true
+    },
+
   }, {
     tableName: 'partner_partners',
     timestamps: true, // `createdAt` and `updatedAt`

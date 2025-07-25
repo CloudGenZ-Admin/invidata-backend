@@ -302,6 +302,95 @@ export const login = async (req, res) => {
   }
 };
 
+/* ------------------ REQ-OTP-LOGIN ------------------ */
+export const requestLoginOtp = async (req, res) => {
+  try {
+    const { identifier } = req.body;
+    const partner = await Partner.findOne({
+      where: {
+        [Op.or]: [
+          { email: identifier },
+          { mobileNumber: identifier },
+          { fullName: identifier },
+        ],
+      },
+    });
+    if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    // Generate OTP
+    const otpRaw = generateOTP();
+    const hashedOtp = hashOTP(otpRaw);
+
+    await partner.update({
+      emailOtp: hashedOtp,
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      lastRequestIP: req.ip,
+      lastRequestUA: req.headers["user-agent"],
+    });
+
+    // Send on email
+    await sendVerificationEmail(partner.email, otpRaw);
+    logger.info(`Partner login OTP for ${partner.email}: ${otpRaw}`);
+
+    return res.status(200).json({
+      message: "OTP sent to registered email.",
+      nextStep: "OTP_VERIFICATION",
+    });
+  } catch (err) {
+    logger.error("requestLoginOtp error:", err);
+    return res.status(500).json({ message: "Failed to send OTP." });
+  }
+};
+
+/* ------------------ LOGIN-OTP ------------------------- */
+export const verifyLoginOtp = async (req, res) => {
+  try {
+    const { identifier, otp } = req.body;
+    const partner = await Partner.findOne({
+      where: {
+        [Op.or]: [
+          { email: identifier },
+          { mobileNumber: identifier },
+          { fullName: identifier },
+        ],
+      },
+    });
+    if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    if (!partner.emailOtp || !partner.otpExpiresAt)
+      return res.status(400).json({ message: "No OTP generated." });
+
+    // OTP expired
+    if (new Date() > partner.otpExpiresAt)
+      return res.status(400).json({ message: "OTP expired." });
+
+    // Check OTP
+    if (partner.emailOtp !== hashOTP(otp))
+      return res.status(400).json({ message: "Invalid OTP." });
+
+    // ✅ OTP matched -> single use
+    await partner.update({
+      emailOtp: null,
+      otpExpiresAt: null,
+      lastRequestIP: null,
+      lastRequestUA: null,
+    });
+
+    // Tokens
+    const accessToken = generateAccessToken(partner);
+    const refreshToken = await createRefreshToken(partner.partnerID);
+
+    return res.status(200).json({
+      message: "Login successful via OTP.",
+      accessToken,
+      refreshToken,
+    });
+  } catch (err) {
+    logger.error("verifyLoginOtp error:", err);
+    return res.status(500).json({ message: "Login via OTP failed." });
+  }
+};
+
 
 /* -------------------- Refresh & Logout -------------------- */
 export const refresh = async (req, res) => {

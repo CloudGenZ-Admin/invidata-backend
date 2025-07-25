@@ -68,3 +68,19 @@ export const mobileOtpSchema = Joi.object({
     'string.pattern.base': 'OTP must only contain numbers.'
   })
 });
+
+
+
+export const loginOtpRequestSchema = Joi.object({
+  identifier: Joi.string().required().messages({
+    "any.required": "Email/Mobile/Name is required"
+  })
+});
+
+export const loginOtpVerifySchema = Joi.object({
+  identifier: Joi.string().required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
+    "string.length": "OTP must be 6 digits",
+    "string.pattern.base": "OTP must contain only digits"
+  })
+});

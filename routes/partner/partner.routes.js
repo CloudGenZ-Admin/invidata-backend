@@ -21,6 +21,21 @@ router.post('/logout', partnerAuth.logout);
 router.get('/me', protectPartner, partnerAuth.getMe);
 
 
+router.post(
+  "/login/request-otp",
+  loginRateLimiter,
+  validate(partnerValidator.loginOtpRequestSchema),
+  partnerOtp.requestLoginOtp
+);
+
+router.post(
+  "/login/verify-otp",
+  loginRateLimiter,
+  validate(partnerValidator.loginOtpVerifySchema),
+  partnerOtp.verifyLoginOtp
+);
+
+
 // router.post(
 //     '/2fa/verify',
 //     validate(partnerValidator.twoFaVerifySchema),

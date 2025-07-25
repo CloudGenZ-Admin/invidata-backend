@@ -14,9 +14,15 @@ export const registerSchema = Joi.object({
 });
 
 export const loginSchema = Joi.object({
-  email: Joi.string().email().required(),
-  password: Joi.string().required(),
+  identifier: Joi.alternatives().try(
+    Joi.string().email(),        
+    Joi.string().pattern(/^[0-9]{7,15}$/), 
+    Joi.string().min(3).max(150) 
+  ).required(),
+  
+  password: Joi.string().required()
 });
+  
 
 export const otpVerifySchema = Joi.object({
   email: Joi.string().email().required(),

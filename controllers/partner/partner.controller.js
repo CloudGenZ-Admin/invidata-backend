@@ -154,7 +154,6 @@ export const verifyMobileOtp = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-
     await partner.update({
       isMobileVerified: true,
       mobileOtp: null,
@@ -254,7 +253,7 @@ export const login = async (req, res) => {
     }
 
     //  Email not verified
-    if (!partner.isEmailVerified) {
+    if (partner.isEmailVerified !== true) {
       const otp = generateOTP();
       await partner.update({
         emailOtp: hashOTP(otp),
@@ -275,7 +274,7 @@ export const login = async (req, res) => {
     }
 
     //  Mobile not verified
-    if (!partner.isMobileVerified) {
+    if (partner.isMobileVerified !== true) {
       const mobOtp = generateOTP();
       await partner.update({
         mobileOtp: hashOTP(mobOtp),

@@ -5,7 +5,7 @@ import { protectPartner } from '../../middlewares/auth.middleware.js';
 import * as partnerValidator from '../../validators/partner.validator.js';
 
 import { partnerUpload } from '../../storage/partnerStorage.js';
-
+import { loginRateLimiter } from '../../middlewares/rateLimit.middleware.js';
 
 const router = express.Router();
 
@@ -18,6 +18,22 @@ router.post('/resend-mobile-otp', partnerAuth.resendMobileOtp);
 router.post('/login', validate(partnerValidator.loginSchema), partnerAuth.login);
 router.post('/refresh', partnerAuth.refresh);
 router.post('/logout', partnerAuth.logout);
+router.get('/me', protectPartner, partnerAuth.getMe);
+
+
+router.post(
+  "/login/request-otp",
+  loginRateLimiter,
+  validate(partnerValidator.loginOtpRequestSchema),
+  partnerAuth.requestLoginOtp
+);
+
+router.post(
+  "/login/verify-otp",
+  loginRateLimiter,
+  validate(partnerValidator.loginOtpVerifySchema),
+  partnerAuth.verifyLoginOtp
+);
 
 
 // router.post(

@@ -14,6 +14,7 @@ import { sendVerificationEmail } from '../../utils/sendEmail.js';
 import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
 import env from '../../config/env.js';
+import { Op } from 'sequelize';
 
 const Partner = db.Partner;
 const PartnerRefreshToken = db.PartnerRefreshToken;
@@ -128,6 +129,7 @@ export const verifyEmailOtp = async (req, res) => {
     return res.status(200).json({
       message: ' Email verified. Mobile OTP sent. Please verify your mobile.',
       nextStep: 'MOBILE_VERIFICATION',
+      identifier: partner.mobileNumber
     });
   } catch (err) {
     logger.error('Verify Email OTP error:', err);
@@ -260,7 +262,8 @@ export const login = async (req, res) => {
       await sendVerificationEmail(partner.email, otp);
       return res.status(403).json({
         message: 'Email not verified. OTP sent to your email.',
-        nextStep: 'EMAIL_VERIFICATION'
+        nextStep: 'EMAIL_VERIFICATION',
+        identifier: partner.email
       });
     }
 
@@ -274,7 +277,8 @@ export const login = async (req, res) => {
       await sendOTPSMS(partner.mobileNumber, mobOtp);
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
-        nextStep: 'MOBILE_VERIFICATION'
+        nextStep: 'MOBILE_VERIFICATION',
+        mobileNumber: partner.mobileNumber
       });
     }
 
@@ -285,12 +289,105 @@ export const login = async (req, res) => {
     return res.status(200).json({
       message: 'Login successful.',
       accessToken,
-      refreshToken
+      refreshToken,
+      partner: {
+        isProfileComplete: partner.isProfileComplete,
+        status: partner.status
+      }
     });
 
   } catch (err) {
     console.error('Partner login error:', err);
     return res.status(500).json({ message: 'Login failed.' });
+  }
+};
+
+/* ------------------ REQ-OTP-LOGIN ------------------ */
+export const requestLoginOtp = async (req, res) => {
+  try {
+    const { identifier } = req.body;
+    const partner = await Partner.findOne({
+      where: {
+        [Op.or]: [
+          { email: identifier },
+          { mobileNumber: identifier },
+          { fullName: identifier },
+        ],
+      },
+    });
+    if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    // Generate OTP
+    const otpRaw = generateOTP();
+    const hashedOtp = hashOTP(otpRaw);
+
+    await partner.update({
+      emailOtp: hashedOtp,
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      lastRequestIP: req.ip,
+      lastRequestUA: req.headers["user-agent"],
+    });
+
+    // Send on email
+    await sendVerificationEmail(partner.email, otpRaw);
+    logger.info(`Partner login OTP for ${partner.email}: ${otpRaw}`);
+
+    return res.status(200).json({
+      message: "OTP sent to registered email.",
+      nextStep: "OTP_VERIFICATION",
+    });
+  } catch (err) {
+    logger.error("requestLoginOtp error:", err);
+    return res.status(500).json({ message: "Failed to send OTP." });
+  }
+};
+
+/* ------------------ LOGIN-OTP ------------------------- */
+export const verifyLoginOtp = async (req, res) => {
+  try {
+    const { identifier, otp } = req.body;
+    const partner = await Partner.findOne({
+      where: {
+        [Op.or]: [
+          { email: identifier },
+          { mobileNumber: identifier },
+          { fullName: identifier },
+        ],
+      },
+    });
+    if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    if (!partner.emailOtp || !partner.otpExpiresAt)
+      return res.status(400).json({ message: "No OTP generated." });
+
+    // OTP expired
+    if (new Date() > partner.otpExpiresAt)
+      return res.status(400).json({ message: "OTP expired." });
+
+    // Check OTP
+    if (partner.emailOtp !== hashOTP(otp))
+      return res.status(400).json({ message: "Invalid OTP." });
+
+    // ✅ OTP matched -> single use
+    await partner.update({
+      emailOtp: null,
+      otpExpiresAt: null,
+      lastRequestIP: null,
+      lastRequestUA: null,
+    });
+
+    // Tokens
+    const accessToken = generateAccessToken(partner);
+    const refreshToken = await createRefreshToken(partner.partnerID);
+
+    return res.status(200).json({
+      message: "Login successful via OTP.",
+      accessToken,
+      refreshToken,
+    });
+  } catch (err) {
+    logger.error("verifyLoginOtp error:", err);
+    return res.status(500).json({ message: "Login via OTP failed." });
   }
 };
 
@@ -502,5 +599,19 @@ export const completeProfile = async (req, res) => {
   } catch (outerErr) {
     logger.error('Outer error in completeProfile', outerErr);
     return res.status(500).json({ message: outerErr.message });
+  }
+};
+
+// Get current partner profile (for status page, dashboard protection, etc.)
+export const getMe = async (req, res) => {
+  try {
+    const partnerId = req.partner.partnerID;
+    const partner = await db.Partner.findByPk(partnerId, {
+      attributes: ['partnerID', 'email', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified']
+    });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+    res.json(partner);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch partner profile.' });
   }
 };

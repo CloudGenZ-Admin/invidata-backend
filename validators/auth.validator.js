@@ -40,3 +40,13 @@ export const resetPasswordSchema = Joi.object({
 });
 
 
+export const loginOtpRequestSchema = Joi.object({
+  identifier: Joi.string().required()
+});
+
+export const loginOtpVerifySchema = Joi.object({
+  identifier: Joi.string().required(),
+  otp: Joi.string().length(6).pattern(/^[0-9]+$/).required()
+});
+
+

@@ -6,7 +6,7 @@ export default (sequelize, DataTypes) => {
       autoIncrement: true
     },
 
-  
+
     userFullname: { type: DataTypes.STRING, allowNull: false },
     userName: { type: DataTypes.STRING, allowNull: false, unique: true },
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
@@ -35,6 +35,10 @@ export default (sequelize, DataTypes) => {
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
     is2FACompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
+
+    // IP/device tracking
+    lastOtpRequestIp: { type: DataTypes.STRING },
+    lastOtpRequestUA: { type: DataTypes.STRING },
 
     resetToken: { type: DataTypes.STRING },
     resetTokenExpiresAt: { type: DataTypes.DATE }

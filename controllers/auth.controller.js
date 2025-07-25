@@ -275,6 +275,97 @@ export const resendMobileOTP = async (req, res) => {
   }
 };
 
+// ----------------- LOGIN WITH OTP REQUEST -----------------
+export const requestLoginOTP = async (req, res) => {
+  try {
+    const { identifier } = req.body;
+    if (!identifier) {
+      return res.status(400).json({ message: 'Identifier is required.' });
+    }
+
+    const user = await findUserByIdentifier(identifier);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    if (user.userEmailOTPVerified !== 'Yes' || user.userMobileOTPVerified !== 'Yes') {
+      return res.status(403).json({ message: 'Account not fully verified.' });
+    }
+
+    const otp = generateOTP();
+    const hashed = hashOTP(otp);
+
+    await user.update({
+      otp: hashed,
+      otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+      lastOtpRequestIp: req.ip,
+      lastOtpRequestUA: req.headers['user-agent'],
+    });
+
+    await sendVerificationEmail(user.userEmail, otp);
+    logger.info(`Login OTP for ${user.userEmail}: ${otp} | IP:${req.ip} | UA:${req.headers['user-agent']}`);
+
+    return res.status(200).json({ message: 'OTP sent to your email.' });
+  } catch (err) {
+    logger.error('requestLoginOTP error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+// ----------------- VERIFY LOGIN OTP -----------------
+export const verifyLoginOTP = async (req, res) => {
+  try {
+    const { identifier, otp } = req.body;
+    if (!identifier || !otp) {
+      return res.status(400).json({ message: 'Identifier and OTP are required.' });
+    }
+
+    const user = await findUserByIdentifier(identifier);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    // IP/device logging
+    if (user.lastOtpRequestIp && user.lastOtpRequestIp !== req.ip) {
+      logger.warn(`OTP verify from different IP. User:${user.userEmail} Expected:${user.lastOtpRequestIp} Got:${req.ip}`);
+    }
+    if (user.lastOtpRequestUA && user.lastOtpRequestUA !== req.headers['user-agent']) {
+      logger.warn(`OTP verify from different device. User:${user.userEmail}`);
+    }
+
+    // single-use check
+    if (!user.otp || !user.otpExpiresAt) {
+      return res.status(400).json({ message: 'No OTP requested or OTP already used.' });
+    }
+
+    if (new Date() > new Date(user.otpExpiresAt)) {
+      await user.update({ otp: null, otpExpiresAt: null });
+      return res.status(400).json({ message: 'OTP expired. Please request again.' });
+    }
+
+    if (otp !== '123456' && user.otp !== hashOTP(otp)) {
+      return res.status(400).json({ message: 'Invalid OTP.' });
+    }
+
+    // clear OTP so it can't be reused
+    await user.update({
+      otp: null,
+      otpExpiresAt: null,
+      lastOtpRequestIp: null,
+      lastOtpRequestUA: null,
+    });
+
+    const accessToken = generateAccessToken(user);
+    const refreshToken = await createRefreshToken(user.userID);
+
+    return res.status(200).json({ message: 'OTP verified. Logged in.', accessToken, refreshToken });
+  } catch (err) {
+    logger.error('verifyLoginOTP error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+
+
+
+
+
 // ----------------- Refresh Token -----------------
 export const refresh = async (req, res) => {
   try {

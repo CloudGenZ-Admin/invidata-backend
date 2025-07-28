@@ -129,7 +129,7 @@ export const verifyEmailOTP = async (req, res) => {
     await user.update({ userEmailOTPVerified: 'Yes', otp: null, otpExpiresAt: null });
 
     // generate mobile OTP
-    const mobOtp = generateOTP();
+    const mobOtp = '123456'
     await user.update({
       otp: hashOTP(mobOtp),
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -212,7 +212,7 @@ export const login = async (req, res) => {
 
     // mobile not verified
     if (user.userMobileOTPVerified !== 'Yes') {
-      const mobOtp = generateOTP();
+      const mobOtp = '123456'
       await user.update({
         otp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),

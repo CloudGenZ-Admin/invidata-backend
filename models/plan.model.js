@@ -12,9 +12,20 @@ export default (sequelize, DataTypes) => {
     shareCredit: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      defaultValue: 0 
+      defaultValue: 0
+    },
+    isEditable: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
+    },
+    teamSize: {
+      type: DataTypes.INTEGER,
+      defaultValue: 0
     }
-    
+
+
+
   }, {
     tableName: 'Plans'
   });

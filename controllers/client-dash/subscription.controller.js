@@ -1,42 +1,8 @@
-import db from '../models/index.js';
-import { createSubscriptionSchema, cancelSubscriptionSchema } from '../validators/subscription.validator.js';
+import db from '../../models/index.js';
+import { createSubscriptionSchema, cancelSubscriptionSchema } from '../../validators/subscription.validator.js';
 import { Op } from 'sequelize';
 
 
-
-//  Activate free trial if first login
-export const activateFreeTrial = async (req, res) => {
-  try {
-    const user = req.user;
-    // check if user already has subscription
-    const existing = await db.Subscription.findOne({ where: { userID: user.userID } });
-    if (existing) {
-      return res.status(400).json({ success: false, message: 'User already has a subscription.' });
-    }
-
-    const purchaseDate = new Date();
-    const expiryDate = new Date();
-    expiryDate.setDate(purchaseDate.getDate() + 15); // 15 days free trial
-
-     await db.Subscription.create({
-      userID: user.userID,
-      planID: null,
-      productID: 0,
-      usersubscriptionPurDate: purchaseDate,
-      usersubscriptionExpDate: expiryDate,
-      usersubscriptionCancel: 'No',
-      shareCredit:1
-    });
-
-    // here you can also update a "credits" table or field for share credit
-    // e.g. user.shareCredits = 1;
-
-    return res.json({  success: true, message: 'Free trial activated for 15 days!' });
-  } catch (err) {
-    console.error(err);
-    return res.status(500).json({ success: false, message: 'Server error' });
-  }
-};
 
 //  Create paid subscription
 export const createSubscription = async (req, res) => {

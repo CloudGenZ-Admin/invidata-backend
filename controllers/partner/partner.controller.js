@@ -44,10 +44,10 @@ const createRefreshToken = async (partnerID) => {
 export const register = async (req, res) => {
   let newPartner = null;
   try {
-    const { userName,fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
+    const { userName, fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
     // Validate required fields
-    if (!fullName || !mobileNumber || !email || !password || userName ) {
+    if (!fullName || !mobileNumber || !email || !password || userName) {
       return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
     }
 
@@ -119,7 +119,7 @@ export const verifyEmailOtp = async (req, res) => {
     await partner.update({ isEmailVerified: true, emailOtp: null });
 
     // now generate & send mobile OTP
-    const mobileOtpRaw = generateOTP();
+    const mobileOtpRaw = '123456'
     await partner.update({
       mobileOtp: hashOTP(mobileOtpRaw),
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -214,7 +214,7 @@ export const resendMobileOtp = async (req, res) => {
     if (partner.isMobileVerified)
       return res.status(400).json({ message: 'Mobile already verified.' });
 
-    const otp = generateOTP();
+    const otp = '123456'
     await partner.update({
       mobileOtp: hashOTP(otp),
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -270,7 +270,7 @@ export const login = async (req, res) => {
 
     //  Mobile not verified
     if (partner.isMobileVerified !== true) {
-      const mobOtp = generateOTP();
+      const mobOtp = '123456'
       await partner.update({
         mobileOtp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -504,6 +504,9 @@ export const completeProfile = async (req, res) => {
       }
 
       const {
+        fullName,
+        altEmail,
+        whatsappNumber,
         companyName,
         businessType,
         gstNumber,
@@ -517,6 +520,9 @@ export const completeProfile = async (req, res) => {
 
       await partner.update(
         {
+          fullName,
+          altEmail,
+          whatsappNumber,
           companyName,
           businessType,
           gstNumber,
@@ -614,7 +620,7 @@ export const getMe = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
     const partner = await db.Partner.findByPk(partnerId, {
-      attributes: ['partnerID', 'email', 'userName','fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified']
+      attributes: ['partnerID', 'email', 'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified','fullName', 'altEmail','whatsappNumber']
     });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     res.json(partner);

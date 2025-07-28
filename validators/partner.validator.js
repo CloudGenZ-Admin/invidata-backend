@@ -1,6 +1,7 @@
 import Joi from 'joi';
 
 export const registerSchema = Joi.object({
+  userName: Joi.string().min(3).max(150).required(),
   fullName: Joi.string().min(3).required(),
   mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).required().messages({
     'string.pattern.base': 'Mobile number must be between 10 and 15 digits.'
@@ -34,6 +35,9 @@ export const otpVerifySchema = Joi.object({
 
 // Validator for the second part of the signup
 export const completeProfileSchema = Joi.object({
+    fullName: Joi.string().required(),
+    altEmail: Joi.string().required(),
+    whatsappNumber: Joi.string().required(),
     companyName: Joi.string().required(),
     businessType: Joi.string().valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other').required(),
     gstNumber: Joi.string().allow('', null),
@@ -43,6 +47,7 @@ export const completeProfileSchema = Joi.object({
     addressCity: Joi.string().required(),
     addressState: Joi.string().required(),
     addressPincode: Joi.string().required(),
+   
 });
 
 export const twoFaVerifySchema = Joi.object({

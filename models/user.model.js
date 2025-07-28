@@ -23,9 +23,9 @@ export default (sequelize, DataTypes) => {
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
     userType: {
-      type: DataTypes.ENUM('Single User', 'Multiple User'),
+      type: DataTypes.ENUM('Single User', 'Multiple User','Default User'),
       allowNull: false,
-      defaultValue: 'Single User'
+      defaultValue: 'Default User'
     },
     userSubscribedTally: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
     userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'

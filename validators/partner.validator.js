@@ -39,12 +39,12 @@ export const completeProfileSchema = Joi.object({
     'string.base': 'Full name must be a string',
   }),
 
-  altEmail: Joi.string().email().messages({
+  altEmail: Joi.string().email().optional().messages({
     'string.email': 'Alternate email must be a valid email address',
     'string.base': 'Alternate email must be a string',
   }),
 
-  whatsappNumber: Joi.string().pattern(/^\d{10}$/).messages({
+  whatsappNumber: Joi.string().pattern(/^\d{10}$/).optional.messages({
     'string.pattern.base': 'WhatsApp number must be a 10-digit number',
     'string.base': 'WhatsApp number must be a string',
   }),

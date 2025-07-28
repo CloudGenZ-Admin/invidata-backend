@@ -47,7 +47,7 @@ export const register = async (req, res) => {
     const { userName, fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
     // Validate required fields
-    if (!fullName || !mobileNumber || !email || !password || userName) {
+    if (!fullName || !mobileNumber || !email || !password || !userName) {
       return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
     }
 
@@ -620,7 +620,9 @@ export const getMe = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
     const partner = await db.Partner.findByPk(partnerId, {
-      attributes: ['partnerID', 'email', 'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified','fullName', 'altEmail','whatsappNumber']
+      attributes: ['partnerID', 'email',
+        
+        'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified',' mobileNumber', 'altEmail','whatsappNumber']
     });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     res.json(partner);

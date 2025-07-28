@@ -278,6 +278,7 @@ export const login = async (req, res) => {
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
+        identifier: partner.mobileNumber
       });
     }
 
@@ -315,6 +316,12 @@ export const requestLoginOtp = async (req, res) => {
       },
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+     if (!partner.isEmailVerified || !partner.isMobileVerified) {
+      return res.status(403).json({
+        message: "Account not fully verified. Please verify email and mobile number.",
+      });
+    }
 
     // Generate OTP
     const otpRaw = generateOTP();
@@ -355,12 +362,6 @@ export const verifyLoginOtp = async (req, res) => {
       },
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
-
-    if (!partner.isEmailVerified || !partner.isMobileVerified) {
-      return res.status(403).json({
-        message: "Account not fully verified. Please verify email and mobile number.",
-      });
-    }
 
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });

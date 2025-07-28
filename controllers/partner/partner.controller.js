@@ -151,7 +151,7 @@ export const verifyMobileOtp = async (req, res) => {
 
     if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
 
-   // Accept 123456 as valid OTP for mobile (for testing)
+    // Accept 123456 as valid OTP for mobile (for testing)
     if ((otp !== '123456' && partner.mobileOtp !== hashOTP(otp)) || new Date() > partner.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
@@ -278,7 +278,6 @@ export const login = async (req, res) => {
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
-        mobileNumber: partner.mobileNumber
       });
     }
 
@@ -356,6 +355,12 @@ export const verifyLoginOtp = async (req, res) => {
       },
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    if (!partner.isEmailVerified || !partner.isMobileVerified) {
+      return res.status(403).json({
+        message: "Account not fully verified. Please verify email and mobile number.",
+      });
+    }
 
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });
@@ -476,8 +481,8 @@ export const completeProfile = async (req, res) => {
       await validateMagicBytes(incPath);
     } catch (scanErr) {
       logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
-      await fs.unlink(panPath).catch(() => {});
-      await fs.unlink(incPath).catch(() => {});
+      await fs.unlink(panPath).catch(() => { });
+      await fs.unlink(incPath).catch(() => { });
       return res
         .status(400)
         .json({ message: 'Invalid or malicious file detected.' });

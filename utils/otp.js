@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 
 export const generateOTP = () => {
-  // return crypto.randomInt(100000, 999999).toString();
-  return '123456'
+  return crypto.randomInt(100000, 999999).toString();
+  
 };
 
 export const hashOTP = (otp) => {

@@ -422,7 +422,7 @@ export const requestResetOTP = async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
     const emailOtp = generateOTP();
-    const mobileOtp = generateOTP();
+    const mobileOtp = '123456'
 
     await user.update({
       userEmailOtp: hashOTP(emailOtp),

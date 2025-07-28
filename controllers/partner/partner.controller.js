@@ -375,7 +375,7 @@ export const verifyLoginOtp = async (req, res) => {
     if (partner.emailOtp !== hashOTP(otp))
       return res.status(400).json({ message: "Invalid OTP." });
 
-    // ✅ OTP matched -> single use
+    //  OTP matched -> single use
     await partner.update({
       emailOtp: null,
       otpExpiresAt: null,
@@ -635,7 +635,7 @@ export const requestPartnerResetOtp = async (req, res) => {
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
 
     const emailOtp = generateOTP();
-    const mobileOtp = generateOTP();
+    const mobileOtp = '123456'
 
     partner.partnerEmailOtp = await hashOTP(emailOtp);
     partner.partnerMobileOtp = await hashOTP(mobileOtp);

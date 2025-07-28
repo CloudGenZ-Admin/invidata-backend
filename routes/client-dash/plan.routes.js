@@ -6,4 +6,7 @@ const router = express.Router();
 
 router.get('/', ensureAuthenticated, getAllPlans);
 
+
+
+
 export default router;

@@ -35,20 +35,68 @@ export const otpVerifySchema = Joi.object({
 
 // Validator for the second part of the signup
 export const completeProfileSchema = Joi.object({
-    fullName: Joi.string().required(),
-    altEmail: Joi.string().required(),
-    whatsappNumber: Joi.string().required(),
-    companyName: Joi.string().required(),
-    businessType: Joi.string().valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other').required(),
-    gstNumber: Joi.string().allow('', null),
-    panNumber: Joi.string().required(),
-    companyWebsite: Joi.string().uri().allow('', null),
-    addressStreet: Joi.string().required(),
-    addressCity: Joi.string().required(),
-    addressState: Joi.string().required(),
-    addressPincode: Joi.string().required(),
-   
-});
+  fullName: Joi.string().messages({
+    'string.base': 'Full name must be a string',
+  }),
+
+  altEmail: Joi.string().email().messages({
+    'string.email': 'Alternate email must be a valid email address',
+    'string.base': 'Alternate email must be a string',
+  }),
+
+  whatsappNumber: Joi.string().pattern(/^\d{10}$/).messages({
+    'string.pattern.base': 'WhatsApp number must be a 10-digit number',
+    'string.base': 'WhatsApp number must be a string',
+  }),
+
+  companyName: Joi.string().required().messages({
+    'any.required': 'Company name is required',
+    'string.base': 'Company name must be a string',
+  }),
+
+  businessType: Joi.string()
+    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+    .required()
+    .messages({
+      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
+      'any.required': 'Business type is required',
+    }),
+
+  gstNumber: Joi.string().allow('', null).messages({
+    'string.base': 'GST number must be a string',
+  }),
+
+  panNumber: Joi.string().required().messages({
+    'any.required': 'PAN number is required',
+    'string.base': 'PAN number must be a string',
+  }),
+
+  companyWebsite: Joi.string().uri().allow('', null).messages({
+    'string.uri': 'Company website must be a valid URL',
+    'string.base': 'Company website must be a string',
+  }),
+
+  addressStreet: Joi.string().required().messages({
+    'any.required': 'Street address is required',
+    'string.base': 'Street address must be a string',
+  }),
+
+  addressCity: Joi.string().required().messages({
+    'any.required': 'City is required',
+    'string.base': 'City must be a string',
+  }),
+
+  addressState: Joi.string().required().messages({
+    'any.required': 'State is required',
+    'string.base': 'State must be a string',
+  }),
+
+  addressPincode: Joi.string().required().messages({
+    'any.required': 'Pincode is required',
+    'string.base': 'Pincode must be a string',
+  }),
+
+}).options({ abortEarly: false });
 
 export const twoFaVerifySchema = Joi.object({
   email: Joi.string().email().required(),

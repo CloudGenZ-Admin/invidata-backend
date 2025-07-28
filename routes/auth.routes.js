@@ -12,7 +12,7 @@ import {
   verifyLoginOTP,
   requestResetOTP,
   verifyResetOTPAndSetPassword,
-  getUserProfile
+
   
 } from '../controllers/auth.controller.js';
 
@@ -20,8 +20,6 @@ import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import { registerSchema, loginSchema, otpVerifySchema , loginOtpRequestSchema,
   loginOtpVerifySchema , resetOTPRequestSchema, resetOTPVerifySchema } from '../validators/auth.validator.js';
-
-import { verifyToken } from '../middlewares/auth.middleware.js';
 
 const router = express.Router();
 
@@ -48,8 +46,6 @@ router.post('/reset/request-otp', validate(resetOTPRequestSchema), requestResetO
 router.post('/reset/verify-otp', validate(resetOTPVerifySchema), verifyResetOTPAndSetPassword);
 
 // To get profile 
-
-router.get('/profile', verifyToken, getUserProfile);
 
 
 export default router;

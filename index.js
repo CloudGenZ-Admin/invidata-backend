@@ -8,8 +8,8 @@ import logger from './utils/logger.js';
 import './jobs/cleanupCron.js'; 
 
 import authRoutes from './routes/auth.routes.js';
-import planRoutes from './routes/plan.routes.js';
-import subscriptionRoutes from './routes/subscription.routes.js';
+import planRoutes from './routes/client-dash/plan.routes.js';
+import subscriptionRoutes from './routes/client-dash/subscription.routes.js';
 
 import partnerRoutes from './routes/partner/partner.routes.js';
 import adminRoutes from './routes/admin/admin.routes.js';

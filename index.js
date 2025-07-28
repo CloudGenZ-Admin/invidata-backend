@@ -14,6 +14,7 @@ import subscriptionRoutes from './routes/subscription.routes.js';
 import partnerRoutes from './routes/partner/partner.routes.js';
 import adminRoutes from './routes/admin/admin.routes.js';
 
+import contactRoutes from './routes/contact/contact.routes.js'; 
 
 const app = express();
 
@@ -58,6 +59,10 @@ app.use('/api/subscription', subscriptionRoutes);
 
 app.use('/api/partners', partnerRoutes);
 app.use('/api/admin', adminRoutes);
+
+app.use('/api/contact', contactRoutes);
+
+
 
 
 

@@ -102,15 +102,48 @@ export default (sequelize) => {
       defaultValue: false,
       allowNull: false
     },
-    
+
     lastRequestIP: {
-      type: DataTypes.STRING(45), 
+      type: DataTypes.STRING(45),
       allowNull: true
     },
     lastRequestUA: {
       type: DataTypes.STRING(255),
       allowNull: true
     },
+
+     //  OTP Fields (hashed)
+    partnerEmailOtp: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+    partnerMobileOtp: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+
+    //  OTP Expiry
+    partnerEmailOtpExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    partnerMobileOtpExpiresAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+
+    // OTP Verification Flags 
+    partnerEmailOTPVerified: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+    partnerMobileOTPVerified: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+    },
+
+
+
 
   }, {
     tableName: 'partner_partners',

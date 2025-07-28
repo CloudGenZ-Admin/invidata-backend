@@ -317,7 +317,7 @@ export const requestLoginOtp = async (req, res) => {
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
 
-     if (!partner.isEmailVerified || !partner.isMobileVerified) {
+    if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({
         message: "Account not fully verified. Please verify email and mobile number.",
       });
@@ -621,3 +621,88 @@ export const getMe = async (req, res) => {
     res.status(500).json({ message: 'Failed to fetch partner profile.' });
   }
 };
+
+
+//------------ Reset Password ---------------------
+export const requestPartnerResetOtp = async (req, res) => {
+  try {
+    const { email, mobileNumber } = req.body;
+    if (!email || !mobileNumber)
+      return res.status(400).json({ message: 'Email and mobile number are required.' });
+
+    const partner = await Partner.findOne({ where: { email, mobileNumber } });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    const emailOtp = generateOTP();
+    const mobileOtp = generateOTP();
+
+    partner.partnerEmailOtp = await hashOTP(emailOtp);
+    partner.partnerMobileOtp = await hashOTP(mobileOtp);
+    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
+    partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    partner.partnerEmailOTPVerified = false;
+    partner.partnerMobileOTPVerified = false;
+
+    await partner.save();
+
+    await sendVerificationEmail(email, emailOtp);
+    await sendOTPSMS(mobileNumber, mobileOtp);
+
+    logger.info(`Reset OTPs sent to partner: ${email}, ${mobileNumber}`);
+
+    return res.status(200).json({ message: 'OTP sent to email and mobile.' });
+  } catch (err) {
+    logger.error('requestPartnerResetOtp error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+// ----------- Verify OTPs & Reset Password --------------------
+
+export const verifyPartnerOtpAndResetPassword = async (req, res) => {
+  try {
+    const { email, mobileNumber, emailOtp, mobileOtp, newPassword } = req.body;
+
+    if (!email || !mobileNumber || !emailOtp || !mobileOtp || !newPassword)
+      return res.status(400).json({ message: 'All fields are required.' });
+
+    const partner = await Partner.findOne({ where: { email, mobileNumber } });
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    const now = new Date();
+
+    const isEmailOtpValid =
+      partner.partnerEmailOtp &&
+      partner.partnerEmailOtpExpiresAt &&
+      now <= partner.partnerEmailOtpExpiresAt &&
+      await verifyOTP(emailOtp, partner.partnerEmailOtp);
+
+    const isMobileOtpValid =
+      partner.partnerMobileOtp &&
+      partner.partnerMobileOtpExpiresAt &&
+      now <= partner.partnerMobileOtpExpiresAt &&
+      await verifyOTP(mobileOtp, partner.partnerMobileOtp);
+
+    if (!isEmailOtpValid || !isMobileOtpValid) {
+      return res.status(400).json({ message: 'Invalid or expired OTP(s).' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    await partner.update({
+      password: hashedPassword,
+      partnerEmailOtp: null,
+      partnerMobileOtp: null,
+      partnerEmailOtpExpiresAt: null,
+      partnerMobileOtpExpiresAt: null,
+      partnerEmailOTPVerified: false,
+      partnerMobileOTPVerified: false
+    });
+
+
+    return res.status(200).json({ message: 'Password reset successful.' });
+  } catch (err) {
+    logger.error('verifyPartnerOtpAndResetPassword error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+

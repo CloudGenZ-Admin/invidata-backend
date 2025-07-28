@@ -53,4 +53,18 @@ router.put(
   partnerAuth.completeProfile
 );
 
+
+router.post(
+  '/forgot-password/request-otp',
+  validate(partnerValidator.partnerForgotPasswordSchema),
+  partnerAuth. requestPartnerResetOtp
+);
+
+router.post(
+  '/forgot-password/verify-and-reset',
+  validate(partnerValidator.partnerVerifyOTPAndResetSchema),
+  partnerAuth.verifyPartnerOtpAndResetPassword
+);
+
+
 export default router;

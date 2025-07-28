@@ -635,12 +635,21 @@ export const getMe = async (req, res) => {
 //------------ Reset Password ---------------------
 export const requestPartnerResetOtp = async (req, res) => {
   try {
-    const { email, mobileNumber } = req.body;
-    if (!email || !mobileNumber)
-      return res.status(400).json({ message: 'Email and mobile number are required.' });
+    
+   if (!email && !mobileNumber) {
+      return res.status(400).json({ message: 'Either email or mobile number is required.' });
+    }
 
-    const partner = await Partner.findOne({ where: { email, mobileNumber } });
-    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+    let partner;
+    if (email) {
+      partner = await Partner.findOne({ where: { email } });
+    } else if (mobileNumber) {
+      partner = await Partner.findOne({ where: { mobileNumber } });
+    }
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Partner not found.' });
+    }
 
     const emailOtp = generateOTP();
     const mobileOtp = '123456'

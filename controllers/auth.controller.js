@@ -503,8 +503,15 @@ export const getUserProfile = async (req, res) => {
           'resetTokenExpiresAt',
           'lastOtpRequestIp',
           'lastOtpRequestUA',
+          'is2FACompleted',
           'createdAt',
-          'updatedAt'
+          'updatedAt',
+          'isVerified',
+          'referral',
+          'userMobile',
+          'userSubscribedTally',
+          'userSubscribedManager'
+
         ]
       }
     });

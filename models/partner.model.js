@@ -8,10 +8,14 @@ export default (sequelize) => {
       autoIncrement: true,
       field: 'partnerID'
     },
-    fullName: {
+    userName: {
       type: DataTypes.STRING(150),
       allowNull: false,
       unique: true
+    },
+     fullName: {
+      type: DataTypes.STRING(150),
+      allowNull: false,
     },
     mobileNumber: {
       type: DataTypes.STRING(20),

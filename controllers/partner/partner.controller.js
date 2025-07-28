@@ -44,10 +44,10 @@ const createRefreshToken = async (partnerID) => {
 export const register = async (req, res) => {
   let newPartner = null;
   try {
-    const { fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
+    const { userName,fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
     // Validate required fields
-    if (!fullName || !mobileNumber || !email || !password) {
+    if (!fullName || !mobileNumber || !email || !password || userName ) {
       return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
     }
 
@@ -66,6 +66,7 @@ export const register = async (req, res) => {
     const emailOtpHashed = hashOTP(emailOtpRaw);
 
     newPartner = await Partner.create({
+      userName,
       fullName,
       mobileNumber,
       email,
@@ -232,7 +233,7 @@ export const login = async (req, res) => {
 
   //  Basic validation
   if (!identifier || !password) {
-    return res.status(400).json({ message: 'Identifier (email / mobile / fullName) and password are required.' });
+    return res.status(400).json({ message: 'Identifier (email / mobile / userName) and password are required.' });
   }
 
   try {
@@ -242,7 +243,7 @@ export const login = async (req, res) => {
         [Op.or]: [
           { email: identifier },
           { mobileNumber: identifier },
-          { fullName: identifier }
+          { userName: identifier }
         ]
       }
     });
@@ -311,7 +312,7 @@ export const requestLoginOtp = async (req, res) => {
         [Op.or]: [
           { email: identifier },
           { mobileNumber: identifier },
-          { fullName: identifier },
+          { userName: identifier },
         ],
       },
     });
@@ -357,7 +358,7 @@ export const verifyLoginOtp = async (req, res) => {
         [Op.or]: [
           { email: identifier },
           { mobileNumber: identifier },
-          { fullName: identifier },
+          { userName: identifier },
         ],
       },
     });
@@ -613,7 +614,7 @@ export const getMe = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
     const partner = await db.Partner.findByPk(partnerId, {
-      attributes: ['partnerID', 'email', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified']
+      attributes: ['partnerID', 'email', 'userName','fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified']
     });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     res.json(partner);

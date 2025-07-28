@@ -319,7 +319,7 @@ export const requestLoginOtp = async (req, res) => {
 
     if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({
-        message: "Account not fully verified. Please verify email and mobile number.",
+        message: "'Account not verified. Please login with password..",
       });
     }
 

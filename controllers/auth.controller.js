@@ -287,7 +287,7 @@ export const requestLoginOTP = async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
     if (user.userEmailOTPVerified !== 'Yes' || user.userMobileOTPVerified !== 'Yes') {
-      return res.status(403).json({ message: 'Account not fully verified.' });
+      return res.status(403).json({ message: 'Account not verified. Please login with password' });
     }
 
     const otp = generateOTP();

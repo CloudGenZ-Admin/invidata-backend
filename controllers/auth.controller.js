@@ -413,3 +413,76 @@ export const logout = async (req, res) => {
     return res.status(500).json({ message: 'Internal server error.' });
   }
 };
+
+// ----------------- Request Password Reset -----------------
+
+
+export const requestResetOTP = async (req, res) => {
+  try {
+    const { identifier } = req.body;
+    if (!identifier) return res.status(400).json({ message: 'Identifier required.' });
+
+    const user = await findUserByIdentifier(identifier);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    const emailOtp = generateOTP();
+    const mobileOtp = generateOTP();
+
+    await user.update({
+      userEmailOtp: hashOTP(emailOtp),
+      userMobileOtp: hashOTP(mobileOtp),
+      userEmailOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
+    });
+
+    await sendVerificationEmail(user.userEmail, emailOtp);
+    await sendOTPSMS(user.userMobile, mobileOtp);
+
+    return res.status(200).json({ message: 'OTP sent to email and mobile.' });
+  } catch (err) {
+    logger.error('requestResetOTP error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+
+export const verifyResetOTPAndSetPassword = async (req, res) => {
+  try {
+    const { identifier, emailOtp, mobileOtp, newPassword } = req.body;
+    if (!identifier || !emailOtp || !mobileOtp || !newPassword)
+      return res.status(400).json({ message: 'All fields required.' });
+
+    const user = await findUserByIdentifier(identifier);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    const now = new Date();
+
+    const isEmailValid =
+      user.userEmailOtp === hashOTP(emailOtp) &&
+      user.userEmailOtpExpiresAt &&
+      now <= user.userEmailOtpExpiresAt;
+
+    const isMobileValid =
+      user.userMobileOtp === hashOTP(mobileOtp) &&
+      user.userMobileOtpExpiresAt &&
+      now <= user.userMobileOtpExpiresAt;
+
+    if (!isEmailValid || !isMobileValid) {
+      return res.status(400).json({ message: 'Invalid or expired OTPs.' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    await user.update({
+      userPassword: hashedPassword,
+      userEmailOtp: null,
+      userMobileOtp: null,
+      userEmailOtpExpiresAt: null,
+      userMobileOtpExpiresAt: null
+    });
+
+    return res.status(200).json({ message: 'Password reset successful.' });
+  } catch (err) {
+    logger.error('verifyResetOTPAndSetPassword error:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};

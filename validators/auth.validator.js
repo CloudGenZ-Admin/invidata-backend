@@ -50,3 +50,16 @@ export const loginOtpVerifySchema = Joi.object({
 });
 
 
+export const resetOTPRequestSchema = Joi.object({
+  identifier: Joi.string().required()
+});
+
+export const resetOTPVerifySchema = Joi.object({
+  identifier: Joi.string().required(),
+  emailOtp: Joi.string().length(6).pattern(/^[0-9]+$/).required(),
+  mobileOtp: Joi.string().length(6).pattern(/^[0-9]+$/).required(),
+  newPassword: Joi.string().min(8).required()
+});
+
+
+

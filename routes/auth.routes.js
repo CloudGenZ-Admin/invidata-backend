@@ -9,14 +9,16 @@ import {
   refresh,
   logout,
   requestLoginOTP,
-  verifyLoginOTP
+  verifyLoginOTP,
+  requestResetOTP,
+  verifyResetOTPAndSetPassword
   
 } from '../controllers/auth.controller.js';
 
 import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import { registerSchema, loginSchema, otpVerifySchema , loginOtpRequestSchema,
-  loginOtpVerifySchema } from '../validators/auth.validator.js';
+  loginOtpVerifySchema , resetOTPRequestSchema, resetOTPVerifySchema } from '../validators/auth.validator.js';
 
 const router = express.Router();
 
@@ -37,5 +39,11 @@ router.post('/login', loginRateLimiter, validate(loginSchema), login);
 // Token Management
 router.post('/refresh', refresh);
 router.post('/logout', logout);
+
+// Reset Password 
+router.post('/reset/request-otp', validate(resetOTPRequestSchema), requestResetOTP);
+router.post('/reset/verify-otp', validate(resetOTPVerifySchema), verifyResetOTPAndSetPassword);
+
+
 
 export default router;

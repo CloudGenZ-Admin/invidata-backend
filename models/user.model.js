@@ -41,7 +41,14 @@ export default (sequelize, DataTypes) => {
     lastOtpRequestUA: { type: DataTypes.STRING },
 
     resetToken: { type: DataTypes.STRING },
-    resetTokenExpiresAt: { type: DataTypes.DATE }
+    resetTokenExpiresAt: { type: DataTypes.DATE },
+
+    // New OTP verification fields
+    userEmailOtp: { type: DataTypes.STRING },
+    userMobileOtp: { type: DataTypes.STRING },
+    userEmailOtpExpiresAt: { type: DataTypes.DATE },
+    userMobileOtpExpiresAt: { type: DataTypes.DATE },
+
   }, {
     tableName: 'Users'
   });

@@ -39,12 +39,12 @@ export const completeProfileSchema = Joi.object({
     'string.base': 'Full name must be a string',
   }),
 
-  altEmail: Joi.string().email().optional().messages({
+  altEmail: Joi.string().email().allow('', null).optional().messages({
     'string.email': 'Alternate email must be a valid email address',
     'string.base': 'Alternate email must be a string',
   }),
 
-  whatsappNumber: Joi.string().pattern(/^\d{10}$/).optional().messages({
+  whatsappNumber: Joi.string().pattern(/^\d{10}$/).allow('', null).optional().messages({
     'string.pattern.base': 'WhatsApp number must be a 10-digit number',
     'string.base': 'WhatsApp number must be a string',
   }),
@@ -140,21 +140,11 @@ export const loginOtpVerifySchema = Joi.object({
 
 
 export const partnerForgotPasswordSchema = Joi.object({
-  email: Joi.string().email().required().messages({
-    'string.email': 'Valid email is required.',
-    'any.required': 'Email is required.'
-  }),
-  mobileNumber: Joi.string().pattern(/^[6-9]\d{9}$/).required().messages({
-    'string.pattern.base': 'Valid 10-digit Indian mobile number is required.',
-    'any.required': 'Mobile number is required.'
-  })
+  identifier: Joi.string().required()
 });
 
 export const partnerVerifyOTPAndResetSchema = Joi.object({
-  email: Joi.string().email().required().messages({
-    'string.email': 'Valid email is required.',
-    'any.required': 'Email is required.'
-  }),
+  identifier: Joi.string().required(),
   emailOtp: Joi.string().length(6).pattern(/^\d+$/).required().messages({
     'string.length': 'Email OTP must be 6 digits.',
     'string.pattern.base': 'Email OTP must be numeric.',

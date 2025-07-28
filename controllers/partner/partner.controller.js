@@ -620,9 +620,7 @@ export const getMe = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
     const partner = await db.Partner.findByPk(partnerId, {
-      attributes: ['partnerID', 'email',
-        
-        'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified',' mobileNumber', 'altEmail','whatsappNumber']
+      attributes: ['partnerID', 'email', 'mobileNumber', 'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified', 'altEmail', 'whatsappNumber']
     });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     res.json(partner);
@@ -636,17 +634,17 @@ export const getMe = async (req, res) => {
 export const requestPartnerResetOtp = async (req, res) => {
   try {
 
-    const { email, mobileNumber } = req.body;
+    const { identifier } = req.body;
 
-   if (!email && !mobileNumber) {
-      return res.status(400).json({ message: 'Either email or mobile number is required.' });
+   if (!identifier) {
+      return res.status(400).json({ message: 'Identifier is required.' });
     }
 
     let partner;
-    if (email) {
-      partner = await Partner.findOne({ where: { email } });
+    if (identifier) {
+      partner = await Partner.findOne({ where: { email: identifier } });
     } else if (mobileNumber) {
-      partner = await Partner.findOne({ where: { mobileNumber } });
+      partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     }
 
     if (!partner) {
@@ -665,10 +663,10 @@ export const requestPartnerResetOtp = async (req, res) => {
 
     await partner.save();
 
-    await sendVerificationEmail(email, emailOtp);
-    await sendOTPSMS(mobileNumber, mobileOtp);
+    await sendVerificationEmail(partner.email, emailOtp);
+    await sendOTPSMS(partner.mobileNumber, mobileOtp);
 
-    logger.info(`Reset OTPs sent to partner: ${email}, ${mobileNumber}`);
+    logger.info(`Reset OTPs sent to partner: ${partner.email}, ${partner.mobileNumber}`);
 
     return res.status(200).json({ message: 'OTP sent to email and mobile.' });
   } catch (err) {
@@ -681,12 +679,12 @@ export const requestPartnerResetOtp = async (req, res) => {
 
 export const verifyPartnerOtpAndResetPassword = async (req, res) => {
   try {
-    const { email, mobileNumber, emailOtp, mobileOtp, newPassword } = req.body;
+    const { identifier, emailOtp, mobileOtp, newPassword } = req.body;
 
-    if (!email || !mobileNumber || !emailOtp || !mobileOtp || !newPassword)
+    if (!identifier || !emailOtp || !mobileOtp || !newPassword)
       return res.status(400).json({ message: 'All fields are required.' });
 
-    const partner = await Partner.findOne({ where: { email, mobileNumber } });
+    const partner = await Partner.findOne({ where: { email: identifier } });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
 
     const now = new Date();
@@ -695,13 +693,13 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partner.partnerEmailOtp &&
       partner.partnerEmailOtpExpiresAt &&
       now <= partner.partnerEmailOtpExpiresAt &&
-      await verifyOTP(emailOtp, partner.partnerEmailOtp);
+      await hashOTP(emailOtp, partner.partnerEmailOtp);
 
     const isMobileOtpValid =
       partner.partnerMobileOtp &&
       partner.partnerMobileOtpExpiresAt &&
       now <= partner.partnerMobileOtpExpiresAt &&
-      await verifyOTP(mobileOtp, partner.partnerMobileOtp);
+      await hashOTP(mobileOtp, partner.partnerMobileOtp);
 
     if (!isEmailOtpValid || !isMobileOtpValid) {
       return res.status(400).json({ message: 'Invalid or expired OTP(s).' });
@@ -725,4 +723,3 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
     return res.status(500).json({ message: 'Internal server error.' });
   }
 };
-

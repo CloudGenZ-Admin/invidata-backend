@@ -635,7 +635,7 @@ export const getMe = async (req, res) => {
 //------------ Reset Password ---------------------
 export const requestPartnerResetOtp = async (req, res) => {
   try {
-    
+      const { email, mobileNumber } = req.body;
    if (!email && !mobileNumber) {
       return res.status(400).json({ message: 'Either email or mobile number is required.' });
     }

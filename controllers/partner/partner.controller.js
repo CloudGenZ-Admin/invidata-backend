@@ -662,7 +662,20 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       return res.status(400).json({ message: 'All fields are required.' });
     }
 
-    const partner = await Partner.findOne({ where: { email: identifier } });
+    let partner;
+
+    if (identifier.includes('@')) {
+      // Email check
+      partner = await Partner.findOne({ where: { email: identifier } });
+    } else if (/^\d{10}$/.test(identifier)) {
+      // Mobile number check (10-digit)
+      partner = await Partner.findOne({ where: { mobileNumber: identifier } });
+    } else {
+      // Fallback to userName
+      partner = await Partner.findOne({ where: { userName: identifier } });
+    }
+
+
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
 
     const now = new Date();

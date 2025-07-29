@@ -479,8 +479,8 @@ export const completeProfile = async (req, res) => {
       await validateMagicBytes(incPath);
     } catch (scanErr) {
       logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
-      await fs.unlink(panPath).catch(() => {});
-      await fs.unlink(incPath).catch(() => {});
+      await fs.unlink(panPath).catch(() => { });
+      await fs.unlink(incPath).catch(() => { });
       return res.status(400).json({ message: 'Invalid or malicious file detected.' });
     }
 
@@ -577,8 +577,8 @@ export const completeProfile = async (req, res) => {
     } catch (err) {
       await t.rollback();
       logger.error(`Transaction failed for Partner ${partnerId}`, err);
-      await fs.unlink(panPath).catch(() => {});
-      await fs.unlink(incPath).catch(() => {});
+      await fs.unlink(panPath).catch(() => { });
+      await fs.unlink(incPath).catch(() => { });
       return res.status(500).json({ message: err.message });
     }
   } catch (outerErr) {
@@ -610,7 +610,7 @@ export const requestPartnerResetOtp = async (req, res) => {
       return res.status(400).json({ message: 'Identifier is required.' });
     }
 
-     let partner;
+    let partner;
 
     if (identifier.includes('@')) {
       // Email check
@@ -621,6 +621,12 @@ export const requestPartnerResetOtp = async (req, res) => {
     } else {
       // Fallback to userName
       partner = await Partner.findOne({ where: { userName: identifier } });
+    }
+
+    if (!partner) {
+      return res.status(404).json({
+        message: 'Partner not found with the provided identifier.',
+      });
     }
 
     const emailOtp = generateOTP();

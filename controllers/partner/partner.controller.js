@@ -610,15 +610,17 @@ export const requestPartnerResetOtp = async (req, res) => {
       return res.status(400).json({ message: 'Identifier is required.' });
     }
 
-    let partner;
-    if (identifier.includes('@')) {
-      partner = await Partner.findOne({ where: { email: identifier } });
-    } else {
-      partner = await Partner.findOne({ where: { mobileNumber: identifier } });
-    }
+     let partner;
 
-    if (!partner) {
-      return res.status(404).json({ message: 'Partner not found.' });
+    if (identifier.includes('@')) {
+      // Email check
+      partner = await Partner.findOne({ where: { email: identifier } });
+    } else if (/^\d{10}$/.test(identifier)) {
+      // Mobile number check (10-digit)
+      partner = await Partner.findOne({ where: { mobileNumber: identifier } });
+    } else {
+      // Fallback to userName
+      partner = await Partner.findOne({ where: { userName: identifier } });
     }
 
     const emailOtp = generateOTP();

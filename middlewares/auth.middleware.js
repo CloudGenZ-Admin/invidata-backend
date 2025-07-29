@@ -6,19 +6,39 @@ import db from '../models/index.js';
 const Partner = db.Partner;
 
 
-export const verifyToken = (req, res, next) => {
-  const header = req.headers.authorization;
-  if (!header?.startsWith('Bearer '))
-    return res.status(401).json({ message: 'No token provided' });
+const { User } = db;
+
+export const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    logger.warn(' No token provided for user');
+    return res.status(401).json({ message: 'Unauthorized: No token' });
+  }
+
   try {
-    const token = header.split(' ')[1];
-    req.user = jwt.verify(token, env.JWT_SECRET);
+    const token = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, env.JWT_SECRET);
+
+    const user = await User.findByPk(decoded.userID, {
+      attributes: { exclude: ['password'] },
+    });
+
+    if (!user) {
+      logger.warn(` User not found with ID: ${decoded.userID}`);
+      return res.status(401).json({ message: 'Unauthorized: User not found' });
+    }
+
+    req.user = user;
+    req.userType = user.userType;
+    logger.info(`User verified: ${user.email} (${user.userType})`);
+
     next();
   } catch (err) {
-    return res.status(401).json({ message: 'Invalid token' });
+    logger.error(` Token verification failed: ${err.message}`);
+    return res.status(401).json({ message: 'Unauthorized: Invalid or expired token' });
   }
 };
-
 
 
 export const protectPartner = async (req, res, next) => {

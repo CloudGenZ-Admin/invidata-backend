@@ -8,13 +8,17 @@ import logger from './utils/logger.js';
 import './jobs/cleanupCron.js'; 
 
 import authRoutes from './routes/auth.routes.js';
-import planRoutes from './routes/client-dash/plan.routes.js';
-import subscriptionRoutes from './routes/client-dash/subscription.routes.js';
 
 import partnerRoutes from './routes/partner/partner.routes.js';
 import adminRoutes from './routes/admin/admin.routes.js';
 
 import contactRoutes from './routes/contact/contact.routes.js'; 
+
+
+import clientDashRoutes from './routes/client-dash/clientDashboard.js';
+import subscriptionRoutes from './routes/client-dash/subscription.js';
+import plansRoutes from './routes/client-dash/plans.js';
+
 
 const app = express();
 
@@ -54,13 +58,14 @@ app.get('/', (req, res) => {
 
 // API Routes for Authentication
 app.use('/api/auth', authRoutes);
-app.use('/api/plans', planRoutes);
-app.use('/api/subscription', subscriptionRoutes);
-
 app.use('/api/partners', partnerRoutes);
 app.use('/api/admin', adminRoutes);
-
 app.use('/api/contact', contactRoutes);
+
+// API Routes for Client Dashboard
+app.use('/api/client-dash/dashboard', clientDashRoutes);
+app.use('/api/client-dash/subscription', subscriptionRoutes);
+app.use('/api/client-dash/plans', plansRoutes);
 
 
 

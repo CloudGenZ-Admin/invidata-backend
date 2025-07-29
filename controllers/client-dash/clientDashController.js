@@ -1,3 +1,5 @@
+import db from '../../models/index.js';
+
 const User = db.User;
 
 // ✅ Create a team user (Multi User only)

@@ -1,5 +1,6 @@
 import db from '../../models/index.js';
-
+import { Op } from 'sequelize';
+import logger from '../../utils/logger.js';
 const User = db.User;
 
 // ✅ Create a team user (Multi User only)
@@ -23,7 +24,7 @@ export const createTeamUser = async (req, res) => {
 
     return res.status(201).json({ success: true, teamUser: newTeamUser });
   } catch (err) {
-    logger.error('❌ Error creating team user:', err);
+    logger.error(' Error creating team user:', err);
     return res.status(500).json({ message: 'Internal server error' });
   }
 };
@@ -40,7 +41,7 @@ export const getTeamUsers = async (req, res) => {
 
     return res.json({ success: true, teamUsers });
   } catch (err) {
-    logger.error('❌ Error fetching team users:', err);
+    logger.error(' Error fetching team users:', err);
     return res.status(500).json({ message: 'Internal server error' });
   }
 };

@@ -16,13 +16,14 @@ export default (sequelize, DataTypes) => {
 
     //  Sub-user structure — only used for "Multiple User" plans
     parentUserID: {
-      type: DataTypes.UUID,
+      type: DataTypes.INTEGER, //  must match userID
       allowNull: true,
       references: {
         model: 'Users',
         key: 'userID'
       },
-      onDelete: 'CASCADE'
+      onDelete: 'CASCADE',
+      onUpdate: 'CASCADE'
     },
 
 

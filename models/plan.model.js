@@ -24,8 +24,6 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0
     }
 
-
-
   }, {
     tableName: 'Plans'
   });

@@ -97,16 +97,13 @@ export default (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
+    
     isProfileComplete: { // To track if they have filled the second form
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
-    is2FACompleted: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-      allowNull: false
-    },
 
+    // --- Additional Fields for (Security & Analytics) ---
     lastRequestIP: {
       type: DataTypes.STRING(45),
       allowNull: true
@@ -135,17 +132,6 @@ export default (sequelize) => {
       type: DataTypes.DATE,
       allowNull: true,
     },
-
-    // OTP Verification Flags 
-    partnerEmailOTPVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
-    partnerMobileOTPVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
-
 
 
 

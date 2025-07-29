@@ -25,7 +25,7 @@ const { sequelize, Plan } = db;
         price: singleUserPrice,
         shareCredit: 0,
         isEditable: true,
-        teamSize: 0 // ✅ NEW
+        teamSize: 0
       }
     });
 
@@ -37,11 +37,11 @@ const { sequelize, Plan } = db;
         price: multiUserPrice,
         shareCredit: 0,
         isEditable: true,
-        teamSize: 10 // ✅ NEW
+        teamSize: 10 
       }
     });
 
-    console.log('✅ Plans seeded successfully:');
+    console.log(' Plans seeded successfully:');
     console.table([
       {
         id: singleUserPlan.planID,

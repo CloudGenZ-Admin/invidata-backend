@@ -10,7 +10,7 @@ export default (sequelize, DataTypes) => {
     productID: { type: DataTypes.INTEGER, allowNull: false },
     usersubscriptionPurDate: { type: DataTypes.DATE, allowNull: false },
     usersubscriptionExpDate: { type: DataTypes.DATE, allowNull: false },
-    usersubscriptionCancel: { type: DataTypes.STRING, defaultValue: 'No' },
+   usersubscriptionCancel: { type: DataTypes.BOOLEAN, defaultValue: false },
     usersubscriptionCancelDate: { type: DataTypes.DATE, allowNull: true }
   }, {
     tableName: 'Subscriptions'
@@ -22,4 +22,4 @@ export default (sequelize, DataTypes) => {
   };
 
   return Subscription;
-};
+}; 

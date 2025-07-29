@@ -450,7 +450,7 @@ export const completeProfile = async (req, res) => {
   const partnerId = req.partner.partnerID;
 
   try {
-    //  Disk space check
+    // Check disk space
     try {
       await checkDiskSpace();
     } catch (diskErr) {
@@ -460,48 +460,37 @@ export const completeProfile = async (req, res) => {
         .json({ message: 'Disk space check failed. Try again later.' });
     }
 
-    //  Check if required files present
+    // Check required files
     if (!req.files?.panFile || !req.files?.incorporationFile) {
-      logger.error(
-        `Partner ${partnerId} tried to complete profile without required documents.`
-      );
-      return res
-        .status(400)
-        .json({ message: 'PAN aur Incorporation file required.' });
+      logger.error(`Partner ${partnerId} tried to complete profile without required documents.`);
+      return res.status(400).json({ message: 'PAN aur Incorporation file required.' });
     }
 
     const panFileBuffer = req.files.panFile[0];
     const incFileBuffer = req.files.incorporationFile[0];
 
-    //  Save buffers to disk (temporary) for scanning
+    // Save files to disk
     const panPath = await saveFileFromMemory(panFileBuffer, partnerId);
     const incPath = await saveFileFromMemory(incFileBuffer, partnerId);
 
-    //  Magic byte scan
+    // Security scan
     try {
       await validateMagicBytes(panPath);
       await validateMagicBytes(incPath);
     } catch (scanErr) {
       logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
-      await fs.unlink(panPath).catch(() => { });
-      await fs.unlink(incPath).catch(() => { });
-      return res
-        .status(400)
-        .json({ message: 'Invalid or malicious file detected.' });
+      await fs.unlink(panPath).catch(() => {});
+      await fs.unlink(incPath).catch(() => {});
+      return res.status(400).json({ message: 'Invalid or malicious file detected.' });
     }
 
-    //  Start transaction
+    // Transaction
     const t = await db.sequelize.transaction();
     try {
       const partner = await Partner.findByPk(partnerId, { transaction: t });
-      if (!partner) {
-        logger.error(`Partner not found for ID: ${partnerId}`);
-        throw new Error('Partner not found.');
-      }
-      if (partner.isProfileComplete) {
-        logger.error(`Partner ${partnerId} tried to complete profile twice.`);
-        throw new Error('Profile already completed.');
-      }
+      if (!partner) throw new Error('Partner not found.');
+
+      if (partner.isProfileComplete) throw new Error('Profile already completed.');
 
       const {
         fullName,
@@ -538,50 +527,46 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      //  PAN document versioning
-      const panPrev = await PartnerDocument.findOne({
-        where: { partnerID: partnerId, documentType: 'PAN', isLatest: true },
+      // Handle PAN doc
+      const panPrev = await db.PartnerDocument.findOne({
+        where: { partnerID: partnerId, documentType: 'PAN' },
         transaction: t,
       });
       if (panPrev) {
-        await panPrev.update({ isLatest: false }, { transaction: t });
+        await fs.unlink(panPrev.filePath).catch((err) => {
+          logger.warn(`Failed to delete old PAN file for Partner ${partnerId}`, err);
+        });
+        await panPrev.destroy({ transaction: t });
       }
-      const panVersion = panPrev ? panPrev.version + 1 : 1;
-      await PartnerDocument.create(
+      await db.PartnerDocument.create(
         {
           partnerID: partnerId,
           documentType: 'PAN',
           filePath: panPath,
           fileOriginalName: panFileBuffer.originalname,
           fileMimeType: panFileBuffer.mimetype,
-          version: panVersion,
-          isLatest: true,
         },
         { transaction: t }
       );
 
-      // Incorporation document versioning
-      const incPrev = await PartnerDocument.findOne({
-        where: {
-          partnerID: partnerId,
-          documentType: 'INCORPORATION',
-          isLatest: true,
-        },
+      // Handle INCORPORATION doc
+      const incPrev = await db.PartnerDocument.findOne({
+        where: { partnerID: partnerId, documentType: 'INCORPORATION' },
         transaction: t,
       });
       if (incPrev) {
-        await incPrev.update({ isLatest: false }, { transaction: t });
+        await fs.unlink(incPrev.filePath).catch((err) => {
+          logger.warn(`Failed to delete old INCORPORATION file for Partner ${partnerId}`, err);
+        });
+        await incPrev.destroy({ transaction: t });
       }
-      const incVersion = incPrev ? incPrev.version + 1 : 1;
-      await PartnerDocument.create(
+      await db.PartnerDocument.create(
         {
           partnerID: partnerId,
           documentType: 'INCORPORATION',
           filePath: incPath,
           fileOriginalName: incFileBuffer.originalname,
           fileMimeType: incFileBuffer.mimetype,
-          version: incVersion,
-          isLatest: true,
         },
         { transaction: t }
       );
@@ -592,21 +577,8 @@ export const completeProfile = async (req, res) => {
     } catch (err) {
       await t.rollback();
       logger.error(`Transaction failed for Partner ${partnerId}`, err);
-
-      //  Orphan files cleanup
-      await fs.unlink(panPath).catch((unlinkErr) => {
-        logger.error(
-          `Failed to delete orphan PAN file for Partner ${partnerId}`,
-          unlinkErr
-        );
-      });
-      await fs.unlink(incPath).catch((unlinkErr) => {
-        logger.error(
-          `Failed to delete orphan INC file for Partner ${partnerId}`,
-          unlinkErr
-        );
-      });
-
+      await fs.unlink(panPath).catch(() => {});
+      await fs.unlink(incPath).catch(() => {});
       return res.status(500).json({ message: err.message });
     }
   } catch (outerErr) {
@@ -614,7 +586,6 @@ export const completeProfile = async (req, res) => {
     return res.status(500).json({ message: outerErr.message });
   }
 };
-
 // Get current partner profile (for status page, dashboard protection, etc.)
 export const getMe = async (req, res) => {
   try {
@@ -633,17 +604,16 @@ export const getMe = async (req, res) => {
 //------------ Reset Password ---------------------
 export const requestPartnerResetOtp = async (req, res) => {
   try {
-
     const { identifier } = req.body;
 
-   if (!identifier) {
+    if (!identifier) {
       return res.status(400).json({ message: 'Identifier is required.' });
     }
 
     let partner;
-    if (identifier) {
+    if (identifier.includes('@')) {
       partner = await Partner.findOne({ where: { email: identifier } });
-    } else if (mobileNumber) {
+    } else {
       partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     }
 
@@ -652,14 +622,12 @@ export const requestPartnerResetOtp = async (req, res) => {
     }
 
     const emailOtp = generateOTP();
-    const mobileOtp = '123456'
+    const mobileOtp = '123456';
 
     partner.partnerEmailOtp = await hashOTP(emailOtp);
     partner.partnerMobileOtp = await hashOTP(mobileOtp);
-    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
+    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    partner.partnerEmailOTPVerified = false;
-    partner.partnerMobileOTPVerified = false;
 
     await partner.save();
 
@@ -675,14 +643,16 @@ export const requestPartnerResetOtp = async (req, res) => {
   }
 };
 
+
 // ----------- Verify OTPs & Reset Password --------------------
 
 export const verifyPartnerOtpAndResetPassword = async (req, res) => {
   try {
     const { identifier, emailOtp, mobileOtp, newPassword } = req.body;
 
-    if (!identifier || !emailOtp || !mobileOtp || !newPassword)
+    if (!identifier || !emailOtp || !mobileOtp || !newPassword) {
       return res.status(400).json({ message: 'All fields are required.' });
+    }
 
     const partner = await Partner.findOne({ where: { email: identifier } });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
@@ -711,11 +681,8 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partnerEmailOtp: null,
       partnerMobileOtp: null,
       partnerEmailOtpExpiresAt: null,
-      partnerMobileOtpExpiresAt: null,
-      partnerEmailOTPVerified: false,
-      partnerMobileOTPVerified: false
+      partnerMobileOtpExpiresAt: null
     });
-
 
     return res.status(200).json({ message: 'Password reset successful.' });
   } catch (err) {

@@ -29,14 +29,7 @@ export default (sequelize) => {
             type: DataTypes.STRING(100),
             allowNull: false
         },
-        version: {
-            type: DataTypes.INTEGER, allowNull: false,
-            defaultValue: 1
-        },
-        isLatest: {
-            type: DataTypes.BOOLEAN, allowNull: false,
-            defaultValue: true
-        }
+        
 
     }, {
         tableName: 'partner_documents',

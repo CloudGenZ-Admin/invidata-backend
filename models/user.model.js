@@ -65,7 +65,7 @@ export default (sequelize, DataTypes) => {
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
     is2FACompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
 
-    // IP/device tracking
+    // IP/device trackings
     lastOtpRequestIp: { type: DataTypes.STRING },
     lastOtpRequestUA: { type: DataTypes.STRING },
 

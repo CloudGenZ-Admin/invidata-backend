@@ -38,8 +38,64 @@ export default (sequelize, DataTypes) => {
       onDelete: 'SET NULL'
     },
 
-    // Optional referral code
+     // Optional referral code
     referral: { type: DataTypes.STRING, allowNull: true },
+
+
+    //  Handle By Cashfree Subcription
+    cashfreeSubscriptionID: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: true,
+      comment: 'Cashfree recurring subscription ID'
+    },
+
+    subscriptionExpiryDate: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Subscription expiry date from Cashfree'
+    },
+
+    userType: {
+      type: DataTypes.ENUM('Single User', 'Multiple User', 'Sub User'),
+      allowNull: false,
+      defaultValue: NULL
+    },
+
+
+    planName: {
+      type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),
+      allowNull: false,
+      defaultValue: 'Single User',
+      comment: 'Type of plan user has'
+    },
+
+    planPrice: {
+      type: DataTypes.FLOAT,
+      allowNull: false,
+      defaultValue: 199.00,
+      comment: 'Price of the user plan'
+    },
+
+    //   Share Credit Sirf MainUser Ke Honge Subusers ke nhi honge Subuser Hi Sirf Main Owner Ka 
+    //   He Use Karenga 
+    shareCredit: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
+
+    maxSubUser: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0, // Default 0 for "Single User"
+      validate: {
+        max: 9
+      },
+      comment: 'Maximum sub-users allowed (max 9)'
+    },
+
+
 
 
 
@@ -49,12 +105,7 @@ export default (sequelize, DataTypes) => {
     userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' }, // 'Yes' / 'No'
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
-    //  Handle By Cashfree Subcription
-    // userType: {
-    //   type: DataTypes.ENUM('Single User', 'Multiple User','Sub User'),
-    //   allowNull: false,
-    //   defaultValue: NULL
-    // },
+
 
     userSubscribedTally: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
     userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'

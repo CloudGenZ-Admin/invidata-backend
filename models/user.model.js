@@ -59,14 +59,14 @@ export default (sequelize, DataTypes) => {
     userType: {
       type: DataTypes.ENUM('Single User', 'Multiple User', 'Sub User'),
       allowNull: false,
-      defaultValue: NULL
+       defaultValue: 'Single User'
     },
 
 
     planName: {
       type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),
       allowNull: false,
-      defaultValue: 'Single User',
+      defaultValue: 'Single UserPlan',
       comment: 'Type of plan user has'
     },
 
@@ -134,11 +134,7 @@ export default (sequelize, DataTypes) => {
   });
 
   User.associate = (models) => {
-    // Subscriptions and tokens
-    User.hasMany(models.Subscription, {
-      foreignKey: 'userID',
-      onDelete: 'CASCADE'
-    });
+    
 
     User.hasMany(models.RefreshToken, {
       foreignKey: 'userId',

@@ -1,7 +1,7 @@
-import db from '../models/index.js';
+import db from '../../models/index.js';
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
-import logger from '../utils/logger.js';
+import logger from '../../utils/logger.js';
 
 const User = db.User;
 

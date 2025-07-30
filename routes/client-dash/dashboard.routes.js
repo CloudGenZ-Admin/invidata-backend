@@ -1,5 +1,5 @@
 import express from 'express';
-import { validate } from '../../middlewares/auth.middleware.js';
+import { validate } from '../../middlewares/validate.middleware.js';
 import { verifyToken, isTeamOwner, isSubUser } from '../../middlewares/auth.middleware.js';
 import { 
     updateProfileSchema, 

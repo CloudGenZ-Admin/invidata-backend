@@ -62,6 +62,7 @@ export const purchaseSubscription = async (req, res) => {
         },
         "subscription_expiry_time": "",
         "subscription_first_charge_time": "",
+        
         "subscription_tags" : {
           "key": "value"
         }

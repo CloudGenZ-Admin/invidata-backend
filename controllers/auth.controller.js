@@ -57,7 +57,7 @@ const findUserByIdentifier = async (identifier) => {
 export const register = async (req, res) => {
   let newUser = null;
   try {
-    const { userFullname, userName, userEmail, userMobile, userPassword, address, referral } = req.body;
+    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
 
     if (!userFullname || !userName || !userEmail || !userMobile || !userPassword || !address) {
       return res.status(400).json({ message: 'Full name, username, email, mobile, password, and address are required.' });
@@ -161,7 +161,7 @@ export const verifyMobileOTP = async (req, res) => {
     if (user.userMobileOTPVerified === 'Yes')
       return res.status(400).json({ message: 'Mobile already verified.' });
 
-   // Accept 123456 as valid OTP for mobile (for testing)
+    // Accept 123456 as valid OTP for mobile (for testing)
     if ((otp !== '123456' && user.otp !== hashOTP(otp)) || new Date() > user.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }

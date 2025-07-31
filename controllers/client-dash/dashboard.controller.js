@@ -132,12 +132,17 @@ export const listSubUsers = async (req, res) => {
       where: { parentUserID: req.user.userID },
       attributes: { exclude: ['userPassword'] }
     });
-    res.status(200).json(subUsers);
+
+    res.status(200).json({
+      count: subUsers.length,
+      data: subUsers
+    });
   } catch (err) {
     logger.error('List sub-users error:', err);
     res.status(500).json({ message: 'Error fetching sub-users.' });
   }
 };
+
 
 // subusers - Team Owner only
 export const addSubUser = async (req, res) => {

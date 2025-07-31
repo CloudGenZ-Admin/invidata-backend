@@ -6,21 +6,74 @@ const User = db.User;
 // POST /client-dash/subscribe
 export const purchaseSubscription = async (req, res) => {
   try {
-    const { userType, userCount, durationMonths } = req.body;
+    const { userCount, discountCode } = req.body;
     const user = req.user;
 
-    if (!userType || !userCount || !durationMonths) {
+    if (!userCount || !user) {
       return res.status(400).json({ message: 'Missing required fields.' });
     }
 
     // Debug logging
     logger.info('Purchase subscription request:', { 
       userId: user.userID, 
-      currentUserType: user.userType,
-      newUserType: userType, 
       userCount, 
-      durationMonths 
+      discountCode 
     });
+
+    const {authPrice, renewalPrice} = calculatePrice(userCount, discountCode);
+
+    if (authPrice > 100000) {
+      // We need to use payment gateway
+      // No auto renewal
+    }
+
+    else {
+      const options = {
+        method: 'POST',
+        headers: {
+          'x-api-version': "v2025-01-01",
+          'X-Client-Id': process.env.APP_ID,
+          'X-Client-Secret': process.env.SECRET_KEY,
+          'Content-Type': 'application/json'
+        }
+      }
+
+      const body = {
+        "subscription_id": "",
+        "customer_details" : {
+          "customerName": "",
+          "customerPhone": "",
+          "customerEmail": "",
+        },
+        "plan_details" : {
+          "plan_name": "",
+          "plan_type": "",
+          "plan_amount": "",
+          "plan_max_amount": "",
+          "plan_intervals": "1",
+          "plan_interval_type": "YEAR",
+        },
+        "authorization_details" : {
+          "authorization_amount": 100,
+          "authorization_amount_refund": false
+        },
+        "subscription_meta" : {
+          "return_url": "", 
+        },
+        "subscription_expiry_time": "",
+        "subscription_first_charge_time": "",
+        "subscription_tags" : {
+          "key": "value"
+        }
+      }
+
+      options['body'] = JSON.stringify(body);
+
+      const response = await fetch(url, options);
+      const data = await response.json();
+      console.log(data);
+
+    }
 
     // Calculate expiry date
     const now = new Date();
@@ -50,6 +103,16 @@ export const purchaseSubscription = async (req, res) => {
     res.status(500).json({ message: 'Error purchasing subscription.' });
   }
 };
+
+const calculatePrice = (userCount, discountCode) => {
+  let renewalPrice = userCount == 1 ? 12000 : 900 * 12 * userCount;
+  let authPrice = discountCode ? applyDiscount(renewalPrice, discountCode) : renewalPrice;
+  return {authPrice: authPrice, renewalPrice: renewalPrice};
+}
+
+const applyDiscount = (basePrice, discountCode) => {
+  return basePrice;
+}
 
 // POST /client-dash/credits
 export const addCredits = async (req, res) => {

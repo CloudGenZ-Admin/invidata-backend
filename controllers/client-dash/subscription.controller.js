@@ -196,7 +196,14 @@ export const handleCashfreeWebhook = async (req, res) => {
 
     logger.info(`User ${userID} updated with subscription.`);
 
-    return res.status(200).json({ message: 'Subscription updated successfully.' });
+    return res.status(200).json({ 
+      message: 'Subscription updated successfully.',
+      subscription_id: subscriptionId,
+      payment_session_id: paymentInfo?.payment_session_id || null,
+      payment_id: paymentInfo?.payment_id || null,
+      payment_status: paymentInfo?.payment_status || null
+
+     });
   } catch (err) {
     logger.error('Webhook processing failed:', err);
     return res.status(500).json({ message: 'Internal server error.' });

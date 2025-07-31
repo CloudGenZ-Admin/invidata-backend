@@ -61,7 +61,9 @@ export const purchaseSubscription = async (req, res) => {
           "authorization_amount_refund": false
         },
         "subscription_meta" : {
-          "return_url": "https://test.com/", 
+          "return_url": "https://test.com/",
+          "notify_url": "https://your-backend.com/webhook/subscription-status",
+
         },
         "subscription_first_charge_time": new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
         "subscription_tags" : {
@@ -202,7 +204,6 @@ export const handleCashfreeWebhook = async (req, res) => {
       payment_session_id: paymentInfo?.payment_session_id || null,
       payment_id: paymentInfo?.payment_id || null,
       payment_status: paymentInfo?.payment_status || null
-
      });
   } catch (err) {
     logger.error('Webhook processing failed:', err);

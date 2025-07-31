@@ -99,7 +99,19 @@ export default (sequelize, DataTypes) => {
 
 
 
-    address: { type: DataTypes.STRING },
+      addressStreet: {
+         type: DataTypes.STRING(255)
+       },
+       addressCity: {
+         type: DataTypes.STRING(100)
+       },
+       addressState: {
+         type: DataTypes.STRING(100)
+       },
+       addressPincode: {
+         type: DataTypes.STRING(15)
+       },
+   
 
     // subscription flags
     userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' }, // 'Yes' / 'No'

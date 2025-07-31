@@ -55,9 +55,11 @@ export default (sequelize) => {
     panNumber: {
       type: DataTypes.STRING(20)
     },
+
     companyWebsite: {
       type: DataTypes.STRING(255)
     },
+
     addressStreet: {
       type: DataTypes.STRING(255)
     },
@@ -70,6 +72,10 @@ export default (sequelize) => {
     addressPincode: {
       type: DataTypes.STRING(15)
     },
+
+
+
+    
     tierID: {
       type: DataTypes.INTEGER,
       // allowNull: false, // This should be set after they choose a plan

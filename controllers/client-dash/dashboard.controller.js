@@ -14,13 +14,9 @@ export const getProfile = async (req, res) => {
 //  - Accessible by All
 export const updateProfile = async (req, res) => {
   try {
-    const { userFullname, userEmail, userMobile, address } = req.body;
+    const { userFullname, userEmail, userMobile, addressStreet  , addressCity ,addressState,addressPincode} = req.body;
     const currentUser = req.user; // The user performing the action
 
-   
-    if (currentUser.userType === 'Sub User' && address) {
-        return res.status(403).json({ message: "Sub-users cannot update their own address. Please contact your team owner." });
-    }
 
  
     if (userEmail) {
@@ -52,10 +48,11 @@ export const updateProfile = async (req, res) => {
     // Update the user's fullname and address
     currentUser.userFullname = userFullname ?? currentUser.userFullname;
     
-    // Only update address if the user is NOT a sub-user
-    if (currentUser.userType !== 'Sub User') {
-        currentUser.address = address ?? currentUser.address;
-    }
+    currentUser.addressStreet = addressStreet ?? currentUser.addressStreet;
+    currentUser.addressCity = addressCity ?? currentUser.addressCity;
+    currentUser.addressState = addressState ?? currentUser.addressState;
+    currentUser.addressPincode = addressPincode ?? currentUser.addressPincode;
+
 
     
     await currentUser.save();
@@ -146,7 +143,7 @@ export const listSubUsers = async (req, res) => {
 export const addSubUser = async (req, res) => {
   try {
     const owner = req.user;
-    const { userFullname, userName, userEmail, userMobile, userPassword, address } = req.body;
+    const { userFullname, userName, userEmail, userMobile, userPassword } = req.body;
 
     // Edge Case: Check sub-user limit
     const currentSubUsers = await User.count({ where: { parentUserID: owner.userID } });
@@ -175,7 +172,9 @@ export const addSubUser = async (req, res) => {
       userEmail,
       userMobile,
       userPassword: hashedPassword,
-      address,
+     
+
+
       parentUserID: owner.userID,
       userType: 'Sub User',
       
@@ -203,7 +202,7 @@ export const addSubUser = async (req, res) => {
 export const updateSubUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { userFullname, address } = req.body;
+    const { userFullname, userEmail,userMobile ,userName  } = req.body;
 
     
     const subUser = await User.findOne({ where: { userID: id, parentUserID: req.user.userID } });
@@ -212,7 +211,11 @@ export const updateSubUser = async (req, res) => {
     }
 
     subUser.userFullname = userFullname ?? subUser.userFullname;
-    subUser.address = address ?? subUser.address;
+    subUser.userEmail = userEmail ?? subUser.userEmail;
+    subUser.userMobile = userMobile ?? subUser.userMobile;
+    subUser.userName = userName ?? subUser.userName;
+
+
     await subUser.save();
     
     res.status(200).json({ message: 'Sub-user updated successfully.', user: subUser });

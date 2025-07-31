@@ -2,7 +2,15 @@ import Joi from 'joi';
 
 export const updateProfileSchema = Joi.object({
   userFullname: Joi.string().min(3).optional(),
-  address: Joi.string().allow('').optional()
+  userEmail: Joi.string().email().optional(),
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).optional().messages({
+    'string.pattern.base': 'Mobile number must be 10 digits.'
+  }),
+  addressStreet: Joi.string().max(255).allow('', null),
+  addressCity: Joi.string().max(100).allow('', null),
+  addressState: Joi.string().max(100).allow('', null),
+  addressPincode: Joi.string().max(15).allow('', null),
+
 });
 
 export const addSubUserSchema = Joi.object({
@@ -15,12 +23,16 @@ export const addSubUserSchema = Joi.object({
   userPassword: Joi.string().min(8).required().messages({
     'string.min': 'Password must be at least 8 characters long.'
   }),
-  address: Joi.string().allow('', null)
+
 });
 
 export const updateSubUserSchema = Joi.object({
   userFullname: Joi.string().min(3).optional(),
-  address: Joi.string().allow('').optional()
+  userName: Joi.string().alphanum().min(3).max(30).optional(),
+  userEmail: Joi.string().email().optional(),
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).optional().messages({
+    'string.pattern.base': 'Mobile number must be 10 digits.'
+  }),
 });
 
 export const changePasswordSchema = Joi.object({

@@ -62,8 +62,7 @@ export const purchaseSubscription = async (req, res) => {
         },
         "subscription_meta" : {
           "return_url": "https://test.com/",
-          "notify_url": "https://your-backend.com/webhook/subscription-status",
-
+          // "notify_url": "",
         },
         "subscription_first_charge_time": new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
         "subscription_tags" : {

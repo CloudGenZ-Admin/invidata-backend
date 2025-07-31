@@ -166,3 +166,39 @@ export const addUsers = async (req, res) => {
     res.status(500).json({ message: 'Error adding users.' });
   }
 };
+
+
+// Web Hook for Cashfree Subscription
+export const handleCashfreeWebhook = async (req, res) => {
+  try {
+    const data = req.body;
+    logger.info("Received webhook:", data);
+
+    const event = data?.event;
+    const subscriptionId = data?.data?.subscription_id;
+    const userID = data?.data?.subscription_tags?.userID;
+
+    if (!subscriptionId || !userID || event !== 'SUBSCRIPTION.ACTIVATED') {
+      return res.status(400).json({ message: 'Invalid webhook data.' });
+    }
+
+    const user = await User.findByPk(userID);
+    if (!user) {
+      logger.warn('User not found for webhook subscription ID:', subscriptionId);
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    user.cashfreeSubscriptionID = subscriptionId;
+    user.subscriptionExpiryDate = new Date(new Date().setFullYear(new Date().getFullYear() + 1));
+    user.userSubscribedManager = 'Yes';
+
+    await user.save();
+
+    logger.info(`User ${userID} updated with subscription.`);
+
+    return res.status(200).json({ message: 'Subscription updated successfully.' });
+  } catch (err) {
+    logger.error('Webhook processing failed:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
+  }
+};

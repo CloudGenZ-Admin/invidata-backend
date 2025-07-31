@@ -33,7 +33,7 @@ router.put('/profile', validate(updateProfileSchema), updateProfile);
 router.get('/credits', getCredits);
 
 // --- Route for Sub-users only ---
-router.put('/password', isSubUser, validate(changePasswordSchema), changePassword);
+router.put('/password', validate(changePasswordSchema), changePassword);
 
 // --- Routes for Team Owners (Multiple User) only ---
 router.get('/subusers', isTeamOwner, listSubUsers);

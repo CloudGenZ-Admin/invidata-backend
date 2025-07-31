@@ -1,0 +1,1 @@
+export const CREATE_SUBSCRIPTION_ENDPOINT = "/api/v2/subscriptions/nonSeamless/subscription"

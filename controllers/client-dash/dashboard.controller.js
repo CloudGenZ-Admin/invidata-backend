@@ -133,10 +133,7 @@ export const listSubUsers = async (req, res) => {
       attributes: { exclude: ['userPassword'] }
     });
 
-    res.status(200).json({
-      count: subUsers.length,
-      data: subUsers
-    });
+    res.status(200).json({ subUsers });
   } catch (err) {
     logger.error('List sub-users error:', err);
     res.status(500).json({ message: 'Error fetching sub-users.' });

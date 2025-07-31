@@ -26,5 +26,9 @@ export const updateSubUserSchema = Joi.object({
 export const changePasswordSchema = Joi.object({
     newPassword: Joi.string().min(8).required().messages({
       'string.min': 'New password must be at least 8 characters long.'
-  })
+  }),
+    oldPassword: Joi.string().min(8).required().messages({
+      'string.min': 'Old password.'
+  }),
+  
 });

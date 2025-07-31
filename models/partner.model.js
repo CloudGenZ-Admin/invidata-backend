@@ -55,9 +55,11 @@ export default (sequelize) => {
     panNumber: {
       type: DataTypes.STRING(20)
     },
+
     companyWebsite: {
       type: DataTypes.STRING(255)
     },
+
     addressStreet: {
       type: DataTypes.STRING(255)
     },
@@ -70,6 +72,10 @@ export default (sequelize) => {
     addressPincode: {
       type: DataTypes.STRING(15)
     },
+
+
+
+    
     tierID: {
       type: DataTypes.INTEGER,
       // allowNull: false, // This should be set after they choose a plan
@@ -97,16 +103,13 @@ export default (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
+    
     isProfileComplete: { // To track if they have filled the second form
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
-    is2FACompleted: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-      allowNull: false
-    },
 
+    // --- Additional Fields for (Security & Analytics) ---
     lastRequestIP: {
       type: DataTypes.STRING(45),
       allowNull: true
@@ -135,17 +138,6 @@ export default (sequelize) => {
       type: DataTypes.DATE,
       allowNull: true,
     },
-
-    // OTP Verification Flags 
-    partnerEmailOTPVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
-    partnerMobileOTPVerified: {
-      type: DataTypes.BOOLEAN,
-      defaultValue: false,
-    },
-
 
 
 

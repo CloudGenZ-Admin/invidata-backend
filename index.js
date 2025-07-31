@@ -14,10 +14,7 @@ import adminRoutes from './routes/admin/admin.routes.js';
 
 import contactRoutes from './routes/contact/contact.routes.js'; 
 
-
-import clientDashRoutes from './routes/client-dash/clientDashboard.js';
-import subscriptionRoutes from './routes/client-dash/subscription.js';
-import plansRoutes from './routes/client-dash/plans.js';
+import dashboardRoutes from './routes/client-dash/dashboard.routes.js';
 
 
 const app = express();
@@ -50,7 +47,7 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
-app.get('/', (req, res) => {
+app.get('/api', (req, res) => {
   res.status(200).json({
     status: 'success',
     message: 'Invidata Backend API is healthy and running!'
@@ -64,9 +61,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/contact', contactRoutes);
 
 // API Routes for Client Dashboard
-app.use('/api/client-dash/dashboard', clientDashRoutes);
-app.use('/api/client-dash/subscription', subscriptionRoutes);
-app.use('/api/client-dash/plans', plansRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+
 
 
 

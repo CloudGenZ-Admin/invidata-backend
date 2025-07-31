@@ -10,7 +10,14 @@ export const registerSchema = Joi.object({
   userPassword: Joi.string().min(8).required().messages({
     'string.min': 'Password must be at least 8 characters long.'
   }),
-  address: Joi.string().allow('', null),
+
+
+  addressStreet: Joi.string().max(255).allow('', null),
+  addressCity: Joi.string().max(100).allow('', null),
+  addressState: Joi.string().max(100).allow('', null),
+  addressPincode: Joi.string().max(15).allow('', null),
+  
+  // Optional fields
   referral: Joi.string().allow('', null) // <-- allow optional referral field
 });
 

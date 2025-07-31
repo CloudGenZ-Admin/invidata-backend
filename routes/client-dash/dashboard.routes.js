@@ -17,11 +17,15 @@ import {
     updateSubUser,
     deleteSubUser
 } from '../../controllers/client-dash/dashboard.controller.js';
+import subscriptionRoutes from './subscription.routes.js';
 
 const router = express.Router();
 
 //  verifyToken middleware to all routes in this file
 router.use(verifyToken);
+
+// Mount subscription routes
+router.use('/me', subscriptionRoutes);
 
 // --- Routes for All Authenticated Users ---
 router.get('/profile', getProfile);

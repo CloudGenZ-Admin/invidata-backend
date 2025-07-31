@@ -1,5 +1,7 @@
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
+import { v4 as uuidv4 } from 'uuid';
+import { CREATE_SUBSCRIPTION_ENDPOINT } from '../../constant/CASHFREE_ENDPOINT.js';
 
 const User = db.User;
 
@@ -31,7 +33,7 @@ export const purchaseSubscription = async (req, res) => {
       const options = {
         method: 'POST',
         headers: {
-          'x-api-version': "v2025-01-01",
+          'x-api-version': "2025-01-01",
           'X-Client-Id': process.env.APP_ID,
           'X-Client-Secret': process.env.SECRET_KEY,
           'Content-Type': 'application/json'
@@ -39,66 +41,48 @@ export const purchaseSubscription = async (req, res) => {
       }
 
       const body = {
-        "subscription_id": "",
+        "subscription_id": uuidv4(),
         "customer_details" : {
-          "customerName": "",
-          "customerPhone": "",
-          "customerEmail": "",
+          "customer_name": user.userFullname,
+          "customer_phone": user.userMobile,
+          "customer_email": user.userEmail,
         },
         "plan_details" : {
-          "plan_name": "",
-          "plan_type": "",
-          "plan_amount": "",
-          "plan_max_amount": "",
-          "plan_intervals": "1",
+          "plan_name": "INVIManager",
+          "plan_type": "PERIODIC",
+          "plan_amount": renewalPrice,
+          "plan_max_amount": renewalPrice,
+          "plan_intervals": 1,
           "plan_interval_type": "YEAR",
+          "plan_currency": "INR"
         },
         "authorization_details" : {
-          "authorization_amount": 100,
+          "authorization_amount": authPrice,
           "authorization_amount_refund": false
         },
         "subscription_meta" : {
-          "return_url": "", 
+          "return_url": "https://test.com/", 
         },
-        "subscription_expiry_time": "",
-        "subscription_first_charge_time": "",
-        
+        "subscription_first_charge_time": new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
         "subscription_tags" : {
-          "key": "value"
+          "userID": user.userID.toString(),
+          "userEmail":user.userEmail
         }
       }
-
+      console.log(user);
+      console.log(body);
       options['body'] = JSON.stringify(body);
+      console.log(options);
 
-      const response = await fetch(url, options);
+      const response = await fetch(process.env.CASHFREE_ENDPOINT+ CREATE_SUBSCRIPTION_ENDPOINT, options);
       const data = await response.json();
       console.log(data);
 
+      res.status(200).json({ message: 'Subscription purchased successfully.', data });
     }
 
-    // Calculate expiry date
-    const now = new Date();
-    const validUntil = new Date(now.getFullYear(), now.getMonth() + durationMonths, now.getDate());
 
-    // Set user type and related details
-    user.userType = userType;
-    user.validUntil = validUntil.toISOString().slice(0, 10);
-    user.maxSubUser = userType === 'Multiple User' ? userCount : 1;
-    // Optionally, set initial credits
-    if (!user.shareCredit) user.shareCredit = 100;
 
-    await user.save();
-
-    // Debug logging after save
-    logger.info('Subscription purchased successfully:', { 
-      userId: user.userID, 
-      userType: user.userType,
-      maxSubUser: user.maxSubUser,
-      validUntil: user.validUntil 
-    });
-
-    const { userPassword, ...subscription } = user.get({ plain: true });
-    res.status(200).json({ message: 'Subscription purchased successfully.', subscription });
   } catch (err) {
     logger.error('Purchase subscription error:', err);
     res.status(500).json({ message: 'Error purchasing subscription.' });

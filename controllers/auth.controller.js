@@ -59,7 +59,7 @@ export const register = async (req, res) => {
   try {
     const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
 
-    if (!userFullname || !userName || !userEmail || !userMobile || !userPassword || !address) {
+    if (!userFullname || !userName || !userEmail || !userMobile || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode ) {
       return res.status(400).json({ message: 'Full name, username, email, mobile, password, and address are required.' });
     }
 

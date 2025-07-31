@@ -91,7 +91,7 @@ export const getCredits = async (req, res) => {
   }
 };
 
-// [ - Sub-user only
+//  Sub-user only
 export const changePassword = async (req, res) => {
     try {
         const { oldPassword, newPassword } = req.body;

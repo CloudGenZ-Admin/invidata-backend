@@ -718,7 +718,7 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
 export const generateReferral = async (req, res) => {
   try {
    
-    const partnerId = req.user.partnerID; 
+    const partnerId = req.partner.partnerID; 
     const { clientEmail } = req.body;
 
     
@@ -754,7 +754,7 @@ export const generateReferral = async (req, res) => {
     }
 
    
-    const registrationUrl = `${env.FRONTEND_URL}/register?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+    const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
 
    
     await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);

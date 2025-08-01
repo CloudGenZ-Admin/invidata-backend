@@ -9,8 +9,9 @@ const PartnerDocument = db.PartnerDocument;
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import db from '../../models/index.js';
+import short from 'short-uuid';
 import { generateOTP, hashOTP } from '../../utils/otp.js';
-import { sendVerificationEmail } from '../../utils/sendEmail.js';
+import { sendVerificationEmail , sendReferralInvitationEmail } from '../../utils/sendEmail.js';
 import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
 import env from '../../config/env.js';
@@ -18,7 +19,7 @@ import { Op } from 'sequelize';
 
 const Partner = db.Partner;
 const PartnerRefreshToken = db.PartnerRefreshToken;
-
+const { User } = db;
 /* -------------------- Helpers -------------------- */
 const generateAccessToken = (partner) => {
   return jwt.sign(
@@ -423,7 +424,8 @@ export const refresh = async (req, res) => {
     const newAccessToken = generateAccessToken(partner);
     const newRefreshToken = await createRefreshToken(partner.partnerID);
 
-    res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+   res.status(200).json({ partnerAccessToken: newAccessToken, partnerRefreshToken: newRefreshToken });
+   
   } catch (err) {
     logger.error('Partner refresh error:', err);
     res.status(500).json({ message: 'Refresh failed.' });
@@ -709,5 +711,62 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
   } catch (err) {
     logger.error('verifyPartnerOtpAndResetPassword error:', err);
     return res.status(500).json({ message: 'Internal server error.' });
+  }
+};
+
+
+export const generateReferral = async (req, res) => {
+  try {
+   
+    const partnerId = req.user.partnerID; 
+    const { clientEmail } = req.body;
+
+    
+    const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
+    
+  
+    if (existingUser && existingUser.isVerified) {
+      return res.status(409).json({ message: 'This email is already registered with a verified account.' });
+    }
+
+   
+    const partner = await Partner.findByPk(partnerId);
+    if (!partner) {
+      return res.status(404).json({ message: 'Partner not found.' });
+    }
+    
+   
+    if (partner.status !== 'Approved') {
+        return res.status(403).json({ message: 'Your partner account is not approved to generate referrals.' });
+    }
+
+  
+    let referralCode = partner.referralCode;
+    if (!referralCode) {
+    
+      const translator = short(); 
+      referralCode = translator.new().slice(0, 8).toUpperCase();
+      
+     
+      partner.referralCode = referralCode;
+      await partner.save();
+      logger.info(`New referral code ${referralCode} generated for Partner ID: ${partnerId}`);
+    }
+
+   
+    const registrationUrl = `${env.FRONTEND_URL}/register?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+
+   
+    await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+    
+    logger.info(`Referral invitation sent to ${clientEmail} by Partner ID: ${partnerId}`);
+
+    return res.status(200).json({ 
+      message: `A referral invitation has been sent to ${clientEmail}.`
+    });
+
+  } catch (error) {
+    logger.error('Error in generating referral link:', error);
+    return res.status(500).json({ message: 'An internal server error occurred.' });
   }
 };

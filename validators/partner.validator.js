@@ -160,3 +160,11 @@ export const partnerVerifyOTPAndResetSchema = Joi.object({
     'any.required': 'New password is required.'
   })
 });
+
+
+export const generateReferralSchema = Joi.object({
+  clientEmail: Joi.string().email().required().messages({
+    'string.email': 'Please provide a valid email address for the client.',
+    'any.required': 'Client email is required.'
+  })
+});

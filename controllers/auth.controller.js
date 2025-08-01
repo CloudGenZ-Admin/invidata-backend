@@ -4,13 +4,14 @@ import jwt from 'jsonwebtoken';
 import { Op } from 'sequelize';
 import { generateOTP, hashOTP } from '../utils/otp.js';
 import { sendOTPSMS } from '../utils/sms.js';
-import { sendVerificationEmail } from '../utils/sendEmail.js';
+import { sendVerificationEmail , sendPartnerReferralSuccessEmail } from '../utils/sendEmail.js';
 import logger from '../utils/logger.js';
 import env from '../config/env.js';
 
 const User = db.User;
 const RefreshToken = db.RefreshToken;
 
+const {  Partner } = db;
 // ----------------- Helpers -----------------
 const generateAccessToken = (user) => {
   if (!user.userID) {
@@ -415,7 +416,6 @@ export const logout = async (req, res) => {
 
 // ----------------- Request Password Reset -----------------
 
-
 export const requestResetOTP = async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -486,4 +486,78 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
   }
 };
 
+
+
+export const registerWithReferral = async (req, res) => {
+  let newUser = null;
+  try {
+    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
+
+   
+    if (await User.findOne({ where: { userEmail } })) {
+      return res.status(409).json({ message: 'Email already exists.' });
+    }
+    if (await User.findOne({ where: { userMobile } })) {
+      return res.status(409).json({ message: 'Mobile already exists.' });
+    }
+    if (await User.findOne({ where: { userName } })) {
+      return res.status(409).json({ message: 'Username already exists.' });
+    }
+
+   
+    const referringPartner = await Partner.findOne({ where: { referralCode: referral } });
+
+    if (!referringPartner) {
+      return res.status(400).json({ message: 'Invalid or expired referral code.' });
+    }
+
+    
+    const hashed = await bcrypt.hash(userPassword, 12);
+    const otp = generateOTP();
+    const hashedOTP = hashOTP(otp);
+
+    newUser = await User.create({
+      userFullname,
+      userName,
+      userEmail,
+      userMobile,
+      userPassword: hashed,
+      addressStreet, addressCity, addressState, addressPincode,
+      
+     
+      referral: referral, 
+      partnerID: referringPartner.partnerID, 
+      
+      // Baaki fields
+      userEmailOTPVerified: 'No',
+      userMobileOTPVerified: 'No',
+      isVerified: false,
+      otp: hashedOTP,
+      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000), 
+    });
+
+   
+    await sendVerificationEmail(userEmail, otp);
+    logger.info(`Signup Email OTP for referred user ${userEmail}: ${otp}`);
+
+  
+    await sendPartnerReferralSuccessEmail(referringPartner.email, referringPartner.fullName, newUser.userFullname, newUser.userEmail);
+    logger.info(`Notified partner ${referringPartner.email} about new referral registration.`);
+    
+  
+    
+    return res.status(201).json({
+      message: 'User created. An OTP has been sent to your email. Please verify your account.',
+      nextStep: 'EMAIL_VERIFICATION',
+    });
+
+  } catch (err) {
+    logger.error('Referral registration failed:', err);
+   
+    if (newUser) {
+      await User.destroy({ where: { userID: newUser.userID } });
+    }
+    return res.status(500).json({ message: 'Could not register user.' });
+  }
+};
 

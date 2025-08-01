@@ -138,8 +138,12 @@ export default (sequelize) => {
       type: DataTypes.DATE,
       allowNull: true,
     },
-
-
+    referralCode: {
+      type: DataTypes.STRING(10), 
+      allowNull: true,
+      unique: true,
+      comment: 'Unique 8-character alphanumeric referral code for the partner.'
+    },
 
   }, {
     tableName: 'partner_partners',

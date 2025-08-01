@@ -9,7 +9,9 @@ export default (sequelize, DataTypes) => {
 
     userFullname: { type: DataTypes.STRING, allowNull: false },
     userName: { type: DataTypes.STRING, allowNull: false, unique: true },
+    
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
+
     userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
     userPassword: { type: DataTypes.STRING, allowNull: false },
 
@@ -27,7 +29,7 @@ export default (sequelize, DataTypes) => {
     },
 
 
-    // ✅ Referral / Partner system
+   // ✅ Referral / Partner system
     partnerID: {
       type: DataTypes.INTEGER, //  match with Partner schema
       allowNull: true,
@@ -36,7 +38,7 @@ export default (sequelize, DataTypes) => {
         key: 'partnerID'
       },
       onDelete: 'SET NULL'
-    },
+    }, 
 
      // Optional referral code
     referral: { type: DataTypes.STRING, allowNull: true },

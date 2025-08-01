@@ -12,6 +12,7 @@ import {
   verifyLoginOTP,
   requestResetOTP,
   verifyResetOTPAndSetPassword,
+  registerWithReferral
 
   
 } from '../controllers/auth.controller.js';
@@ -19,7 +20,7 @@ import {
 import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import { registerSchema, loginSchema, otpVerifySchema , loginOtpRequestSchema,
-  loginOtpVerifySchema , resetOTPRequestSchema, resetOTPVerifySchema } from '../validators/auth.validator.js';
+  loginOtpVerifySchema , resetOTPRequestSchema, resetOTPVerifySchema,registerWithReferralSchema } from '../validators/auth.validator.js';
 
 const router = express.Router();
 
@@ -47,5 +48,7 @@ router.post('/reset/verify-otp', validate(resetOTPVerifySchema), verifyResetOTPA
 
 // To get profile 
 
+
+router.post('/register-with-referral', validate(registerWithReferralSchema), registerWithReferral);
 
 export default router;

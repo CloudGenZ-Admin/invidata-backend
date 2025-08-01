@@ -66,5 +66,7 @@ router.post(
   partnerAuth.verifyPartnerOtpAndResetPassword
 );
 
+router.post('/generate-referral', protectPartner, validate(partnerValidator.generateReferralSchema),  partnerAuth.generateReferral);
+
 
 export default router;

@@ -716,74 +716,120 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
 
 
 export const generateReferral = async (req, res) => {
-  try {
-   
-    const partnerId = req.partner.partnerID; 
-    const { clientEmail } = req.body;
+    try {
+        const partnerId = req.partner.partnerID;
+        const { clientEmail } = req.body;
 
-    
-    const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
-    
-  
-    if (existingUser && existingUser.isVerified) {
-      return res.status(409).json({ message: 'This email is already registered with a verified account.' });
-    }
-
-   
-    const partner = await Partner.findByPk(partnerId);
-    if (!partner) {
-      return res.status(404).json({ message: 'Partner not found.' });
-    }
-    
-   
-    if (partner.status !== 'Approved') {
-        return res.status(403).json({ message: 'Your partner account is not approved to generate referrals.' });
-    }
-
-  
-    let referralCode = partner.referralCode;
-    if (!referralCode) {
-    
-      const translator = short(); 
-      referralCode = translator.new().slice(0, 8).toUpperCase();
-      
      
-      partner.referralCode = referralCode;
-      await partner.save();
-      logger.info(`New referral code ${referralCode} generated for Partner ID: ${partnerId}`);
+        const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
+        if (existingUser && existingUser.registrationStatus === 'Completed') {
+            return res.status(409).json({ message: 'This email is already registered with a verified account.' });
+        }
+      
+        if (existingUser && existingUser.registrationStatus === 'Invited') {
+            return res.status(200).json({ message: `An invitation has already been sent to ${clientEmail}.` });
+        }
+
+        const partner = await Partner.findByPk(partnerId);
+        if (!partner || partner.status !== 'Approved') {
+            return res.status(403).json({ message: 'Your partner account is not approved to generate referrals.' });
+        }
+
+     
+        let referralCode = partner.referralCode;
+        if (!referralCode) {
+            referralCode = short().new().slice(0, 8).toUpperCase();
+            partner.referralCode = referralCode;
+            await partner.save();
+        }
+
+       
+        const uniquePlaceholder = `_INVITED_${short.generate()}`;
+       
+        const placeholderPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+
+        await User.create({
+            userEmail: clientEmail,
+            partnerID: partner.partnerID,
+            referral: referralCode,
+            registrationStatus: 'Invited', 
+
+          
+            userFullname: 'Invited User',
+            userName: uniquePlaceholder,
+            userMobile: uniquePlaceholder, 
+            userPassword: placeholderPassword,
+
+            
+            addressStreet: 'N/A',
+            addressCity: 'N/A',
+            addressState: 'N/A',
+            addressPincode: 'N/A',
+            userEmailOTPVerified: 'No',
+            userMobileOTPVerified: 'No',
+            isVerified: false,
+        });
+
+        logger.info(`Created preliminary 'Invited' user record for ${clientEmail} by Partner ID: ${partnerId}`);
+
+      
+        const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+        await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+
+        logger.info(`Referral invitation sent to ${clientEmail} by Partner ID: ${partnerId}`);
+
+        return res.status(200).json({
+            message: `A referral invitation and registration link has been sent to ${clientEmail}.`
+        });
+
+    } catch (error) {
+        if (error.name === 'SequelizeUniqueConstraintError') {
+            logger.error('Placeholder collision during invite generation:', error);
+            return res.status(500).json({ message: 'A temporary error occurred. Please try again.' });
+        }
+        logger.error('Error in generating referral invitation:', error);
+        return res.status(500).json({ message: 'An internal server error occurred.' });
     }
-
-   
-    const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
-
-   
-    await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
-    
-    logger.info(`Referral invitation sent to ${clientEmail} by Partner ID: ${partnerId}`);
-
-    return res.status(200).json({ 
-      message: `A referral invitation has been sent to ${clientEmail}.`
-    });
-
-  } catch (error) {
-    logger.error('Error in generating referral link:', error);
-    return res.status(500).json({ message: 'An internal server error occurred.' });
-  }
 };
 
-export const getPartnerReferralHistory = async (req, res) => {
-  try {
-    const partnerId = req.partner.partnerID;
 
-    const referredUsers = await User.findAll({
-      where: { partnerID: partnerId },
-      attributes: ['userFullname', 'userEmail', 'userMobile', 'createdAt', 'isVerified'],
-      order: [['createdAt', 'DESC']]
-    });
 
-    return res.status(200).json({ referredUsers });
-  } catch (err) {
-    logger.error('Error fetching referral history:', err);
-    return res.status(500).json({ message: 'Could not fetch referral history.' });
-  }
+export const getReferralHistory = async (req, res) => {
+    try {
+        const partnerId = req.partner.partnerID;
+
+        if (!partnerId) {
+            return res.status(401).json({ message: 'Unauthorized: Partner information not found.' });
+        }
+
+        const referredUsers = await User.findAll({
+            where: {
+                partnerID: partnerId
+            },
+          
+            attributes: [
+                'userID',
+                'userFullname',
+                'userName',
+                'userEmail',
+                'isVerified',
+                'registrationStatus', 
+                'subscriptionExpiryDate',
+                'createdAt'
+            ],
+            order: [
+                ['createdAt', 'DESC']
+            ] 
+        });
+
+        return res.status(200).json({
+            message: 'Successfully retrieved referral history.',
+            count: referredUsers.length,
+            referrals: referredUsers
+        });
+
+    } catch (error) {
+        logger.error('Error fetching referral history:', error);
+        return res.status(500).json({ message: 'An internal server error occurred.' });
+    }
 };

@@ -43,6 +43,13 @@ export default (sequelize, DataTypes) => {
      // Optional referral code
     referral: { type: DataTypes.STRING, allowNull: true },
 
+      registrationStatus: {
+      type: DataTypes.ENUM('Invited', 'Completed'),
+      allowNull: false,
+      defaultValue: 'Completed', // Default is 'Completed' for normal signups
+      comment: 'Tracks if the user was pre-registered via partner invitation or fully signed up.'
+    },
+
 
     //  Handle By Cashfree Subcription
     cashfreeSubscriptionID: {

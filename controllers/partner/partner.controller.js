@@ -770,3 +770,20 @@ export const generateReferral = async (req, res) => {
     return res.status(500).json({ message: 'An internal server error occurred.' });
   }
 };
+
+export const getPartnerReferralHistory = async (req, res) => {
+  try {
+    const partnerId = req.partner.partnerID;
+
+    const referredUsers = await User.findAll({
+      where: { partnerID: partnerId },
+      attributes: ['userFullname', 'userEmail', 'userMobile', 'createdAt', 'isVerified'],
+      order: [['createdAt', 'DESC']]
+    });
+
+    return res.status(200).json({ referredUsers });
+  } catch (err) {
+    logger.error('Error fetching referral history:', err);
+    return res.status(500).json({ message: 'Could not fetch referral history.' });
+  }
+};

@@ -1,4 +1,5 @@
-import fs from 'fs'
+// import fs from 'fs'
+import fs from 'fs/promises';
 import crypto from 'crypto';
 
 import { validateMagicBytes } from '../../storage/fileScanner.js';
@@ -925,6 +926,7 @@ export const updatePartnerProfile = async (req, res) => {
       }, { transaction: t });
     }
 
+    
     
     if (req.files && req.files.incorporationFile) {
       const incFileBuffer = req.files.incorporationFile[0];

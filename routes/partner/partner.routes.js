@@ -70,4 +70,14 @@ router.post('/generate-referral', protectPartner, validate(partnerValidator.gene
 router.get('/referral-history', protectPartner,partnerAuth.getReferralHistory);
 
 
+router.get('/profile-get', protectPartner, partnerAuth.getPartnerProfile);
+router.put(
+    '/profile-update',
+    protectPartner,
+    partnerUpload, // Handles 'panFile' and 'incorporationFile' uploads
+    validate(partnerValidator.updatePartnerProfileSchema),
+    partnerAuth.updatePartnerProfile
+);
+
+
 export default router;

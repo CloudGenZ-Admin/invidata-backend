@@ -168,3 +168,33 @@ export const generateReferralSchema = Joi.object({
     'any.required': 'Client email is required.'
   })
 });
+
+export const updatePartnerProfileSchema = Joi.object({
+  fullName: Joi.string().optional().messages({
+    'string.base': 'Full name must be a string',
+  }),
+  altEmail: Joi.string().email().allow('', null).optional().messages({
+    'string.email': 'Alternate email must be a valid email address',
+  }),
+  whatsappNumber: Joi.string().pattern(/^\d{10,15}$/).allow('', null).optional().messages({
+    'string.pattern.base': 'WhatsApp number must be a valid number',
+  }),
+  companyName: Joi.string().optional().messages({
+    'string.base': 'Company name must be a string',
+  }),
+  businessType: Joi.string()
+    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+    .optional()
+    .messages({
+      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
+    }),
+  gstNumber: Joi.string().allow('', null).optional(),
+  panNumber: Joi.string().optional(),
+  companyWebsite: Joi.string().uri().allow('', null).optional().messages({
+    'string.uri': 'Company website must be a valid URL',
+  }),
+  addressStreet: Joi.string().optional(),
+  addressCity: Joi.string().optional(),
+  addressState: Joi.string().optional(),
+  addressPincode: Joi.string().optional(),
+}).options({ abortEarly: false });

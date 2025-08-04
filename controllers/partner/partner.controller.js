@@ -836,3 +836,128 @@ export const getReferralHistory = async (req, res) => {
 };
 
 // ------------- ComlateProfile Get And Edit Profile Routes --------------------
+
+
+export const getPartnerProfile = async (req, res) => {
+  try {
+    const partnerId = req.partner.partnerID;
+
+    // Fetch partner details, excluding sensitive information
+    const partner = await Partner.findByPk(partnerId, {
+      attributes: {
+        exclude: ['password', 'mobileOtp', 'emailOtp', 'otpExpiresAt', 'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt']
+      }
+    });
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Partner profile not found.' });
+    }
+
+    // Fetch associated documents
+    const documents = await PartnerDocument.findAll({
+      where: { partnerID: partnerId },
+      attributes: ['docID', 'documentType', 'fileOriginalName', 'filePath', 'createdAt']
+    });
+
+    // Combine partner data with documents for a complete response
+    const profileData = partner.toJSON();
+    profileData.documents = documents;
+
+    res.status(200).json(profileData);
+  } catch (err) {
+    logger.error('Get Partner Profile error:', err);
+    res.status(500).json({ message: 'Failed to fetch partner profile.' });
+  }
+};
+
+
+
+export const updatePartnerProfile = async (req, res) => {
+  const partnerId = req.partner.partnerID;
+  let newPanPath = null;
+  let newIncPath = null;
+  const t = await db.sequelize.transaction();
+
+  try {
+    const partner = await Partner.findByPk(partnerId, { transaction: t });
+    if (!partner) {
+        await t.rollback();
+        return res.status(404).json({ message: 'Partner not found.' });
+    }
+
+    const {
+      fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode
+    } = req.body;
+
+   
+    await partner.update({
+      fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
+      status: 'Pending', 
+    }, { transaction: t });
+    
+ 
+    if (req.files && (req.files.panFile || req.files.incorporationFile)) {
+        try {
+            await checkDiskSpace();
+        } catch (diskErr) {
+            logger.error('Disk space check failed during profile update', diskErr);
+            await t.rollback();
+            return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
+        }
+    }
+    
+  
+    if (req.files && req.files.panFile) {
+      const panFileBuffer = req.files.panFile[0];
+      newPanPath = await saveFileFromMemory(panFileBuffer, partnerId);
+      await validateMagicBytes(newPanPath); 
+
+      const panPrev = await PartnerDocument.findOne({ where: { partnerID: partnerId, documentType: 'PAN' }, transaction: t });
+      if (panPrev) {
+        await fs.unlink(panPrev.filePath).catch(err => logger.warn(`Failed to delete old PAN file for Partner ${partnerId}`, err));
+        await panPrev.destroy({ transaction: t });
+      }
+      await PartnerDocument.create({
+        partnerID: partnerId, documentType: 'PAN', filePath: newPanPath,
+        fileOriginalName: panFileBuffer.originalname, fileMimeType: panFileBuffer.mimetype,
+      }, { transaction: t });
+    }
+
+    
+    if (req.files && req.files.incorporationFile) {
+      const incFileBuffer = req.files.incorporationFile[0];
+      newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
+      await validateMagicBytes(newIncPath);
+
+      const incPrev = await PartnerDocument.findOne({ where: { partnerID: partnerId, documentType: 'INCORPORATION' }, transaction: t });
+      if (incPrev) {
+        await fs.unlink(incPrev.filePath).catch(err => logger.warn(`Failed to delete old INCORPORATION file for Partner ${partnerId}`, err));
+        await incPrev.destroy({ transaction: t });
+      }
+      await PartnerDocument.create({
+        partnerID: partnerId, documentType: 'INCORPORATION', filePath: newIncPath,
+        fileOriginalName: incFileBuffer.originalname, fileMimeType: incFileBuffer.mimetype,
+      }, { transaction: t });
+    }
+
+    await t.commit();
+    logger.info(`Partner ${partnerId} profile updated successfully.`);
+    return res.status(200).json({ message: 'Profile updated successfully. It is now pending for re-approval.' });
+
+  } catch (err) {
+    await t.rollback();
+    logger.error(`Profile update failed for Partner ${partnerId}`, err);
+
+    // Clean up any uploaded files if they were created
+    if (newPanPath) await fs.unlink(newPanPath).catch(() => {});
+    if (newIncPath) await fs.unlink(newIncPath).catch(() => {});
+    
+    if (err.message.includes('malicious file')) {
+        return res.status(400).json({ message: 'Invalid or malicious file detected.' });
+    }
+    
+    return res.status(500).json({ message: 'Failed to update profile.' });
+  }
+};

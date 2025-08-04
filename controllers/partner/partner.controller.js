@@ -1,4 +1,5 @@
 import fs from 'fs'
+import crypto from 'crypto';
 
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
@@ -588,6 +589,7 @@ export const completeProfile = async (req, res) => {
     return res.status(500).json({ message: outerErr.message });
   }
 };
+
 // Get current partner profile (for status page, dashboard protection, etc.)
 export const getMe = async (req, res) => {
   try {
@@ -793,7 +795,6 @@ export const generateReferral = async (req, res) => {
 };
 
 
-
 export const getReferralHistory = async (req, res) => {
     try {
         const partnerId = req.partner.partnerID;
@@ -833,3 +834,5 @@ export const getReferralHistory = async (req, res) => {
         return res.status(500).json({ message: 'An internal server error occurred.' });
     }
 };
+
+// ------------- ComlateProfile Get And Edit Profile Routes --------------------

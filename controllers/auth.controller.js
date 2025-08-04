@@ -492,15 +492,85 @@ export const registerWithReferral = async (req, res) => {
     try {
         const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
 
-      
+        // Validate referral code first
+        if (!referral) {
+            return res.status(400).json({ message: 'Referral code is required for this registration.' });
+        }
+
+        // Find the referring partner
+        const referringPartner = await Partner.findOne({ 
+            where: { 
+                referralCode: referral,
+                status: 'Approved' // Only approved partners can have referrals
+            } 
+        });
+        
+        if (!referringPartner) {
+            return res.status(400).json({ message: 'Invalid or expired referral code.' });
+        }
+
+                // Check for existing user with this email
         const existingUser = await User.findOne({ where: { userEmail } });
 
-      
+        // If user was invited but with different email, reject
+        if (existingUser && existingUser.registrationStatus === 'Invited') {
+            // Check if this email was actually invited by this partner
+            if (existingUser.partnerID !== referringPartner.partnerID) {
+                return res.status(400).json({ message: 'Email mismatch. Please use the original invitation link.' });
+            }
+            if (existingUser.referral !== referral) {
+                return res.status(400).json({ message: 'Referral code mismatch. Please use the original invitation link.' });
+            }
+        }
+
+        // Check if this email was invited by a different partner
+        const invitedUser = await User.findOne({ 
+            where: { 
+                userEmail,
+                registrationStatus: 'Invited',
+                partnerID: { [Op.ne]: referringPartner.partnerID }
+            }
+        });
+        
+        if (invitedUser) {
+            return res.status(400).json({ message: 'This email was invited by a different partner. Please use the correct invitation link.' });
+        }
+
+        // CRITICAL: Check if this referral code was used to invite a different email
+        const originalInvitation = await User.findOne({
+            where: {
+                referral: referral,
+                partnerID: referringPartner.partnerID,
+                registrationStatus: 'Invited'
+            }
+        });
+
+        // Debug logging
+        logger.info(`Email validation check:`, {
+            requestedEmail: userEmail,
+            referralCode: referral,
+            partnerID: referringPartner.partnerID,
+            originalInvitationFound: !!originalInvitation,
+            originalInvitationEmail: originalInvitation?.userEmail
+        });
+
+        if (originalInvitation && originalInvitation.userEmail !== userEmail) {
+            logger.warn(`Email mismatch detected:`, {
+                originalEmail: originalInvitation.userEmail,
+                requestedEmail: userEmail,
+                referralCode: referral
+            });
+            return res.status(400).json({ 
+                message: 'Email mismatch. This referral code was used to invite a different email address. Please use the original invitation link.' 
+            });
+        }
+
+        // If user already completed registration
         if (existingUser && existingUser.registrationStatus === 'Completed') {
             return res.status(409).json({ message: 'Email already exists and is fully registered.' });
         }
 
-       
+        // Check username and mobile uniqueness
         if (await User.findOne({ where: { userName, userEmail: { [Op.ne]: userEmail } } })) {
             return res.status(409).json({ message: 'Username already exists.' });
         }
@@ -514,10 +584,9 @@ export const registerWithReferral = async (req, res) => {
 
         let finalUser;
 
-       
+        // Complete registration for invited user
         if (existingUser && existingUser.registrationStatus === 'Invited') {
-           
-            logger.info(`Completing registration for invited user: ${userEmail}`);
+            logger.info(`Completing registration for invited user: ${userEmail} with partner: ${referringPartner.partnerID}`);
 
             await existingUser.update({
                 userFullname,
@@ -536,13 +605,9 @@ export const registerWithReferral = async (req, res) => {
             finalUser = existingUser;
 
         } else {
-          
-            logger.warn(`User ${userEmail} registering with referral code but no prior invitation found. Creating new record.`);
-            const referringPartner = await Partner.findOne({ where: { referralCode: referral } });
-            if (!referringPartner) {
-                return res.status(400).json({ message: 'Invalid or expired referral code.' });
-            }
-
+            // Create new user with referral (fallback for direct registration with referral code)
+            logger.info(`Creating new user with referral: ${userEmail} for partner: ${referringPartner.partnerID}`);
+            
             finalUser = await User.create({
                 userFullname, userName, userEmail, userMobile,
                 userPassword: hashed,

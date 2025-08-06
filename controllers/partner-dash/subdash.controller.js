@@ -1,10 +1,14 @@
-// import fs from 'fs'
 import bcrypt from 'bcrypt';
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { Op } from 'sequelize';
+
+import { COMMISSION_RATES, SUB_DISTRIBUTOR_COMMISSION_RATES, BONUS_THRESHOLDS } from '../../utils/partnerRates.js'
+
 const Partner = db.Partner;
-const { User } = db;
+const Invoice = db.Invoice;
+const PartnerBonus = db.PartnerBonus;
+
 
 
 // Tier Level constants for readability and easy maintenance
@@ -13,6 +17,30 @@ const TIER_LEVELS = {
     GOLD: 2,
     PLATINUM: 3,
 };
+
+
+// --- RECURSIVE HELPER FUNCTION for CASCADING DEMOTION ---
+
+async function demoteChildrenRecursively(parentPartnerId, newTierId, transaction) {
+    const children = await Partner.findAll({
+        where: { parentPartnerID: parentPartnerId },
+        transaction
+    });
+
+    if (!children || children.length === 0) {
+        return;
+    }
+
+    for (const child of children) {
+        if (child.tierID > newTierId) {
+            const oldTier = child.tierID;
+            child.tierID = newTierId;
+            await child.save({ transaction });
+            logger.info(`Cascading demotion: Partner ${child.partnerID} demoted from tier ${oldTier} to ${newTierId}.`);
+            await demoteChildrenRecursively(child.partnerID, newTierId, transaction);
+        }
+    }
+}
 
 /**
  * @desc    Create a new sub-distributor (parent sets password)
@@ -114,11 +142,11 @@ export const listSubDistributors = async (req, res) => {
  * @access  Private (Gold and Platinum Partners only)
  */
 export const updateSubDistributor = async (req, res) => {
+    // This is the new, improved version
     const parentPartner = req.partner;
     const { subDistributorId } = req.params;
     const { tierID, status } = req.body;
     
-    // Using a transaction to ensure data integrity
     const t = await db.sequelize.transaction();
 
     try {
@@ -138,17 +166,17 @@ export const updateSubDistributor = async (req, res) => {
         }
         
         let wasDemoted = false;
-        let oldTierID = subDistributor.tierID;
+        const oldTierID = subDistributor.tierID;
 
-        if (tierID) {
-            if (parentPartner.tierID === TIER_LEVELS.GOLD && tierID > TIER_LEVELS.GOLD) {
+        if (tierID !== undefined) {
+             if (tierID > parentPartner.tierID) {
                 await t.rollback();
-                return res.status(403).json({ message: 'Gold partners can only manage Gold or Silver sub-distributors.' });
+                return res.status(403).json({ message: 'Cannot promote a sub-distributor to a tier higher than your own.' });
             }
-            subDistributor.tierID = tierID;
-            if (tierID < oldTierID) {
+            if(tierID < oldTierID) {
                 wasDemoted = true;
             }
+            subDistributor.tierID = tierID;
         }
 
         if (status) {
@@ -157,19 +185,9 @@ export const updateSubDistributor = async (req, res) => {
 
         await subDistributor.save({ transaction: t });
 
-        // Cascading Demotion Logic
         if (wasDemoted) {
-            logger.info(`Partner ${subDistributorId} was demoted. Checking for cascading demotions.`);
-            await Partner.update(
-                { tierID: subDistributor.tierID },
-                {
-                    where: {
-                        parentPartnerID: subDistributor.partnerID,
-                        tierID: { [Op.gt]: subDistributor.tierID } // Find children with a higher tier
-                    },
-                    transaction: t
-                }
-            );
+            logger.info(`Partner ${subDistributorId} was demoted from ${oldTierID} to ${tierID}. Starting cascading check.`);
+            await demoteChildrenRecursively(subDistributor.partnerID, subDistributor.tierID, t);
         }
 
         await t.commit();
@@ -219,58 +237,179 @@ export const deleteSubDistributor = async (req, res) => {
     }
 };
 
-/**
- * @desc    View total sales of direct sub-distributors.
- * @route   GET /api/partners/sub-distributors/sales
- * @access  Private
- */
-export const getSubDistributorSales = async (req, res) => {
+
+// Sales
+
+
+export const listSubDistributorsWithSales = async (req, res) => {
     const parentPartnerId = req.partner.partnerID;
 
     try {
         const subDistributors = await Partner.findAll({
-            where: { parentPartnerID: parentPartnerId, status: 'Approved' },
-            attributes: ['partnerID', 'userName', 'fullName']
+            where: { parentPartnerID: parentPartnerId },
+            attributes: ['partnerID', 'userName', 'fullName', 'email', 'tierID', 'status'],
+            order: [['createdAt', 'DESC']],
+            raw: true
         });
 
-        if (subDistributors.length === 0) {
-            return res.status(200).json({ message: 'You have no active sub-distributors.', salesData: [] });
-        }
+        const partnerIDs = subDistributors.map(p => p.partnerID);
 
-        const subDistributorIds = subDistributors.map(p => p.partnerID);
-
-        const salesData = await User.findAll({
-            where: {
-                partnerID: { [Op.in]: subDistributorIds },
-                registrationStatus: 'Completed'
-            },
+        // Get total sales per sub-distributor
+        const sales = await Invoice.findAll({
             attributes: [
-                'partnerID', [db.sequelize.fn('COUNT', db.sequelize.col('userID')), 'totalSales']
+                'partnerID',
+                [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalSales']
             ],
+            where: { partnerID: { [Op.in]: partnerIDs } },
             group: ['partnerID'],
             raw: true
         });
 
-        const responseData = subDistributors.map(sub => {
-            const sale = salesData.find(s => s.partnerID === sub.partnerID);
-            return {
-                partnerID: sub.partnerID,
-                userName: sub.userName,
-                fullName: sub.fullName,
-                totalSales: sale ? parseInt(sale.totalSales, 10) : 0
-            };
+        const salesMap = {};
+        sales.forEach(s => {
+            salesMap[s.partnerID] = parseFloat(s.totalSales || 0);
         });
 
-        const totalSalesAcrossAll = responseData.reduce((acc, curr) => acc + curr.totalSales, 0);
+        const enrichedSubDistributors = subDistributors.map(sd => ({
+            ...sd,
+            totalSales: salesMap[sd.partnerID] || 0
+        }));
 
         return res.status(200).json({
-            message: 'Successfully retrieved sales data for sub-distributors.',
-            totalSalesAcrossAll,
-            salesByDistributor: responseData
+            count: enrichedSubDistributors.length,
+            subDistributors: enrichedSubDistributors
         });
 
     } catch (err) {
-        logger.error(`Error fetching sales data for parent ${parentPartnerId}:`, err);
-        res.status(500).json({ message: 'Failed to retrieve sales data.' });
+        logger.error(`Error fetching sub-distributor sales:`, err);
+        res.status(500).json({ message: 'Failed to retrieve sub-distributor sales.' });
     }
 };
+
+
+/**
+ * @desc    Get complete dashboard data for a partner (Sales, Bonus, Commission)
+ * @route   GET /api/partners/dashboard
+ * @access  Private (Logged in Partner)
+ */
+export const getDashboardData = async (req, res) => {
+    const partnerId = req.partner.partnerID;
+    const partnerTier = req.partner.tierID;
+
+    try {
+        // --- 1. Calculate Cumulative Sales (Actual Revenue) ---
+        const totalSalesResult = await Invoice.findOne({
+            attributes: [
+                [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalRevenue']
+            ],
+            where: { partnerID: partnerId },
+            raw: true
+        });
+        const cumulativeSales = parseFloat(totalSalesResult.totalRevenue) || 0;
+
+     
+        const awardedBonuses = await PartnerBonus.findAll({ where: { partnerID: partnerId } });
+        const awardedThresholds = awardedBonuses.map(b => b.bonusThreshold);
+        
+        const potentialBonuses = BONUS_THRESHOLDS.filter(b => b.tier === partnerTier);
+
+        for (const bonus of potentialBonuses) {
+            if (cumulativeSales >= bonus.sales && !awardedThresholds.includes(bonus.sales)) {
+                await PartnerBonus.create({
+                    partnerID: partnerId,
+                    bonusThreshold: bonus.sales,
+                    bonusAmount: bonus.bonus
+                });
+                logger.info(`Awarded bonus of ${bonus.bonus} to partner ${partnerId} for reaching ${bonus.sales} sales.`);
+                awardedThresholds.push(bonus.sales); // Update for current request
+            }
+        }
+        const finalAwardedBonuses = await PartnerBonus.findAll({ where: { partnerID: partnerId } });
+
+
+        // --- 3. Calculate Direct Commission ---
+        const directCommissionResult = await Invoice.findAll({
+            attributes: [
+                'invoiceType',
+                [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalAmount']
+            ],
+            where: { partnerID: partnerId },
+            group: ['invoiceType'],
+            raw: true
+        });
+
+        const directCommissions = { firstInvoice: 0, renewal: 0, total: 0 };
+        const rates = COMMISSION_RATES[partnerTier];
+        
+        directCommissionResult.forEach(item => {
+            const amount = parseFloat(item.totalAmount);
+            if (item.invoiceType === 'FirstInvoice') {
+                directCommissions.firstInvoice = amount * rates.firstInvoice;
+            } else {
+                directCommissions.renewal = amount * rates.renewal;
+            }
+        });
+        directCommissions.total = directCommissions.firstInvoice + directCommissions.renewal;
+
+        // --- 4. Calculate Sub-Distributor Commission ---
+        let subDistributorCommission = 0;
+        const subDistributorRate = SUB_DISTRIBUTOR_COMMISSION_RATES[partnerTier] || 0;
+
+        if (subDistributorRate > 0) {
+            const subDistributors = await Partner.findAll({
+                where: { parentPartnerID: partnerId, status: 'Approved' },
+                attributes: ['partnerID']
+            });
+            const subDistributorIds = subDistributors.map(p => p.partnerID);
+
+            if (subDistributorIds.length > 0) {
+                const subDistributorSalesResult = await Invoice.findOne({
+                    attributes: [
+                        [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalSubRevenue']
+                    ],
+                    where: { partnerID: { [Op.in]: subDistributorIds } },
+                    raw: true
+                });
+                const totalSubRevenue = parseFloat(subDistributorSalesResult.totalSubRevenue) || 0;
+                subDistributorCommission = totalSubRevenue * subDistributorRate;
+            }
+        }
+        
+        // --- 5. Assemble the final response ---
+        const dashboardData = {
+            summary: {
+                tier: ['Silver', 'Gold', 'Platinum'][partnerTier - 1],
+                cumulativeSales: cumulativeSales,
+                totalCommissionEarned: directCommissions.total + subDistributorCommission,
+            },
+            sales: {
+                cumulativeSales,
+            },
+            bonuses: {
+                awarded: finalAwardedBonuses,
+                totalBonusAmount: finalAwardedBonuses.reduce((sum, b) => sum + parseFloat(b.bonusAmount), 0)
+            },
+            commissions: {
+                directCommission: {
+                    details: {
+                        firstInvoiceCommission: directCommissions.firstInvoice,
+                        renewalCommission: directCommissions.renewal,
+                    },
+                    total: directCommissions.total
+                },
+                subDistributorCommission: {
+                    rate: subDistributorRate * 100,
+                    total: subDistributorCommission
+                },
+                grandTotal: directCommissions.total + subDistributorCommission
+            }
+        };
+
+        return res.status(200).json(dashboardData);
+
+    } catch (err) {
+        logger.error(`Error fetching dashboard for partner ${partnerId}:`, err);
+        res.status(500).json({ message: 'Failed to retrieve dashboard data.' });
+    }
+};
+

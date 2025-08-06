@@ -13,7 +13,7 @@ export default (sequelize) => {
       allowNull: false,
       unique: true
     },
-     fullName: {
+    fullName: {
       type: DataTypes.STRING(150),
       allowNull: false,
     },
@@ -75,16 +75,34 @@ export default (sequelize) => {
 
 
 
-    
+
     tierID: {
       type: DataTypes.INTEGER,
+      allowNull: true,
+      defaultValue: 0, // Default to Silver (1)
+      comment: '1: Silver, 2: Gold, 3: Platinum'
       // allowNull: false, // This should be set after they choose a plan
     },
-    status: {
-      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold'),
-      allowNull: false,
-      defaultValue: 'Pending'
+
+    parentPartnerID: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'partner_partners', // Self-references the same table
+        key: 'partnerID'
+      },
+      comment: 'ID of the parent partner who created this partner as a sub-distributor.'
     },
+
+    status: {
+      // --- NEW ---
+      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated'),
+     
+      defaultValue: 'Pending',
+      allowNull: false,
+    },
+
+
     // --- Verification & Profile Status Fields ---
     mobileOtp: {
       type: DataTypes.STRING,
@@ -103,7 +121,7 @@ export default (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
-    
+
     isProfileComplete: { // To track if they have filled the second form
       type: DataTypes.BOOLEAN,
       defaultValue: false
@@ -119,7 +137,7 @@ export default (sequelize) => {
       allowNull: true
     },
 
-     //  OTP Fields (hashed)
+    //  OTP Fields (hashed)
     partnerEmailOtp: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -139,7 +157,7 @@ export default (sequelize) => {
       allowNull: true,
     },
     referralCode: {
-      type: DataTypes.STRING(10), 
+      type: DataTypes.STRING(10),
       allowNull: true,
       unique: true,
       comment: 'Unique 8-character alphanumeric referral code for the partner.'

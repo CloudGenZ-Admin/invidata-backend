@@ -108,6 +108,11 @@ export default (sequelize) => {
       comment: 'Subscription expiry date from Cashfree'
     },
 
+     subscriptionID: {
+      type: DataTypes.INTEGER,
+      comment: 'Subscription ID from Cashfree'
+    },
+
 
     // --- Verification & Profile Status Fields ---
     mobileOtp: {

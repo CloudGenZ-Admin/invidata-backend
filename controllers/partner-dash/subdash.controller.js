@@ -221,51 +221,6 @@ export const listSubDistributors = async (req, res) => {
   }
 };
 
-export const listSubDistributorsWithSales = async (req, res) => {
-    const parentPartnerId = req.partner.partnerID;
-
-    try {
-        const subDistributors = await Partner.findAll({
-            where: { parentPartnerID: parentPartnerId },
-            attributes: ['partnerID', 'userName', 'fullName', 'email', 'tierID', 'status'],
-            order: [['createdAt', 'DESC']],
-            raw: true
-        });
-
-        const partnerIDs = subDistributors.map(p => p.partnerID);
-
-        // Get total sales per sub-distributor
-        const sales = await Invoice.findAll({
-            attributes: [
-                'partnerID',
-                [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalSales']
-            ],
-            where: { partnerID: { [Op.in]: partnerIDs } },
-            group: ['partnerID'],
-            raw: true
-        });
-
-        const salesMap = {};
-        sales.forEach(s => {
-            salesMap[s.partnerID] = parseFloat(s.totalSales || 0);
-        });
-
-        const enrichedSubDistributors = subDistributors.map(sd => ({
-            ...sd,
-            totalSales: salesMap[sd.partnerID] || 0
-        }));
-
-        return res.status(200).json({
-            count: enrichedSubDistributors.length,
-            subDistributors: enrichedSubDistributors
-        });
-
-    } catch (err) {
-        logger.error(`Error fetching sub-distributor sales:`, err);
-        res.status(500).json({ message: 'Failed to retrieve sub-distributor sales.' });
-    }
-};
-
 
 
 export const getDashboardData = async (req, res) => {
@@ -404,70 +359,50 @@ export const getDashboardData = async (req, res) => {
 };
 
 
-// export const updateSubDistributor = async (req, res) => {
-    
-//     const parentPartner = req.partner;
-//     const { subDistributorId } = req.params;
-   
-//     const { tierID, status } = req.body;
 
-  
-//     const t = await db.sequelize.transaction();
 
-//     try {
-        
-//         if (parentPartner.tierID <= TIER_LEVELS.SILVER) {
-//             await t.rollback();
-//             return res.status(403).json({ message: 'Your tier does not permit managing sub-distributors.' });
-//         }
+export const listSubDistributorsWithSales = async (req, res) => {
+    const parentPartnerId = req.partner.partnerID;
 
-//         // -Find the Sub-Distributor ---
-//         // Ensure the partner being updated is a direct child of the requester.
-//         const subDistributor = await Partner.findOne({
-//             where: {
-//                 partnerID: subDistributorId,
-//                 parentPartnerID: parentPartner.partnerID 
-//             },
-//             transaction: t
-//         });
+    try {
+        const subDistributors = await Partner.findAll({
+            where: { parentPartnerID: parentPartnerId },
+            attributes: ['partnerID', 'userName', 'fullName', 'email', 'tierID', 'status'],
+            order: [['createdAt', 'DESC']],
+            raw: true
+        });
 
-//         if (!subDistributor) {
-//             await t.rollback();
-//             return res.status(404).json({ message: 'Sub-distributor not found or you do not have permission to manage them.' });
-//         }
+        const partnerIDs = subDistributors.map(p => p.partnerID);
 
-//         const oldTierID = subDistributor.tierID; 
+        // Get total sales per sub-distributor
+        const sales = await Invoice.findAll({
+            attributes: [
+                'partnerID',
+                [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalSales']
+            ],
+            where: { partnerID: { [Op.in]: partnerIDs } },
+            group: ['partnerID'],
+            raw: true
+        });
 
-//         // Update Tier 
-//         if (tierID !== undefined) {
-           
-//             if (tierID > parentPartner.tierID) {
-//                 await t.rollback();
-//                 return res.status(403).json({ message: 'You cannot assign a tier higher than your own.' });
-//             }
-//             subDistributor.tierID = tierID;
-//         }
+        const salesMap = {};
+        sales.forEach(s => {
+            salesMap[s.partnerID] = parseFloat(s.totalSales || 0);
+        });
 
-       
-//         if (status) {
-//             subDistributor.status = status;
-//         }
+        const enrichedSubDistributors = subDistributors.map(sd => ({
+            ...sd,
+            totalSales: salesMap[sd.partnerID] || 0
+        }));
 
-//         await subDistributor.save({ transaction: t });
-       
+        return res.status(200).json({
+            count: enrichedSubDistributors.length,
+            subDistributors: enrichedSubDistributors
+        });
 
-//         await t.commit();
+    } catch (err) {
+        logger.error(`Error fetching sub-distributor sales:`, err);
+        res.status(500).json({ message: 'Failed to retrieve sub-distributor sales.' });
+    }
+};
 
-//         logger.info(`Partner ${parentPartner.partnerID} updated sub-distributor ${subDistributorId}. Tier changed from ${oldTierID} to ${subDistributor.tierID}.`);
-        
-//         return res.status(200).json({
-//             message: 'Sub-distributor updated successfully.',
-//             data: subDistributor 
-//         });
-
-//     } catch (err) {
-//         await t.rollback();
-//         logger.error(`Error updating sub-distributor ${subDistributorId} by partner ${parentPartner.partnerID}:`, err);
-//         res.status(500).json({ message: 'Server error: Failed to update sub-distributor.' });
-//     }
-// };

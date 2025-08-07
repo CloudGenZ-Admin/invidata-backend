@@ -20,26 +20,17 @@ router.post(
   partnerAuth.registerSubDistributor
 );
 
-
-// router.get(
-//     '/sub-distributors',
-//     protectPartner,
-//     partnerAuth.listSubDistributors
-// );
-
-
-// router.put(
-//     '/sub-distributors/:subDistributorId',
-//     protectPartner,
-//     validate(partnerValidator.registerSubDistributorSchema),
-//     partnerAuth.updateSubDistributor
-// );
-
-
 router.delete(
     '/sub-distributors/:subDistributorId',
     protectPartner,
     partnerAuth.deleteSubDistributor
+);
+
+
+router.get(
+  "/sub-distributors/list",
+  protectPartner,
+  partnerAuth.listSubDistributors
 );
 
 

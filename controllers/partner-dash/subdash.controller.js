@@ -44,7 +44,7 @@ async function demoteChildrenRecursively(parentPartnerId, newTierId, transaction
 
 /**
  * @desc    Create a new sub-distributor (parent sets password)
- * @route   POST /api/partners/sub-distributors
+ * @route   POST /api/partners/partner-dash/sub-distributors
  * @access  Private (Gold and Platinum Partners only)
  */
 export const createSubDistributor = async (req, res) => {
@@ -103,7 +103,7 @@ export const createSubDistributor = async (req, res) => {
 
 /**
  * @desc    List all sub-distributors with pagination.
- * @route   GET /api/partners/sub-distributors
+ * @route   GET /api/partners/partner-dash/sub-distributors
  * @access  Private
  */
 export const listSubDistributors = async (req, res) => {
@@ -138,7 +138,7 @@ export const listSubDistributors = async (req, res) => {
 
 /**
  * @desc    Update a sub-distributor with cascading demotion.
- * @route   PUT /api/partners/sub-distributors/:subDistributorId
+ * @route   PUT /api/partners/partner-dash/sub-distributors/:subDistributorId
  * @access  Private (Gold and Platinum Partners only)
  */
 export const updateSubDistributor = async (req, res) => {
@@ -289,7 +289,7 @@ export const listSubDistributorsWithSales = async (req, res) => {
 
 /**
  * @desc    Get complete dashboard data for a partner (Sales, Bonus, Commission)
- * @route   GET /api/partners/dashboard
+ * @route   GET /api/partners/partner-dash/dashboard
  * @access  Private (Logged in Partner)
  */
 

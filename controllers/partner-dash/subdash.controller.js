@@ -142,7 +142,7 @@ export const listSubDistributors = async (req, res) => {
  * @access  Private (Gold and Platinum Partners only)
  */
 export const updateSubDistributor = async (req, res) => {
-    // This is the new, improved version
+   
     const parentPartner = req.partner;
     const { subDistributorId } = req.params;
     const { tierID, status } = req.body;
@@ -297,7 +297,7 @@ export const getDashboardData = async (req, res) => {
     const partnerTier = req.partner.tierID;
 
     try {
-        // --- 1. Calculate Cumulative Sales (Actual Revenue) ---
+        // ---  Calculate Cumulative Sales (Actual Revenue) ---
         const totalSalesResult = await Invoice.findOne({
             attributes: [
                 [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalRevenue']
@@ -327,7 +327,7 @@ export const getDashboardData = async (req, res) => {
         const finalAwardedBonuses = await PartnerBonus.findAll({ where: { partnerID: partnerId } });
 
 
-        // --- 3. Calculate Direct Commission ---
+        // ---  Calculate Direct Commission ---
         const directCommissionResult = await Invoice.findAll({
             attributes: [
                 'invoiceType',
@@ -351,7 +351,7 @@ export const getDashboardData = async (req, res) => {
         });
         directCommissions.total = directCommissions.firstInvoice + directCommissions.renewal;
 
-        // --- 4. Calculate Sub-Distributor Commission ---
+        // ---  Calculate Sub-Distributor Commission ---
         let subDistributorCommission = 0;
         const subDistributorRate = SUB_DISTRIBUTOR_COMMISSION_RATES[partnerTier] || 0;
 
@@ -375,7 +375,7 @@ export const getDashboardData = async (req, res) => {
             }
         }
         
-        // --- 5. Assemble the final response ---
+        // ---  final response ---
         const dashboardData = {
             summary: {
                 tier: ['Silver', 'Gold', 'Platinum'][partnerTier - 1],

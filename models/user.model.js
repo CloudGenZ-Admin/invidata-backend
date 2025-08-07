@@ -9,7 +9,7 @@ export default (sequelize, DataTypes) => {
 
     userFullname: { type: DataTypes.STRING, allowNull: false },
     userName: { type: DataTypes.STRING, allowNull: false, unique: true },
-    
+
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
 
     userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
@@ -29,7 +29,7 @@ export default (sequelize, DataTypes) => {
     },
 
 
-   // ✅ Referral / Partner system
+    // ✅ Referral / Partner system
     partnerID: {
       type: DataTypes.INTEGER, //  match with Partner schema
       allowNull: true,
@@ -38,12 +38,12 @@ export default (sequelize, DataTypes) => {
         key: 'partnerID'
       },
       onDelete: 'SET NULL'
-    }, 
+    },
 
-     // Optional referral code
+    // Optional referral code
     referral: { type: DataTypes.STRING, allowNull: true },
 
-      registrationStatus: {
+    registrationStatus: {
       type: DataTypes.ENUM('Invited', 'Completed'),
       allowNull: false,
       defaultValue: 'Completed', // Default is 'Completed' for normal signups
@@ -68,7 +68,7 @@ export default (sequelize, DataTypes) => {
     userType: {
       type: DataTypes.ENUM('Single User', 'Multiple User', 'Sub User'),
       allowNull: false,
-       defaultValue: 'Single User'
+      defaultValue: 'Single User'
     },
 
 
@@ -94,6 +94,14 @@ export default (sequelize, DataTypes) => {
       defaultValue: 0
     },
 
+    usedCredit: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      comment: 'Total used credits by the user'
+    },
+
+
     maxSubUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -108,19 +116,19 @@ export default (sequelize, DataTypes) => {
 
 
 
-      addressStreet: {
-         type: DataTypes.STRING(255)
-       },
-       addressCity: {
-         type: DataTypes.STRING(100)
-       },
-       addressState: {
-         type: DataTypes.STRING(100)
-       },
-       addressPincode: {
-         type: DataTypes.STRING(15)
-       },
-   
+    addressStreet: {
+      type: DataTypes.STRING(255)
+    },
+    addressCity: {
+      type: DataTypes.STRING(100)
+    },
+    addressState: {
+      type: DataTypes.STRING(100)
+    },
+    addressPincode: {
+      type: DataTypes.STRING(15)
+    },
+
 
     // subscription flags
     userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' }, // 'Yes' / 'No'
@@ -155,7 +163,7 @@ export default (sequelize, DataTypes) => {
   });
 
   User.associate = (models) => {
-    
+
 
     User.hasMany(models.RefreshToken, {
       foreignKey: 'userId',

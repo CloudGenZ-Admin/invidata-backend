@@ -72,24 +72,24 @@ export const updateProfile = async (req, res) => {
 //  Accessible by All
 export const getCredits = async (req, res) => {
   try {
-    let credits = 0;
-    if (req.user.userType === 'Sub User') {
-      // Sub-user views parent's credits
-      const parentUser = await User.findByPk(req.user.parentUserID);
-      if (!parentUser) {
+    let user = req.user;
+
+    if (user.userType === 'Sub User') {
+      user = await User.findByPk(user.parentUserID);
+      if (!user) {
         return res.status(404).json({ message: 'Parent account not found.' });
       }
-      credits = parentUser.shareCredit;
-    } else {
-      // Single User or Team Owner views their own credits
-      credits = req.user.shareCredit;
     }
-    res.status(200).json({ shareCredit: credits });
+
+    const remaining = (user.shareCredit || 0) - (user.usedCredit || 0);
+
+    res.status(200).json({ creditsLeft: remaining });
   } catch (err) {
     logger.error('Get credits error:', err);
     res.status(500).json({ message: 'Error fetching credits.' });
   }
 };
+
 
 //  Sub-user only
 export const changePassword = async (req, res) => {

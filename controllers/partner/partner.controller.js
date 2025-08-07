@@ -510,12 +510,14 @@ export const completeProfile = async (req, res) => {
         addressStreet,
         addressCity,
         addressState,
+        tier,
         addressPincode,
       } = req.body;
 
       await partner.update(
         {
           fullName,
+
           altEmail,
           whatsappNumber,
           companyName,
@@ -526,6 +528,7 @@ export const completeProfile = async (req, res) => {
           addressStreet,
           addressCity,
           addressState,
+          tier,
           addressPincode,
           isProfileComplete: true,
           status: 'Pending',

@@ -152,8 +152,6 @@ export const registerSubDistributor = async (req, res) => {
 };
 
 
-
-
 export const deleteSubDistributor = async (req, res) => {
   const parentPartner = req.partner;
   const { subDistributorId } = req.params;

@@ -18,7 +18,7 @@ export default (sequelize) => {
       allowNull: false,
     },
     mobileNumber: {
-      type: DataTypes.STRING(20),
+      type: DataTypes.STRING,
       allowNull: false,
       unique: true
     },

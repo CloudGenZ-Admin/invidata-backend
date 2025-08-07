@@ -360,7 +360,6 @@ export const getDashboardData = async (req, res) => {
 
 
 
-
 export const listSubDistributorsWithSales = async (req, res) => {
     const parentPartnerId = req.partner.partnerID;
 

@@ -135,8 +135,6 @@ export default (sequelize, DataTypes) => {
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
 
-
-    userSubscribedTally: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
     userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
 
     //  Security & verification fields

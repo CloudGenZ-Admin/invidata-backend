@@ -203,3 +203,10 @@ export const updatePartnerProfileSchema = Joi.object({
   addressState: Joi.string().optional(),
   addressPincode: Joi.string().optional(),
 }).options({ abortEarly: false });
+
+export const resendReferralSchema = Joi.object({
+    clientEmail: Joi.string().email().required().messages({
+        'string.empty': 'Client email is required.',
+        'string.email': 'Please provide a valid email address.',
+    }),
+});

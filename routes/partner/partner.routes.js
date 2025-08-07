@@ -79,5 +79,15 @@ router.put(
     partnerAuth.updatePartnerProfile
 );
 
+router.post(
+    '/resend-referral',
+    protectPartner,
+    validate(partnerValidator.resendReferralSchema),
+    partnerAuth.resendReferralInvitation
+);
+
+
+
+
 
 export default router;

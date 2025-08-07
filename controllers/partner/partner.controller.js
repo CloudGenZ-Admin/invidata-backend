@@ -905,7 +905,8 @@ export const getPartnerProfile = async (req, res) => {
         exclude: ['password', 'mobileOtp', 'emailOtp',
            'otpExpiresAt', 'partnerEmailOtp',
             'partnerMobileOtp', 'partnerEmailOtpExpiresAt',
-             'partnerMobileOtpExpiresAt']
+             'partnerMobileOtpExpiresAt' 
+            ]
       }
     });
 
@@ -1021,4 +1022,45 @@ export const updatePartnerProfile = async (req, res) => {
     
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
+};
+
+//  Resend Email ---> await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl); banana hai iska 
+
+export const resendReferralInvitation = async (req, res) => {
+    try {
+        const partnerId = req.partner.partnerID;
+        const { clientEmail } = req.body;
+
+        const partner = await Partner.findByPk(partnerId);
+        if (!partner || partner.status !== 'Approved') {
+            return res.status(403).json({ message: 'Your partner account is not approved to send invitations.' });
+        }
+
+        const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
+
+        if (!existingUser || existingUser.registrationStatus !== 'Invited') {
+            return res.status(404).json({ message: 'No invitation found for this email to resend.' });
+        }
+
+        let referralCode = partner.referralCode;
+        if (!referralCode) {
+            referralCode = short().new().slice(0, 8).toUpperCase();
+            partner.referralCode = referralCode;
+            await partner.save();
+        }
+
+        const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+
+        await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+
+        logger.info(`Resent referral invitation to ${clientEmail} by Partner ID: ${partnerId}`);
+
+        return res.status(200).json({
+            message: `Referral invitation email has been resent to ${clientEmail}.`
+        });
+
+    } catch (error) {
+        logger.error('Error in resending referral invitation:', error);
+        return res.status(500).json({ message: 'An internal server error occurred while resending invitation.' });
+    }
 };

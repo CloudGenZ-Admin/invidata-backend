@@ -95,11 +95,17 @@ export default (sequelize) => {
     },
 
     status: {
-    
-      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated' ),
-     
+
+      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated'),
+
       defaultValue: 'Pending',
       allowNull: false,
+    },
+
+    subscriptionExpiryDate: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Subscription expiry date from Cashfree'
     },
 
 

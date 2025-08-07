@@ -2,7 +2,8 @@ export const COMMISSION_RATES = {
     1: {
         firstInvoice: 0.30,
         renewal: 0.10
-    }, 2: { firstInvoice: 0.40, renewal: 0.20 },
+    }, 
+    2: { firstInvoice: 0.40, renewal: 0.20 },
     3: { firstInvoice: 0.50, renewal: 0.30 }
 };
 export const SUB_DISTRIBUTOR_COMMISSION_RATES = {

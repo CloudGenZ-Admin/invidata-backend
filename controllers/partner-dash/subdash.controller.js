@@ -108,7 +108,7 @@ export const createSubDistributor = async (req, res) => {
  */
 export const listSubDistributors = async (req, res) => {
     const parentPartnerId = req.partner.partnerID;
-    
+
     // Pagination logic
     const page = parseInt(req.query.page, 10) || 1;
     const limit = parseInt(req.query.limit, 10) || 10;
@@ -122,7 +122,7 @@ export const listSubDistributors = async (req, res) => {
             limit,
             offset
         });
-        
+
         return res.status(200).json({
             totalItems: count,
             totalPages: Math.ceil(count / limit),
@@ -142,11 +142,11 @@ export const listSubDistributors = async (req, res) => {
  * @access  Private (Gold and Platinum Partners only)
  */
 export const updateSubDistributor = async (req, res) => {
-   
+
     const parentPartner = req.partner;
     const { subDistributorId } = req.params;
     const { tierID, status } = req.body;
-    
+
     const t = await db.sequelize.transaction();
 
     try {
@@ -164,16 +164,16 @@ export const updateSubDistributor = async (req, res) => {
             await t.rollback();
             return res.status(404).json({ message: 'Sub-distributor not found or you do not have permission.' });
         }
-        
+
         let wasDemoted = false;
         const oldTierID = subDistributor.tierID;
 
         if (tierID !== undefined) {
-             if (tierID > parentPartner.tierID) {
+            if (tierID > parentPartner.tierID) {
                 await t.rollback();
                 return res.status(403).json({ message: 'Cannot promote a sub-distributor to a tier higher than your own.' });
             }
-            if(tierID < oldTierID) {
+            if (tierID < oldTierID) {
                 wasDemoted = true;
             }
             subDistributor.tierID = tierID;
@@ -292,6 +292,9 @@ export const listSubDistributorsWithSales = async (req, res) => {
  * @route   GET /api/partners/dashboard
  * @access  Private (Logged in Partner)
  */
+
+// Provieds dashboard data for a partner including sales, bonuses, and commissions
+// This function calculates cumulative sales, awarded bonuses, direct commissions, and sub-distributor commissions.
 export const getDashboardData = async (req, res) => {
     const partnerId = req.partner.partnerID;
     const partnerTier = req.partner.tierID;
@@ -307,10 +310,10 @@ export const getDashboardData = async (req, res) => {
         });
         const cumulativeSales = parseFloat(totalSalesResult.totalRevenue) || 0;
 
-     
+
         const awardedBonuses = await PartnerBonus.findAll({ where: { partnerID: partnerId } });
         const awardedThresholds = awardedBonuses.map(b => b.bonusThreshold);
-        
+
         const potentialBonuses = BONUS_THRESHOLDS.filter(b => b.tier === partnerTier);
 
         for (const bonus of potentialBonuses) {
@@ -340,7 +343,7 @@ export const getDashboardData = async (req, res) => {
 
         const directCommissions = { firstInvoice: 0, renewal: 0, total: 0 };
         const rates = COMMISSION_RATES[partnerTier];
-        
+
         directCommissionResult.forEach(item => {
             const amount = parseFloat(item.totalAmount);
             if (item.invoiceType === 'FirstInvoice') {
@@ -374,42 +377,56 @@ export const getDashboardData = async (req, res) => {
                 subDistributorCommission = totalSubRevenue * subDistributorRate;
             }
         }
-        
+
         // ---  final response ---
         const dashboardData = {
             summary: {
                 tier: ['Silver', 'Gold', 'Platinum'][partnerTier - 1],
+                
+                // Total partner sales
                 cumulativeSales: cumulativeSales,
+
+                // Direct + sub-distributor commission
                 totalCommissionEarned: directCommissions.total + subDistributorCommission,
             },
+
             sales: {
                 cumulativeSales,
             },
+
+            //  Bonus history table
             bonuses: {
                 awarded: finalAwardedBonuses,
+
+                // Sum of all awarded bonuses
                 totalBonusAmount: finalAwardedBonuses.reduce((sum, b) => sum + parseFloat(b.bonusAmount), 0)
             },
+
+            // Direct Commission = khud ke clients se
+            // Sub-distributor = apne under ke approved partners ke sales pe
+            // Grand total = dono mila ke
             commissions: {
-                directCommission: {
-                    details: {
-                        firstInvoiceCommission: directCommissions.firstInvoice,
-                        renewalCommission: directCommissions.renewal,
-                    },
-                    total: directCommissions.total
-                },
-                subDistributorCommission: {
-                    rate: subDistributorRate * 100,
-                    total: subDistributorCommission
-                },
-                grandTotal: directCommissions.total + subDistributorCommission
-            }
-        };
 
-        return res.status(200).json(dashboardData);
+            directCommission: {
+                details: {
+                    firstInvoiceCommission: directCommissions.firstInvoice,
+                    renewalCommission: directCommissions.renewal,
+                },
+                total: directCommissions.total
+            },
+            subDistributorCommission: {
+                rate: subDistributorRate * 100,
+                total: subDistributorCommission
+            },
+            grandTotal: directCommissions.total + subDistributorCommission
+        }
+    };
 
-    } catch (err) {
-        logger.error(`Error fetching dashboard for partner ${partnerId}:`, err);
-        res.status(500).json({ message: 'Failed to retrieve dashboard data.' });
-    }
+    return res.status(200).json(dashboardData);
+
+} catch (err) {
+    logger.error(`Error fetching dashboard for partner ${partnerId}:`, err);
+    res.status(500).json({ message: 'Failed to retrieve dashboard data.' });
+}
 };
 

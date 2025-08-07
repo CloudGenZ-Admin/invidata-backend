@@ -251,3 +251,75 @@ export const deleteSubUser = async (req, res) => {
         res.status(500).json({ message: 'Error deleting sub-user.' });
     }
 };
+
+//  Upgrade subscription  Single User to Multiple User
+
+export const upgradeUser = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { userFullname, userName, userEmail, userMobile, userPassword } = req.body;
+
+    
+    if (owner.userType === 'Single User') {
+      // User is trying to add their first sub-user, upgrade them automatically.
+      logger.info(`Upgrading user ${owner.userID} from Single to Multiple User.`);
+      
+      // Upgrade the owner's account
+      owner.userType = 'Multiple User';
+      owner.planName = 'Multiple UserPlan'; 
+    
+      owner.maxSubUser = 10; 
+      
+   
+      await owner.save();
+    }
+   
+    const currentOwnerState = await User.findByPk(owner.userID);
+    const currentSubUsers = await User.count({ where: { parentUserID: owner.userID } });
+    
+    if (currentSubUsers >= currentOwnerState.maxSubUser) {
+      return res.status(403).json({ message: `Cannot add more sub-users. Limit of ${currentOwnerState.maxSubUser} reached. Please purchase more user slots.` });
+    }
+
+    
+    const existingUser = await User.findOne({
+      where: { [Op.or]: [{ userName }, { userEmail }, { userMobile }] }
+    });
+    if (existingUser) {
+      return res.status(409).json({ message: 'Username, email, or mobile already in use.' });
+    }
+    
+   
+    if (owner.userEmail === userEmail || owner.userName === userName) {
+        return res.status(400).json({ message: "You cannot create a sub-user with your own credentials." });
+    }
+
+    const hashedPassword = await bcrypt.hash(userPassword, 12);
+
+    const newSubUser = await User.create({
+      userFullname,
+      userName,
+      userEmail,
+      userMobile,
+      userPassword: hashedPassword,
+      parentUserID: owner.userID,
+      userType: 'Sub User',
+      isVerified: true, 
+      userEmailOTPVerified: 'Yes',
+      userMobileOTPVerified: 'Yes',
+      planName: owner.planName,
+      planPrice: owner.planPrice,
+    });
+    
+    const { userPassword: _, ...subUserWithoutPassword } = newSubUser.get({ plain: true });
+
+    res.status(201).json({ 
+        message: 'Sub-user created successfully. Your plan has been upgraded to a multi-user plan.', 
+        user: subUserWithoutPassword 
+    });
+
+  } catch (err) {
+    logger.error('Add sub-user error:', err);
+    res.status(500).json({ message: 'Error creating sub-user.' });
+  }
+};

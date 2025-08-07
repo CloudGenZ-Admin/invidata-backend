@@ -78,7 +78,7 @@ export const inviteSubDistributor = async (req, res) => {
       isMobileVerified: false
     });
 
-    const inviteUrl = `${env.FRONTEND_URL}/register-partner?email=${encodeURIComponent(email)}&referral_code=${referralCode}`;
+    const inviteUrl = `${env.FRONTEND_URL}/partner/signup?email=${encodeURIComponent(email)}&referral_code=${referralCode}`;
      await sendSubDistributorInvitationEmail(email, parentPartner.fullName, inviteUrl);
 
     logger.info(`Referral invitation sent to ${email} by Partner ID: ${parentPartner.partnerID}`);
@@ -94,7 +94,7 @@ export const inviteSubDistributor = async (req, res) => {
 
 export const registerSubDistributor = async (req, res) => {
   try {
-    const { fullName, userName, mobileNumber, password, email, tier, referralCode } = req.body;
+    const { fullName, userName, mobileNumber, password, email, referralCode } = req.body;
 
     if (!referralCode) {
       return res.status(400).json({ message: 'Referral code is required.' });
@@ -110,17 +110,12 @@ export const registerSubDistributor = async (req, res) => {
       where: {
         email,
         parentPartnerID: parentPartner.partnerID,
-        status: 'Invited'
-      }
+        status: 'Invited',
+      },
     });
 
     if (!invited) {
       return res.status(400).json({ message: 'No invitation found for this email.' });
-    }
-
-    // Tier check
-    if (TIER_RANK[parentPartner.tier] <TIER_RANK[tier]) {
-      return res.status(403).json({ message: `${parentPartner.tier} partners cannot invite ${tier} partners.` });
     }
 
     // Uniqueness checks
@@ -140,9 +135,8 @@ export const registerSubDistributor = async (req, res) => {
       userName,
       mobileNumber,
       password: hashed,
-      tier,
-      status: 'Pending',
-      otp: hashedOtp,
+      status: "Pending",
+      emailOtp: hashedOtp,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
@@ -150,7 +144,6 @@ export const registerSubDistributor = async (req, res) => {
 
     logger.info(`Sub-distributor registered: ${email} under partner ${parentPartner.partnerID}`);
     return res.status(201).json({ message: 'Sub-distributor registered. OTP sent for verification.' });
-
   } catch (err) {
     logger.error('Sub-distributor registration failed:', err);
     return res.status(500).json({ message: 'Could not register sub-distributor.' });
@@ -409,7 +402,6 @@ export const getDashboardData = async (req, res) => {
     res.status(500).json({ message: 'Failed to retrieve dashboard data.' });
 }
 };
-
 
 
 // export const updateSubDistributor = async (req, res) => {

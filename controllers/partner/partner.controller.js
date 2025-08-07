@@ -456,47 +456,37 @@ export const completeProfile = async (req, res) => {
   const partnerId = req.partner.partnerID;
 
   try {
-    // Check disk space
-    try {
-      await checkDiskSpace();
-    } catch (diskErr) {
-      logger.error('Disk space check failed', diskErr);
-      return res
-        .status(500)
-        .json({ message: 'Disk space check failed. Try again later.' });
-    }
+    await checkDiskSpace();
 
-    // Check required files
     if (!req.files?.panFile || !req.files?.incorporationFile) {
-      logger.error(`Partner ${partnerId} tried to complete profile without required documents.`);
-      return res.status(400).json({ message: 'PAN aur Incorporation file required.' });
+      return res
+        .status(400)
+        .json({ message: "PAN aur Incorporation file required." });
     }
 
     const panFileBuffer = req.files.panFile[0];
     const incFileBuffer = req.files.incorporationFile[0];
 
-    // Save files to disk
     const panPath = await saveFileFromMemory(panFileBuffer, partnerId);
     const incPath = await saveFileFromMemory(incFileBuffer, partnerId);
 
-    // Security scan
     try {
       await validateMagicBytes(panPath);
       await validateMagicBytes(incPath);
     } catch (scanErr) {
-      logger.error(`Security scan failed for Partner ${partnerId}`, scanErr);
-      await fs.unlink(panPath).catch(() => { });
-      await fs.unlink(incPath).catch(() => { });
-      return res.status(400).json({ message: 'Invalid or malicious file detected.' });
+      await fs.unlink(panPath).catch(() => {});
+      await fs.unlink(incPath).catch(() => {});
+      return res
+        .status(400)
+        .json({ message: "Invalid or malicious file detected." });
     }
 
-    // Transaction
     const t = await db.sequelize.transaction();
     try {
       const partner = await Partner.findByPk(partnerId, { transaction: t });
-      if (!partner) throw new Error('Partner not found.');
-
-      if (partner.isProfileComplete) throw new Error('Profile already completed.');
+      if (!partner) throw new Error("Partner not found.");
+      if (partner.isProfileComplete)
+        throw new Error("Profile already completed.");
 
       const {
         fullName,
@@ -510,14 +500,43 @@ export const completeProfile = async (req, res) => {
         addressStreet,
         addressCity,
         addressState,
-        tier,
         addressPincode,
+        tier, // User-selected tier
       } = req.body;
+
+      //  Only apply tier check if partner is in 'Invited' status
+      if (partner.status === "Invited") {
+        const parentPartner = await Partner.findByPk(partner.parentPartnerID, {
+          transaction: t,
+        });
+        if (!parentPartner) throw new Error("Parent partner not found.");
+
+        const TIER_RULES = {
+          Platinum: ["Platinum", "Gold", "Silver"],
+          Gold: ["Gold", "Silver"],
+          Silver: [],
+        };
+
+        const allowedTiers = TIER_RULES[parentPartner.tier] || [];
+
+        if (allowedTiers.length === 0) {
+          throw new Error(
+            `Your parent (${parentPartner.tier}) is not allowed to invite sub-distributors.`
+          );
+        }
+
+        if (!allowedTiers.includes(tier)) {
+          throw new Error(
+            `Invalid tier. Your parent (${
+              parentPartner.tier
+            }) can only allow: ${allowedTiers.join(", ")}`
+          );
+        }
+      }
 
       await partner.update(
         {
           fullName,
-
           altEmail,
           whatsappNumber,
           companyName,
@@ -528,29 +547,27 @@ export const completeProfile = async (req, res) => {
           addressStreet,
           addressCity,
           addressState,
-          tier,
           addressPincode,
+          tier,
           isProfileComplete: true,
-          status: 'Pending',
+          status: "Pending",
         },
         { transaction: t }
       );
 
-      // Handle PAN doc
+      // Save PAN document
       const panPrev = await db.PartnerDocument.findOne({
-        where: { partnerID: partnerId, documentType: 'PAN' },
+        where: { partnerID: partnerId, documentType: "PAN" },
         transaction: t,
       });
       if (panPrev) {
-        await fs.unlink(panPrev.filePath).catch((err) => {
-          logger.warn(`Failed to delete old PAN file for Partner ${partnerId}`, err);
-        });
+        await fs.unlink(panPrev.filePath).catch(() => {});
         await panPrev.destroy({ transaction: t });
       }
       await db.PartnerDocument.create(
         {
           partnerID: partnerId,
-          documentType: 'PAN',
+          documentType: "PAN",
           filePath: panPath,
           fileOriginalName: panFileBuffer.originalname,
           fileMimeType: panFileBuffer.mimetype,
@@ -558,21 +575,19 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      // Handle INCORPORATION doc
+      // Save Incorporation document
       const incPrev = await db.PartnerDocument.findOne({
-        where: { partnerID: partnerId, documentType: 'INCORPORATION' },
+        where: { partnerID: partnerId, documentType: "INCORPORATION" },
         transaction: t,
       });
       if (incPrev) {
-        await fs.unlink(incPrev.filePath).catch((err) => {
-          logger.warn(`Failed to delete old INCORPORATION file for Partner ${partnerId}`, err);
-        });
+        await fs.unlink(incPrev.filePath).catch(() => {});
         await incPrev.destroy({ transaction: t });
       }
       await db.PartnerDocument.create(
         {
           partnerID: partnerId,
-          documentType: 'INCORPORATION',
+          documentType: "INCORPORATION",
           filePath: incPath,
           fileOriginalName: incFileBuffer.originalname,
           fileMimeType: incFileBuffer.mimetype,
@@ -582,19 +597,21 @@ export const completeProfile = async (req, res) => {
 
       await t.commit();
       logger.info(`Partner ${partnerId} profile completed successfully.`);
-      return res.status(200).json({ message: 'Profile completed successfully.' });
+      return res
+        .status(200)
+        .json({ message: "Profile completed successfully." });
     } catch (err) {
       await t.rollback();
-      logger.error(`Transaction failed for Partner ${partnerId}`, err);
-      await fs.unlink(panPath).catch(() => { });
-      await fs.unlink(incPath).catch(() => { });
+      await fs.unlink(panPath).catch(() => {});
+      await fs.unlink(incPath).catch(() => {});
       return res.status(500).json({ message: err.message });
     }
   } catch (outerErr) {
-    logger.error('Outer error in completeProfile', outerErr);
+    logger.error("Outer error in completeProfile", outerErr);
     return res.status(500).json({ message: outerErr.message });
   }
 };
+
 
 // Get current partner profile (for status page, dashboard protection, etc.)
 export const getMe = async (req, res) => {

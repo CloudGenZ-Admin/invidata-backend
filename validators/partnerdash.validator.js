@@ -10,6 +10,6 @@ export const registerSubDistributorSchema = Joi.object({
   mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
   password: Joi.string().min(8).required(),
   email: Joi.string().email().required(),
-  tier: Joi.string().valid('Silver', 'Gold', 'Platinum').required(),
+  // tier: Joi.string().valid('Silver', 'Gold', 'Platinum').required(),
   referralCode: Joi.string().required()
 });

@@ -14,6 +14,12 @@ router.post(
     partnerAuth.inviteSubDistributor
 );
 
+router.post(
+  "/register-with-referral",
+  validate(partnerValidator.registerSubDistributorSchema),
+  partnerAuth.registerSubDistributor
+);
+
 
 // router.get(
 //     '/sub-distributors',

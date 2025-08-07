@@ -96,6 +96,11 @@ export const completeProfileSchema = Joi.object({
     'string.base': 'Pincode must be a string',
   }),
 
+  tier: Joi.string().valid('Silver', 'Gold', 'Platinum').required().messages({
+    'any.only': 'Tier must be one of Tier1, Tier2, or Tier3',
+    'any.required': 'Tier is required', 
+  }),
+
 }).options({ abortEarly: false });
 
 export const twoFaVerifySchema = Joi.object({

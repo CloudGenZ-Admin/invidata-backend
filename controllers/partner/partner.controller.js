@@ -1061,7 +1061,3 @@ export const updatePartnerProfile = async (req, res) => {
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };
-
-//  Resend Email ---> await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl); banana hai iska 
-
-

@@ -5,7 +5,8 @@ import {
     updateProfileSchema, 
     addSubUserSchema,
     updateSubUserSchema,
-    changePasswordSchema
+    changePasswordSchema,
+    changeSubUserPasswordSchema
 } from '../../validators/dashboard.validator.js';
 import {
     getProfile,
@@ -15,7 +16,8 @@ import {
     listSubUsers,
     addSubUser,
     updateSubUser,
-    deleteSubUser
+    deleteSubUser,
+    changeSubUserPassword
 } from '../../controllers/client-dash/dashboard.controller.js';
 import subscriptionRoutes from './subscription.routes.js';
 
@@ -39,6 +41,7 @@ router.put('/password', validate(changePasswordSchema), changePassword);
 router.get('/subusers', isTeamOwner, listSubUsers);
 router.post('/subusers', isTeamOwner, validate(addSubUserSchema), addSubUser);
 router.put('/subusers/:id', isTeamOwner, validate(updateSubUserSchema), updateSubUser);
+router.put('/subusers/:id/change-password', isTeamOwner, validate(changeSubUserPasswordSchema), changeSubUserPassword);
 router.delete('/subusers/:id', isTeamOwner, deleteSubUser);
 
 export default router;

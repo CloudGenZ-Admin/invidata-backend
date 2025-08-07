@@ -44,3 +44,8 @@ export const changePasswordSchema = Joi.object({
   }),
   
 });
+
+export const changeSubUserPasswordSchema = Joi.object({
+  oldPassword: Joi.string().required(),
+  newPassword: Joi.string().min(6).required()
+});

@@ -124,6 +124,44 @@ export const changePassword = async (req, res) => {
     }
 };
 
+// Current Logged In MultiUser Sub User Passowrd Change
+export const changeSubUserPassword = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { id } = req.params; // Sub-user ID
+    const { oldPassword, newPassword } = req.body;
+
+    // Find sub-user under this owner
+    const subUser = await User.findOne({
+      where: {
+        userID: id,
+        parentUserID: owner.userID,
+        userType: 'Sub User'
+      }
+    });
+
+    if (!subUser) {
+      return res.status(404).json({ message: 'Sub-user not found or unauthorized.' });
+    }
+
+    // Compare old password
+    const isMatch = await bcrypt.compare(oldPassword, subUser.userPassword);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Incorrect old password.' });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+    subUser.userPassword = hashedPassword;
+    await subUser.save();
+
+    return res.status(200).json({ message: 'Sub-user password updated successfully.' });
+  } catch (err) {
+    logger.error(`Error changing sub-user password by owner ${req.user.userID}:`, err);
+    return res.status(500).json({ message: 'Failed to change sub-user password.' });
+  }
+};
+
 // --- Team Owner Controllers ---
 
 export const listSubUsers = async (req, res) => {
@@ -251,8 +289,6 @@ export const deleteSubUser = async (req, res) => {
 };
 
 //  Upgrade subscription  Single User to Multiple User
-
-
 
 export const upgradeUser = async (req, res) => {
   try {

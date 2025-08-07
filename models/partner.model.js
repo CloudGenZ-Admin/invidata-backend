@@ -76,12 +76,11 @@ export default (sequelize) => {
 
 
 
-    tierID: {
-      type: DataTypes.INTEGER,
+    tier: {
+      type: DataTypes.ENUM('Silver', 'Gold', 'Platinum'),
       allowNull: true,
-      defaultValue: 0, // Default to Silver (1)
-      comment: '1: Silver, 2: Gold, 3: Platinum'
-      // allowNull: false, // This should be set after they choose a plan
+      defaultValue: null, 
+      comment: 'Tier of the partner (Silver, Gold, Platinum)'
     },
 
     parentPartnerID: {
@@ -96,7 +95,7 @@ export default (sequelize) => {
 
     status: {
 
-      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated'),
+      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Independent', 'Invited'),
 
       defaultValue: 'Pending',
       allowNull: false,
@@ -108,7 +107,7 @@ export default (sequelize) => {
       comment: 'Subscription expiry date from Cashfree'
     },
 
-     subscriptionID: {
+    subscriptionID: {
       type: DataTypes.INTEGER,
       comment: 'Subscription ID from Cashfree'
     },

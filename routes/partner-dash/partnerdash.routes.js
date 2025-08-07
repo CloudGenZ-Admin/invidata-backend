@@ -6,32 +6,30 @@ import * as partnerValidator from '../../validators/partnerdash.validator.js';
 
 const router = express.Router();
 
-//  Done
+
 router.post(
     '/sub-distributors',
     protectPartner,
-    validate(partnerValidator.createSubDistributorSchema),
-    partnerAuth.createSubDistributor
-);
-  
-
-// Get a list of all sub-distributors for the logged-in partner
-router.get(
-    '/sub-distributors',
-    protectPartner,
-    partnerAuth.listSubDistributors
+    validate(partnerValidator.inviteSubDistributorSchema),
+    partnerAuth.inviteSubDistributor
 );
 
 
-// Update a specific sub-distributor
-router.put(
-    '/sub-distributors/:subDistributorId',
-    protectPartner,
-    validate(partnerValidator.updateSubDistributorSchema),
-    partnerAuth.updateSubDistributor
-);
+// router.get(
+//     '/sub-distributors',
+//     protectPartner,
+//     partnerAuth.listSubDistributors
+// );
 
-// Deactivate (soft delete) a specific sub-distributor
+
+// router.put(
+//     '/sub-distributors/:subDistributorId',
+//     protectPartner,
+//     validate(partnerValidator.registerSubDistributorSchema),
+//     partnerAuth.updateSubDistributor
+// );
+
+
 router.delete(
     '/sub-distributors/:subDistributorId',
     protectPartner,
@@ -45,9 +43,11 @@ router.get(
     partnerAuth.listSubDistributorsWithSales
 );
 
-// Get the sales dashboard for the logged-in partner
 
-router.get('/partner/sales',protectPartner, partnerAuth.getDashboardData);
-
+router.get(
+    '/partner/sales',
+    protectPartner,
+    partnerAuth.getDashboardData
+);
 
 export default router;

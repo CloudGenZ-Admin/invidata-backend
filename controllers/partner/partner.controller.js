@@ -12,8 +12,10 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import db from '../../models/index.js';
 import short from 'short-uuid';
+
 import { generateOTP, hashOTP } from '../../utils/otp.js';
 import { sendVerificationEmail , sendReferralInvitationEmail } from '../../utils/sendEmail.js';
+
 import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
 import env from '../../config/env.js';
@@ -846,7 +848,10 @@ export const getPartnerProfile = async (req, res) => {
     // Fetch partner details, excluding sensitive information
     const partner = await Partner.findByPk(partnerId, {
       attributes: {
-        exclude: ['password', 'mobileOtp', 'emailOtp', 'otpExpiresAt', 'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt']
+        exclude: ['password', 'mobileOtp', 'emailOtp',
+           'otpExpiresAt', 'partnerEmailOtp',
+            'partnerMobileOtp', 'partnerEmailOtpExpiresAt',
+             'partnerMobileOtpExpiresAt']
       }
     });
 

@@ -106,3 +106,52 @@ export const sendPartnerReferralSuccessEmail = async (partnerEmail, partnerName,
 
     await sendEmail(partnerEmail, subject, htmlBody);
 };
+
+
+
+// Sends an email invitation to a potential sub-distributor
+export const sendSubDistributorInvitationEmail = async (to, parentPartnerName, url) => {
+    const subject = `Invitation to become a Partner from ${parentPartnerName}`;
+    const htmlBody = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+            <h2>Hello,</h2>
+            <p>You have been invited by <strong>${parentPartnerName}</strong> to join our platform as a partner.</p>
+            <p>Please click the button below to complete your registration and set up your account:</p>
+            <p style="text-align: center;">
+                <a href="${url}" style="display: inline-block; background-color: #28a745; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                    Complete Your Registration
+                </a>
+            </p>
+            <p>If the button doesn't work, copy and paste this link into your browser:</p>
+            <p style="word-break: break-all;"><a href="${url}">${url}</a></p>
+            <p>This invitation link is valid for 24 hours.</p>
+            <p>If you were not expecting this invitation, you can safely ignore this email.</p>
+            <p>Thank you!</p>
+        </div>
+    `;
+
+    await sendEmail(to, subject, htmlBody);
+};
+
+
+/**
+ * Notifies a parent partner that their invited sub-distributor has completed registration
+ */
+export const sendParentPartnerSubDistributorSuccessEmail = async (
+    parentPartnerEmail,
+    parentPartnerName,
+    newSubDistributorName,
+    newSubDistributorEmail
+) => {
+    const subject = 'Success! Your invited partner has completed their registration.';
+    const htmlBody = `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+            <h2>Hello ${parentPartnerName},</h2>
+            <p>Great news! The partner you invited, <strong>${newSubDistributorName}</strong> (email: ${newSubDistributorEmail}), has successfully completed their registration.</p>
+            <p>Their account is now in <strong>'Pending'</strong> status and awaits final review and approval from our admin team.</p>
+            <p>Thank you for helping us grow our partner network!</p>
+        </div>
+    `;
+
+    await sendEmail(parentPartnerEmail, subject, htmlBody);
+};

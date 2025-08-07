@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import short from 'short-uuid'; 
-
+import env from '../../config/env.js';
 import { generateOTP, hashOTP } from '../../utils/otp.js';
 import { sendVerificationEmail , sendSubDistributorInvitationEmail } from '../../utils/sendEmail.js';
 

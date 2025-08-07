@@ -19,34 +19,7 @@ const TIER_LEVELS = {
 };
 
 
-// --- RECURSIVE HELPER FUNCTION for CASCADING DEMOTION ---
 
-async function demoteChildrenRecursively(parentPartnerId, newTierId, transaction) {
-    const children = await Partner.findAll({
-        where: { parentPartnerID: parentPartnerId },
-        transaction
-    });
-
-    if (!children || children.length === 0) {
-        return;
-    }
-
-    for (const child of children) {
-        if (child.tierID > newTierId) {
-            const oldTier = child.tierID;
-            child.tierID = newTierId;
-            await child.save({ transaction });
-            logger.info(`Cascading demotion: Partner ${child.partnerID} demoted from tier ${oldTier} to ${newTierId}.`);
-            await demoteChildrenRecursively(child.partnerID, newTierId, transaction);
-        }
-    }
-}
-
-/**
- * @desc    Create a new sub-distributor (parent sets password)
- * @route   POST /api/partners/partner-dash/sub-distributors
- * @access  Private (Gold and Platinum Partners only)
- */
 export const createSubDistributor = async (req, res) => {
     const parentPartner = req.partner;
 
@@ -101,11 +74,7 @@ export const createSubDistributor = async (req, res) => {
     }
 };
 
-/**
- * @desc    List all sub-distributors with pagination.
- * @route   GET /api/partners/partner-dash/sub-distributors
- * @access  Private
- */
+
 export const listSubDistributors = async (req, res) => {
     const parentPartnerId = req.partner.partnerID;
 
@@ -136,76 +105,75 @@ export const listSubDistributors = async (req, res) => {
     }
 };
 
-/**
- * @desc    Update a sub-distributor with cascading demotion.
- * @route   PUT /api/partners/partner-dash/sub-distributors/:subDistributorId
- * @access  Private (Gold and Platinum Partners only)
- */
-export const updateSubDistributor = async (req, res) => {
 
+export const updateSubDistributor = async (req, res) => {
+    
     const parentPartner = req.partner;
     const { subDistributorId } = req.params;
+   
     const { tierID, status } = req.body;
 
+  
     const t = await db.sequelize.transaction();
 
     try {
-        if (parentPartner.tierID < TIER_LEVELS.GOLD) {
+        
+        if (parentPartner.tierID <= TIER_LEVELS.SILVER) {
             await t.rollback();
             return res.status(403).json({ message: 'Your tier does not permit managing sub-distributors.' });
         }
 
+        // -Find the Sub-Distributor ---
+        // Ensure the partner being updated is a direct child of the requester.
         const subDistributor = await Partner.findOne({
-            where: { partnerID: subDistributorId, parentPartnerID: parentPartner.partnerID },
+            where: {
+                partnerID: subDistributorId,
+                parentPartnerID: parentPartner.partnerID 
+            },
             transaction: t
         });
 
         if (!subDistributor) {
             await t.rollback();
-            return res.status(404).json({ message: 'Sub-distributor not found or you do not have permission.' });
+            return res.status(404).json({ message: 'Sub-distributor not found or you do not have permission to manage them.' });
         }
 
-        let wasDemoted = false;
-        const oldTierID = subDistributor.tierID;
+        const oldTierID = subDistributor.tierID; 
 
+        // Update Tier 
         if (tierID !== undefined) {
+           
             if (tierID > parentPartner.tierID) {
                 await t.rollback();
-                return res.status(403).json({ message: 'Cannot promote a sub-distributor to a tier higher than your own.' });
-            }
-            if (tierID < oldTierID) {
-                wasDemoted = true;
+                return res.status(403).json({ message: 'You cannot assign a tier higher than your own.' });
             }
             subDistributor.tierID = tierID;
         }
 
+       
         if (status) {
             subDistributor.status = status;
         }
 
         await subDistributor.save({ transaction: t });
-
-        if (wasDemoted) {
-            logger.info(`Partner ${subDistributorId} was demoted from ${oldTierID} to ${tierID}. Starting cascading check.`);
-            await demoteChildrenRecursively(subDistributor.partnerID, subDistributor.tierID, t);
-        }
+       
 
         await t.commit();
-        logger.info(`Partner ${parentPartner.partnerID} updated sub-distributor ${subDistributorId}`);
-        return res.status(200).json({ message: 'Sub-distributor updated successfully.' });
+
+        logger.info(`Partner ${parentPartner.partnerID} updated sub-distributor ${subDistributorId}. Tier changed from ${oldTierID} to ${subDistributor.tierID}.`);
+        
+        return res.status(200).json({
+            message: 'Sub-distributor updated successfully.',
+            data: subDistributor 
+        });
 
     } catch (err) {
         await t.rollback();
-        logger.error(`Error updating sub-distributor ${subDistributorId}:`, err);
-        res.status(500).json({ message: 'Failed to update sub-distributor.' });
+        logger.error(`Error updating sub-distributor ${subDistributorId} by partner ${parentPartner.partnerID}:`, err);
+        res.status(500).json({ message: 'Server error: Failed to update sub-distributor.' });
     }
 };
 
-/**
- * @desc    Deactivate (soft delete) a sub-distributor.
- * @route   DELETE /api/partners/sub-distributors/:subDistributorId
- * @access  Private (Gold and Platinum Partners only)
- */
 export const deleteSubDistributor = async (req, res) => {
     const parentPartner = req.partner;
     const { subDistributorId } = req.params;
@@ -236,9 +204,6 @@ export const deleteSubDistributor = async (req, res) => {
         res.status(500).json({ message: 'Failed to deactivate sub-distributor.' });
     }
 };
-
-
-// Sales
 
 
 export const listSubDistributorsWithSales = async (req, res) => {
@@ -287,14 +252,7 @@ export const listSubDistributorsWithSales = async (req, res) => {
 };
 
 
-/**
- * @desc    Get complete dashboard data for a partner (Sales, Bonus, Commission)
- * @route   GET /api/partners/partner-dash/dashboard
- * @access  Private (Logged in Partner)
- */
 
-// Provieds dashboard data for a partner including sales, bonuses, and commissions
-// This function calculates cumulative sales, awarded bonuses, direct commissions, and sub-distributor commissions.
 export const getDashboardData = async (req, res) => {
     const partnerId = req.partner.partnerID;
     const partnerTier = req.partner.tierID;
@@ -429,4 +387,3 @@ export const getDashboardData = async (req, res) => {
     res.status(500).json({ message: 'Failed to retrieve dashboard data.' });
 }
 };
-

@@ -95,8 +95,8 @@ export default (sequelize) => {
     },
 
     status: {
-      // --- NEW ---
-      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated','ApprovedButUnpaid' ),
+    
+      type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Deactivated' ),
      
       defaultValue: 'Pending',
       allowNull: false,

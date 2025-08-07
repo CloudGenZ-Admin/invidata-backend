@@ -230,9 +230,7 @@ export const updateSubUser = async (req, res) => {
 
 export const deleteSubUser = async (req, res) => {
     try {
-        const { id } = req.params;
-
-        
+        const { id } = req.params;        
         const result = await User.destroy({
             where: {
                 userID: id,
@@ -254,72 +252,37 @@ export const deleteSubUser = async (req, res) => {
 
 //  Upgrade subscription  Single User to Multiple User
 
+
+
 export const upgradeUser = async (req, res) => {
   try {
-    const owner = req.user;
-    const { userFullname, userName, userEmail, userMobile, userPassword } = req.body;
+    const user = req.user;
 
-    
-    if (owner.userType === 'Single User') {
-      // User is trying to add their first sub-user, upgrade them automatically.
-      logger.info(`Upgrading user ${owner.userID} from Single to Multiple User.`);
-      
-      // Upgrade the owner's account
-      owner.userType = 'Multiple User';
-      owner.planName = 'Multiple UserPlan'; 
-    
-      owner.maxSubUser = 10; 
-      
-   
-      await owner.save();
-    }
-   
-    const currentOwnerState = await User.findByPk(owner.userID);
-    const currentSubUsers = await User.count({ where: { parentUserID: owner.userID } });
-    
-    if (currentSubUsers >= currentOwnerState.maxSubUser) {
-      return res.status(403).json({ message: `Cannot add more sub-users. Limit of ${currentOwnerState.maxSubUser} reached. Please purchase more user slots.` });
+    // Only allow upgrade if the user is currently a Single User
+    if (user.userType !== 'Single User') {
+      return res.status(400).json({ message: 'User is already on a multi-user plan.' });
     }
 
-    
-    const existingUser = await User.findOne({
-      where: { [Op.or]: [{ userName }, { userEmail }, { userMobile }] }
+    // Upgrade logic
+    user.userType = 'Multiple User';
+    user.planName = 'Multiple UserPlan';
+    user.planPrice = 999; 
+    user.maxSubUser = 9;
+
+    await user.save();
+
+    res.status(200).json({
+      message: 'User upgraded to Multi-User plan successfully.',
+      upgradedUser: {
+        userID: user.userID,
+        userType: user.userType,
+        planName: user.planName,
+        maxSubUser: user.maxSubUser,
+        planPrice: user.planPrice
+      }
     });
-    if (existingUser) {
-      return res.status(409).json({ message: 'Username, email, or mobile already in use.' });
-    }
-    
-   
-    if (owner.userEmail === userEmail || owner.userName === userName) {
-        return res.status(400).json({ message: "You cannot create a sub-user with your own credentials." });
-    }
-
-    const hashedPassword = await bcrypt.hash(userPassword, 12);
-
-    const newSubUser = await User.create({
-      userFullname,
-      userName,
-      userEmail,
-      userMobile,
-      userPassword: hashedPassword,
-      parentUserID: owner.userID,
-      userType: 'Sub User',
-      isVerified: true, 
-      userEmailOTPVerified: 'Yes',
-      userMobileOTPVerified: 'Yes',
-      planName: owner.planName,
-      planPrice: owner.planPrice,
-    });
-    
-    const { userPassword: _, ...subUserWithoutPassword } = newSubUser.get({ plain: true });
-
-    res.status(201).json({ 
-        message: 'Sub-user created successfully. Your plan has been upgraded to a multi-user plan.', 
-        user: subUserWithoutPassword 
-    });
-
   } catch (err) {
-    logger.error('Add sub-user error:', err);
-    res.status(500).json({ message: 'Error creating sub-user.' });
+    logger.error('Upgrade user error:', err);
+    res.status(500).json({ message: 'Error upgrading user to multi-user plan.' });
   }
 };

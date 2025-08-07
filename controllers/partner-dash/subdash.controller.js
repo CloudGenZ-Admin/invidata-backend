@@ -61,9 +61,9 @@ export const inviteSubDistributor = async (req, res) => {
     await Partner.create({
       email,
       password: placeholderPassword,
-      fullName: 'Invited Partner',
-      userName: `_INVITED_${short.generate()}`,
-      mobileNumber: `_INVITED_${short.generate()}`,
+      fullName: uniquePlaceholder,
+      userName:uniquePlaceholder,
+      mobileNumber:uniquePlaceholder,
       tier: null,
       parentPartnerID: parentPartner.partnerID,
       referralCode: null,

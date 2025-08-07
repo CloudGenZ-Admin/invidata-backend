@@ -58,7 +58,12 @@ export const inviteSubDistributor = async (req, res) => {
     // Placeholder password & data
     const placeholderPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
 
-    const uniquePlaceholder = `_INVITED_${short.generate()}`;
+   const maxLength = 20;
+   const prefix = '_INVITED_'; // 9 characters
+   const suffixLength = maxLength - prefix.length; // 11 characters
+
+    const uniquePlaceholder = `${prefix}${short.generate().slice(0, suffixLength)}`;
+
     await Partner.create({
       email,
       password: placeholderPassword,

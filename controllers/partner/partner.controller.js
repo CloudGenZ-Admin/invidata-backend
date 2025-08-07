@@ -613,19 +613,53 @@ export const completeProfile = async (req, res) => {
 };
 
 
-// Get current partner profile (for status page, dashboard protection, etc.)
+// Get current partner profile (Can Be Partner/SubDistriubter)
 export const getMe = async (req, res) => {
   try {
-    const partnerId = req.partner.partnerID;
+    const partnerId = req.partner?.partnerID;
+
+    if (!partnerId) {
+      return res.status(401).json({ message: 'Unauthorized access.' });
+    }
+
+    //  logged-in partner/subdistributor
     const partner = await db.Partner.findByPk(partnerId, {
-      attributes: ['partnerID', 'email', 'mobileNumber', 'userName', 'fullName', 'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified', 'altEmail', 'whatsappNumber']
+      attributes: [
+        'partnerID', 'email', 'mobileNumber', 'userName', 'fullName',
+        'status', 'isProfileComplete', 'isEmailVerified', 'isMobileVerified',
+        'altEmail', 'whatsappNumber', 'tier', 'parentPartnerID'
+      ]
     });
-    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
-    res.json(partner);
+
+    if (!partner) {
+      return res.status(404).json({ message: 'Partner not found.' });
+    }
+
+  
+    let parentTier = null;
+
+    if (partner.parentPartnerID) {
+      const parentPartner = await db.Partner.findByPk(partner.parentPartnerID, {
+        attributes: ['tier']
+      });
+
+      parentTier = parentPartner?.tier || null;
+    }
+
+    // Add parent tier to the response if exists
+    const response = {
+      ...partner.dataValues,
+      parentPartnerTier: parentTier
+    };
+
+    return res.json(response);
+
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: 'Failed to fetch partner profile.' });
   }
 };
+
 
 
 //------------ Reset Password ---------------------

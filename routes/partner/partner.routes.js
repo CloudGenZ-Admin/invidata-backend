@@ -66,7 +66,7 @@ router.get('/profile-get', protectPartner, partnerAuth.getPartnerProfile);
 router.put(
     '/profile-update',
     protectPartner,
-    partnerUpload, // Handles 'panFile' and 'incorporationFile' uploads
+    partnerUpload, 
     validate(partnerValidator.updatePartnerProfileSchema),
     partnerAuth.updatePartnerProfile
 );
@@ -78,6 +78,7 @@ router.post(
     partnerAuth.resendReferralInvitation
 );
 
+router.post('/unlink-client', protectPartner, validate(partnerValidator.unlinkClientSchema), partnerAuth.unlinkClient);
 
 
 

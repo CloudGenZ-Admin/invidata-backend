@@ -210,3 +210,12 @@ export const resendReferralSchema = Joi.object({
         'string.email': 'Please provide a valid email address.',
     }),
 });
+
+export const unlinkClientSchema = Joi.object({
+  clientID: Joi.number().integer().positive().required().messages({
+    'number.base': 'Client ID must be a valid number.',
+    'number.integer': 'Client ID must be an integer.',
+    'number.positive': 'Client ID must be a positive number.',
+    'any.required': 'Client ID is a required field.'
+  })
+});

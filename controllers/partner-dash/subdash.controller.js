@@ -15,15 +15,11 @@ const Partner = db.Partner;
 const Invoice = db.Invoice;
 const PartnerBonus = db.PartnerBonus;
 
-
-
-
 const TIER_RANK = {
   Silver: 1,
   Gold: 2,
   Platinum: 3
 };
-
 
 
 

@@ -643,3 +643,5 @@ export const registerWithReferral = async (req, res) => {
         return res.status(500).json({ message: 'Could not complete registration.' });
     }
 };
+
+

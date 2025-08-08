@@ -849,6 +849,7 @@ export const generateReferral = async (req, res) => {
     }
 };
 
+//  Shadow Delete Client
 
 export const getReferralHistory = async (req, res) => {
     try {
@@ -887,6 +888,64 @@ export const getReferralHistory = async (req, res) => {
     } catch (error) {
         logger.error('Error fetching referral history:', error);
         return res.status(500).json({ message: 'An internal server error occurred.' });
+    }
+};
+
+export const unlinkClient = async (req, res) => {
+   
+    const t = await db.sequelize.transaction();
+    try {
+       
+        const partnerId = req.partner.partnerID;
+      
+        const { clientID } = req.body;
+
+      
+        if (!clientID) {
+            await t.rollback();
+            return res.status(400).json({ message: 'Client ID is required to unlink.' });
+        }
+
+     
+        const clientToUnlink = await User.findByPk(clientID, { transaction: t });
+
+       
+        if (!clientToUnlink) {
+            await t.rollback();
+            return res.status(404).json({ message: 'Client not found.' });
+        }
+
+
+        if (!clientToUnlink.partnerID) {
+            await t.rollback();
+            return res.status(409).json({ message: 'This client is already independent and not linked to any partner.' });
+        }
+
+        
+        if (clientToUnlink.partnerID !== partnerId) {
+            await t.rollback();
+            return res.status(403).json({ message: 'Forbidden. You do not have permission to unlink this client.' });
+        }
+
+        
+        await clientToUnlink.update({
+            partnerID: null,
+        }, { transaction: t });
+
+      
+        await t.commit();
+
+        logger.info(`Partner ID: ${partnerId} successfully unlinked Client ID: ${clientID}.`);
+
+        return res.status(200).json({
+            message: 'Client has been successfully unlinked and is now an independent user.'
+        });
+
+    } catch (error) {
+       
+        await t.rollback();
+        logger.error(`Error in unlinking client by Partner ID ${req.partner?.partnerID}:`, error);
+        return res.status(500).json({ message: 'An internal server error occurred while unlinking the client.' });
     }
 };
 
@@ -1058,3 +1117,4 @@ export const updatePartnerProfile = async (req, res) => {
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };
+

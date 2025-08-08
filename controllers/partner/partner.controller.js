@@ -850,47 +850,6 @@ export const generateReferral = async (req, res) => {
 };
 
 //  Shadow Delete Client
-
-export const getReferralHistory = async (req, res) => {
-    try {
-        const partnerId = req.partner.partnerID;
-
-        if (!partnerId) {
-            return res.status(401).json({ message: 'Unauthorized: Partner information not found.' });
-        }
-
-        const referredUsers = await User.findAll({
-            where: {
-                partnerID: partnerId
-            },
-          
-            attributes: [
-                'userID',
-                'userFullname',
-                'userName',
-                'userEmail',
-                'isVerified',
-                'registrationStatus', 
-                'subscriptionExpiryDate',
-                'createdAt'
-            ],
-            order: [
-                ['createdAt', 'DESC']
-            ] 
-        });
-
-        return res.status(200).json({
-            message: 'Successfully retrieved referral history.',
-            count: referredUsers.length,
-            referrals: referredUsers
-        });
-
-    } catch (error) {
-        logger.error('Error fetching referral history:', error);
-        return res.status(500).json({ message: 'An internal server error occurred.' });
-    }
-};
-
 export const unlinkClient = async (req, res) => {
    
     const t = await db.sequelize.transaction();
@@ -946,6 +905,48 @@ export const unlinkClient = async (req, res) => {
         await t.rollback();
         logger.error(`Error in unlinking client by Partner ID ${req.partner?.partnerID}:`, error);
         return res.status(500).json({ message: 'An internal server error occurred while unlinking the client.' });
+    }
+};
+
+
+
+export const getReferralHistory = async (req, res) => {
+    try {
+        const partnerId = req.partner.partnerID;
+
+        if (!partnerId) {
+            return res.status(401).json({ message: 'Unauthorized: Partner information not found.' });
+        }
+
+        const referredUsers = await User.findAll({
+            where: {
+                partnerID: partnerId
+            },
+          
+            attributes: [
+                'userID',
+                'userFullname',
+                'userName',
+                'userEmail',
+                'isVerified',
+                'registrationStatus', 
+                'subscriptionExpiryDate',
+                'createdAt'
+            ],
+            order: [
+                ['createdAt', 'DESC']
+            ] 
+        });
+
+        return res.status(200).json({
+            message: 'Successfully retrieved referral history.',
+            count: referredUsers.length,
+            referrals: referredUsers
+        });
+
+    } catch (error) {
+        logger.error('Error fetching referral history:', error);
+        return res.status(500).json({ message: 'An internal server error occurred.' });
     }
 };
 

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
 
-import { fn, col, literal } from 'sequelize';
+
 
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';

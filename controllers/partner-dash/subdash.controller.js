@@ -3,7 +3,7 @@ import short from 'short-uuid';
 import env from '../../config/env.js';
 import { generateOTP, hashOTP } from '../../utils/otp.js';
 import { sendVerificationEmail , sendSubDistributorInvitationEmail } from '../../utils/sendEmail.js';
-
+import { fn, col, literal } from 'sequelize';
 import bcrypt from 'bcrypt';
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js';

@@ -76,9 +76,6 @@ export default (sequelize) => {
       type: DataTypes.STRING(15)
     },
 
-
-
-
     tier: {
       type: DataTypes.ENUM('Silver', 'Gold', 'Platinum'),
       allowNull: true,
@@ -97,9 +94,7 @@ export default (sequelize) => {
     },
 
     status: {
-
       type: DataTypes.ENUM('Pending', 'Approved', 'Rejected', 'Hold', 'Independent', 'Invited'),
-
       defaultValue: 'Pending',
       allowNull: false,
     },

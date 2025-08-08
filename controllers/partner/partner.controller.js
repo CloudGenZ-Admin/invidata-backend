@@ -931,7 +931,8 @@ export const getReferralHistory = async (req, res) => {
                 'isVerified',
                 'registrationStatus', 
                 'subscriptionExpiryDate',
-                'createdAt'
+                'createdAt',
+                'tier'
             ],
             order: [
                 ['createdAt', 'DESC']
@@ -1117,4 +1118,3 @@ export const updatePartnerProfile = async (req, res) => {
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };
-

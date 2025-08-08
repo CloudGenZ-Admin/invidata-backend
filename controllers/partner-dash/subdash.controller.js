@@ -190,9 +190,7 @@ export const listSubDistributors = async (req, res) => {
     const parentPartnerId = req.partner.partnerID;
 
     const subDistributors = await Partner.findAll({
-      where: {
-        parentPartnerID: parentPartnerId
-      },
+      where: { parentPartnerID: parentPartnerId },
       attributes: [
         'partnerID',
         'fullName',
@@ -201,8 +199,25 @@ export const listSubDistributors = async (req, res) => {
         'mobileNumber',
         'tier',
         'status',
-        'createdAt'
+        'createdAt',
+        [fn('COUNT', col('Users.userID')), 'totalClients'],
+        [
+          fn('SUM', literal(`CASE WHEN Users.registrationStatus = 'Completed' THEN 1 ELSE 0 END`)),
+          'completedClients'
+        ],
+        [
+          fn('SUM', literal(`CASE WHEN Users.registrationStatus != 'Completed' THEN 1 ELSE 0 END`)),
+          'incompleteClients'
+        ]
       ],
+      include: [
+        {
+          model: User,
+          attributes: [],
+          required: false
+        }
+      ],
+      group: ['Partner.partnerID'],
       order: [['createdAt', 'DESC']]
     });
 
@@ -216,6 +231,7 @@ export const listSubDistributors = async (req, res) => {
     return res.status(500).json({ message: 'Failed to retrieve sub-distributors.' });
   }
 };
+
 
 
 

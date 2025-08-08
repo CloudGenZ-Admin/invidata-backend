@@ -1,6 +1,8 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
 
+import { fn, col, literal } from 'sequelize';
+
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
 import { saveFileFromMemory } from '../../storage/fileUtils.js';
@@ -932,7 +934,7 @@ export const getReferralHistory = async (req, res) => {
                 'registrationStatus', 
                 'subscriptionExpiryDate',
                 'createdAt',
-                'tier'
+                'userType'
             ],
             order: [
                 ['createdAt', 'DESC']
@@ -1118,3 +1120,4 @@ export const updatePartnerProfile = async (req, res) => {
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };
+

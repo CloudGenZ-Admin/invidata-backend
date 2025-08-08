@@ -1049,8 +1049,7 @@ export const updatePartnerProfile = async (req, res) => {
    
     await partner.update({
       fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
-      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-      status: 'Pending', 
+      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode, 
     }, { transaction: t });
     
  

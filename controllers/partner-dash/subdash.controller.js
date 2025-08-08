@@ -14,6 +14,7 @@ import { COMMISSION_RATES, SUB_DISTRIBUTOR_COMMISSION_RATES, BONUS_THRESHOLDS } 
 const Partner = db.Partner;
 const Invoice = db.Invoice;
 const PartnerBonus = db.PartnerBonus;
+const { User } = db;
 
 const TIER_RANK = {
   Silver: 1,

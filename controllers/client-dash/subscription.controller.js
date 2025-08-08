@@ -5,7 +5,7 @@ import { CREATE_SUBSCRIPTION_ENDPOINT } from '../../constant/CASHFREE_ENDPOINT.j
 
 const User = db.User;
 
-// POST /client-dash/subscribe
+
 export const purchaseSubscription = async (req, res) => {
   try {
     const { userCount, discountCode } = req.body;
@@ -100,7 +100,7 @@ const applyDiscount = (basePrice, discountCode) => {
   return basePrice;
 }
 
-// POST /client-dash/credits
+
 export const addCredits = async (req, res) => {
   try {
     const { amount } = req.body;
@@ -118,7 +118,7 @@ export const addCredits = async (req, res) => {
   }
 };
 
-// POST /client-dash/users
+
 export const addUsers = async (req, res) => {
   try {
     const { count } = req.body;

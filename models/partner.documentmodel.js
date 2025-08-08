@@ -33,7 +33,7 @@ export default (sequelize) => {
 
     }, {
         tableName: 'partner_documents',
-        timestamps: true, // `createdAt` and `updatedAt`
+        timestamps: true,
     });
 
     return PartnerDocument;

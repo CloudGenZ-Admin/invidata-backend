@@ -5,18 +5,17 @@ import logger from '../../utils/logger.js';
 
 const User = db.User;
 
-//  Accessible by All
+
 export const getProfile = async (req, res) => {
-  // The user object is already attached by the verifyToken middleware
+ 
   res.status(200).json(req.user);
 };
 
-//  - Accessible by All
+
 export const updateProfile = async (req, res) => {
   try {
     const { userFullname, userEmail, userMobile, addressStreet  , addressCity ,addressState,addressPincode} = req.body;
-    const currentUser = req.user; // The user performing the action
-
+    const currentUser = req.user; 
 
  
     if (userEmail) {
@@ -45,7 +44,7 @@ export const updateProfile = async (req, res) => {
       currentUser.userMobile = userMobile;
     }
 
-    // Update the user's fullname and address
+    
     currentUser.userFullname = userFullname ?? currentUser.userFullname;
     
     currentUser.addressStreet = addressStreet ?? currentUser.addressStreet;
@@ -69,7 +68,7 @@ export const updateProfile = async (req, res) => {
   }
 } 
 
-//  Accessible by All
+
 export const getCredits = async (req, res) => {
   try {
     let user = req.user;
@@ -91,7 +90,7 @@ export const getCredits = async (req, res) => {
 };
 
 
-//  Sub-user only
+// Sub-user only
 export const changePassword = async (req, res) => {
     try {
         const { oldPassword, newPassword } = req.body;
@@ -124,7 +123,7 @@ export const changePassword = async (req, res) => {
     }
 };
 
-// Current Logged In MultiUser Sub User Passowrd Change
+// Sub-User Password Change by Team Owner
 export const changeSubUserPassword = async (req, res) => {
   try {
     const owner = req.user;
@@ -144,13 +143,13 @@ export const changeSubUserPassword = async (req, res) => {
       return res.status(404).json({ message: 'Sub-user not found or unauthorized.' });
     }
 
-    // Compare old password
+    
     const isMatch = await bcrypt.compare(oldPassword, subUser.userPassword);
     if (!isMatch) {
       return res.status(401).json({ message: 'Incorrect old password.' });
     }
 
-    // Hash new password
+ 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     subUser.userPassword = hashedPassword;
     await subUser.save();
@@ -162,7 +161,7 @@ export const changeSubUserPassword = async (req, res) => {
   }
 };
 
-// --- Team Owner Controllers ---
+
 
 export const listSubUsers = async (req, res) => {
   try {
@@ -179,7 +178,7 @@ export const listSubUsers = async (req, res) => {
 };
 
 
-// subusers - Team Owner only
+
 export const addSubUser = async (req, res) => {
   try {
     const owner = req.user;
@@ -238,7 +237,7 @@ export const addSubUser = async (req, res) => {
   }
 };
 
-// subusers - Team Owner only
+
 export const updateSubUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -288,13 +287,12 @@ export const deleteSubUser = async (req, res) => {
     }
 };
 
-//  Upgrade subscription  Single User to Multiple User
 
 export const upgradeUser = async (req, res) => {
   try {
     const user = req.user;
 
-    // Only allow upgrade if the user is currently a Single User
+   
     if (user.userType !== 'Single User') {
       return res.status(400).json({ message: 'User is already on a multi-user plan.' });
     }

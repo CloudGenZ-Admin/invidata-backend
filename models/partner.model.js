@@ -42,7 +42,10 @@ export default (sequelize) => {
       type: DataTypes.STRING(20),
       allowNull: true
     },
-    // --- Fields for Phase 2 (Profile Completion) ---
+
+
+    // (Profile Completion) ---
+
     companyName: {
       type: DataTypes.STRING(200)
     },
@@ -87,7 +90,7 @@ export default (sequelize) => {
       type: DataTypes.INTEGER,
       allowNull: true,
       references: {
-        model: 'partner_partners', // Self-references the same table
+        model: 'partner_partners', 
         key: 'partnerID'
       },
       comment: 'ID of the parent partner who created this partner as a sub-distributor.'
@@ -113,7 +116,7 @@ export default (sequelize) => {
     },
 
 
-    // --- Verification & Profile Status Fields ---
+   
     mobileOtp: {
       type: DataTypes.STRING,
     },
@@ -132,12 +135,12 @@ export default (sequelize) => {
       defaultValue: false
     },
 
-    isProfileComplete: { // To track if they have filled the second form
+    isProfileComplete: { 
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
 
-    // --- Additional Fields for (Security & Analytics) ---
+   
     lastRequestIP: {
       type: DataTypes.STRING(45),
       allowNull: true
@@ -147,7 +150,7 @@ export default (sequelize) => {
       allowNull: true
     },
 
-    //  OTP Fields (hashed)
+  
     partnerEmailOtp: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -157,7 +160,7 @@ export default (sequelize) => {
       allowNull: true,
     },
 
-    //  OTP Expiry
+   
     partnerEmailOtpExpiresAt: {
       type: DataTypes.DATE,
       allowNull: true,
@@ -175,7 +178,7 @@ export default (sequelize) => {
 
   }, {
     tableName: 'partner_partners',
-    timestamps: true, // `createdAt` and `updatedAt`
+    timestamps: true, 
   });
 
   return Partner;

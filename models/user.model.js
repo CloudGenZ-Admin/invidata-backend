@@ -16,9 +16,9 @@ export default (sequelize, DataTypes) => {
     userPassword: { type: DataTypes.STRING, allowNull: false },
 
 
-    //  Sub-user structure — only used for "Multiple User" plans
+  
     parentUserID: {
-      type: DataTypes.INTEGER, //  must match userID
+      type: DataTypes.INTEGER, 
       allowNull: true,
       references: {
         model: 'Users',
@@ -29,29 +29,29 @@ export default (sequelize, DataTypes) => {
     },
 
 
-    // ✅ Referral / Partner system
+
     partnerID: {
-      type: DataTypes.INTEGER, //  match with Partner schema
+      type: DataTypes.INTEGER, 
       allowNull: true,
       references: {
-        model: 'partner_partners', //  match the Partner model's tableName
+        model: 'partner_partners', 
         key: 'partnerID'
       },
       onDelete: 'SET NULL'
     },
 
-    // Optional referral code
+    
     referral: { type: DataTypes.STRING, allowNull: true },
 
     registrationStatus: {
       type: DataTypes.ENUM('Invited', 'Completed'),
       allowNull: false,
-      defaultValue: 'Completed', // Default is 'Completed' for normal signups
+      defaultValue: 'Completed', 
       comment: 'Tracks if the user was pre-registered via partner invitation or fully signed up.'
     },
 
 
-    //  Handle By Cashfree Subcription
+   
     cashfreeSubscriptionID: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -86,8 +86,7 @@ export default (sequelize, DataTypes) => {
       comment: 'Price of the user plan'
     },
 
-    //   Share Credit Sirf MainUser Ke Honge Subusers ke nhi honge Subuser Hi Sirf Main Owner Ka 
-    //   He Use Karenga 
+  
     shareCredit: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -105,7 +104,7 @@ export default (sequelize, DataTypes) => {
     maxSubUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      defaultValue: 0, // Default 0 for "Single User"
+      defaultValue: 0,
       validate: {
         max: 9
       },
@@ -130,27 +129,26 @@ export default (sequelize, DataTypes) => {
     },
 
 
-    // subscription flags
-    userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' }, // 'Yes' / 'No'
+    
+    userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' },
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
 
-    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, // 'Yes' / 'No'
-
-    //  Security & verification fields
+    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, 
+    
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
     is2FACompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
 
-    // IP/device trackings
+   
     lastOtpRequestIp: { type: DataTypes.STRING },
     lastOtpRequestUA: { type: DataTypes.STRING },
 
     resetToken: { type: DataTypes.STRING },
     resetTokenExpiresAt: { type: DataTypes.DATE },
 
-    // New OTP verification fields
+    
     userEmailOtp: { type: DataTypes.STRING },
     userMobileOtp: { type: DataTypes.STRING },
     userEmailOtpExpiresAt: { type: DataTypes.DATE },
@@ -168,7 +166,7 @@ export default (sequelize, DataTypes) => {
       onDelete: 'CASCADE'
     });
 
-    // Self-association (Team Users)
+  
     User.hasMany(models.User, {
       as: 'TeamUsers',
       foreignKey: 'parentUserID',
@@ -181,7 +179,7 @@ export default (sequelize, DataTypes) => {
       onDelete: 'CASCADE'
     });
 
-    // Partner association
+  
     User.belongsTo(models.Partner, {
       foreignKey: 'partnerID',
       onDelete: 'SET NULL'

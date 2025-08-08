@@ -1,4 +1,3 @@
-// import fs from 'fs'
 import fs from 'fs/promises';
 import crypto from 'crypto';
 
@@ -24,7 +23,8 @@ import { Op } from 'sequelize';
 const Partner = db.Partner;
 const PartnerRefreshToken = db.PartnerRefreshToken;
 const { User } = db;
-/* -------------------- Helpers -------------------- */
+
+
 const generateAccessToken = (partner) => {
   return jwt.sign(
     {
@@ -45,18 +45,18 @@ const createRefreshToken = async (partnerID) => {
   return token;
 };
 
-/* -------------------- Signup -------------------- */
+
 export const register = async (req, res) => {
   let newPartner = null;
   try {
     const { userName, fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
-    // Validate required fields
+    
     if (!fullName || !mobileNumber || !email || !password || !userName) {
       return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
     }
 
-    // Uniqueness checks
+    
     if (await Partner.findOne({ where: { email } })) {
       return res.status(409).json({ message: 'Email already registered.' });
     }
@@ -66,7 +66,7 @@ export const register = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Step 1: Generate Email OTP first
+    
     const emailOtpRaw = generateOTP();
     const emailOtpHashed = hashOTP(emailOtpRaw);
 
@@ -85,7 +85,7 @@ export const register = async (req, res) => {
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-    // Send email OTP
+   
     await sendVerificationEmail(email, emailOtpRaw);
     logger.info(`Signup Partner Email OTP for ${email}: ${emailOtpRaw}`);
 
@@ -97,7 +97,7 @@ export const register = async (req, res) => {
   } catch (err) {
     logger.error('Partner register error:', err);
     if (newPartner) {
-      // rollback if error after creation
+   
       await Partner.destroy({ where: { partnerID: newPartner.partnerID } });
     }
     res.status(500).json({ message: 'Registration failed.' });
@@ -105,7 +105,7 @@ export const register = async (req, res) => {
 };
 
 
-/* -------------------- Verify Email OTP -------------------- */
+
 export const verifyEmailOtp = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -120,10 +120,10 @@ export const verifyEmailOtp = async (req, res) => {
 
     if (partner.emailOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
 
-    // mark email verified
+ 
     await partner.update({ isEmailVerified: true, emailOtp: null });
 
-    // now generate & send mobile OTP
+    
     const mobileOtpRaw = '123456'
     await partner.update({
       mobileOtp: hashOTP(mobileOtpRaw),
@@ -144,7 +144,7 @@ export const verifyEmailOtp = async (req, res) => {
 };
 
 
-/* -------------------- Verify Mobile OTP -------------------- */
+
 export const verifyMobileOtp = async (req, res) => {
   try {
     const { mobileNumber, otp } = req.body;
@@ -157,7 +157,7 @@ export const verifyMobileOtp = async (req, res) => {
 
     if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
 
-    // Accept 123456 as valid OTP for mobile (for testing)
+   
     if ((otp !== '123456' && partner.mobileOtp !== hashOTP(otp)) || new Date() > partner.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
@@ -183,7 +183,7 @@ export const verifyMobileOtp = async (req, res) => {
 };
 
 
-/* -------------------- Resend OTP -------------------- */
+
 export const resendEmailOtp = async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ message: 'Email is required.' });
@@ -232,7 +232,7 @@ export const resendMobileOtp = async (req, res) => {
   }
 };
 
-/* -------------------- Login -------------------- */
+
 export const login = async (req, res) => {
   const { identifier, password } = req.body;
 
@@ -308,7 +308,7 @@ export const login = async (req, res) => {
   }
 };
 
-/* ------------------ REQ-OTP-LOGIN ------------------ */
+
 export const requestLoginOtp = async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -329,7 +329,7 @@ export const requestLoginOtp = async (req, res) => {
       });
     }
 
-    // Generate OTP
+  
     const otpRaw = generateOTP();
     const hashedOtp = hashOTP(otpRaw);
 
@@ -340,7 +340,7 @@ export const requestLoginOtp = async (req, res) => {
       lastRequestUA: req.headers["user-agent"],
     });
 
-    // Send on email
+   
     await sendVerificationEmail(partner.email, otpRaw);
     logger.info(`Partner login OTP for ${partner.email}: ${otpRaw}`);
 
@@ -354,7 +354,7 @@ export const requestLoginOtp = async (req, res) => {
   }
 };
 
-/* ------------------ LOGIN-OTP ------------------------- */
+
 export const verifyLoginOtp = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
@@ -372,15 +372,15 @@ export const verifyLoginOtp = async (req, res) => {
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });
 
-    // OTP expired
+   
     if (new Date() > partner.otpExpiresAt)
       return res.status(400).json({ message: "OTP expired." });
 
-    // Check OTP
+  
     if (partner.emailOtp !== hashOTP(otp))
       return res.status(400).json({ message: "Invalid OTP." });
 
-    //  OTP matched -> single use
+  
     await partner.update({
       emailOtp: null,
       otpExpiresAt: null,
@@ -388,7 +388,7 @@ export const verifyLoginOtp = async (req, res) => {
       lastRequestUA: null,
     });
 
-    // Tokens
+  
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -404,7 +404,7 @@ export const verifyLoginOtp = async (req, res) => {
 };
 
 
-/* -------------------- Refresh & Logout -------------------- */
+
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
@@ -501,10 +501,10 @@ export const completeProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
-        tier, // User-selected tier
+        tier, 
       } = req.body;
 
-      //  Only apply tier check if partner is in 'Invited' status
+      
       if (partner.status === "Invited") {
         const parentPartner = await Partner.findByPk(partner.parentPartnerID, {
           transaction: t,
@@ -555,7 +555,7 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      // Save PAN document
+    
       const panPrev = await db.PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: "PAN" },
         transaction: t,
@@ -575,7 +575,7 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-      // Save Incorporation document
+     
       const incPrev = await db.PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: "INCORPORATION" },
         transaction: t,
@@ -613,7 +613,7 @@ export const completeProfile = async (req, res) => {
 };
 
 
-// Get current partner profile (Can Be Partner/SubDistriubter)
+
 export const getMe = async (req, res) => {
   try {
     const partnerId = req.partner?.partnerID;
@@ -646,7 +646,7 @@ export const getMe = async (req, res) => {
       parentTier = parentPartner?.tier || null;
     }
 
-    // Add parent tier to the response if exists
+  
     const response = {
       ...partner.dataValues,
       parentPartnerTier: parentTier
@@ -662,7 +662,6 @@ export const getMe = async (req, res) => {
 
 
 
-//------------ Reset Password ---------------------
 export const requestPartnerResetOtp = async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -674,13 +673,13 @@ export const requestPartnerResetOtp = async (req, res) => {
     let partner;
 
     if (identifier.includes('@')) {
-      // Email check
+     
       partner = await Partner.findOne({ where: { email: identifier } });
     } else if (/^\d{10}$/.test(identifier)) {
-      // Mobile number check (10-digit)
+     
       partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     } else {
-      // Fallback to userName
+      
       partner = await Partner.findOne({ where: { userName: identifier } });
     }
 
@@ -695,7 +694,7 @@ export const requestPartnerResetOtp = async (req, res) => {
 
     partner.partnerEmailOtp = await hashOTP(emailOtp);
     partner.partnerMobileOtp = await hashOTP(mobileOtp);
-    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); 
     partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await partner.save();
@@ -713,7 +712,6 @@ export const requestPartnerResetOtp = async (req, res) => {
 };
 
 
-// ----------- Verify OTPs & Reset Password --------------------
 
 export const verifyPartnerOtpAndResetPassword = async (req, res) => {
   try {
@@ -726,13 +724,13 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
     let partner;
 
     if (identifier.includes('@')) {
-      // Email check
+     
       partner = await Partner.findOne({ where: { email: identifier } });
     } else if (/^\d{10}$/.test(identifier)) {
-      // Mobile number check (10-digit)
+     
       partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     } else {
-      // Fallback to userName
+      
       partner = await Partner.findOne({ where: { userName: identifier } });
     }
 
@@ -892,14 +890,13 @@ export const getReferralHistory = async (req, res) => {
     }
 };
 
-// ------------- ComlateProfile Get And Edit Profile Routes --------------------
 
 
 export const getPartnerProfile = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
 
-    // Fetch partner details, excluding sensitive information
+    
     const partner = await Partner.findByPk(partnerId, {
       attributes: {
         exclude: ['password', 'mobileOtp', 'emailOtp',
@@ -914,13 +911,13 @@ export const getPartnerProfile = async (req, res) => {
       return res.status(404).json({ message: 'Partner profile not found.' });
     }
 
-    // Fetch associated documents
+    
     const documents = await PartnerDocument.findAll({
       where: { partnerID: partnerId },
       attributes: ['docID', 'documentType', 'fileOriginalName', 'filePath', 'createdAt']
     });
 
-    // Combine partner data with documents for a complete response
+   
     const profileData = partner.toJSON();
     profileData.documents = documents;
 
@@ -1050,7 +1047,7 @@ export const updatePartnerProfile = async (req, res) => {
     await t.rollback();
     logger.error(`Profile update failed for Partner ${partnerId}`, err);
 
-    // Clean up any uploaded files if they were created
+    
     if (newPanPath) await fs.unlink(newPanPath).catch(() => {});
     if (newIncPath) await fs.unlink(newIncPath).catch(() => {});
     

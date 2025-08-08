@@ -11,14 +11,14 @@ const logger = createLogger({
   ),
   transports: [
    
-    // This will create new log files daily and manage old ones automatically.
+   
     new transports.DailyRotateFile({
       filename: 'logs/error-%DATE%.log',
       level: 'error',
       datePattern: 'YYYY-MM-DD',
-      zippedArchive: true, // Zips old log files
-      maxSize: '20m',      // Rotates the file when it reaches 20MB
-      maxFiles: '14d'      // Deletes log files older than 14 days
+      zippedArchive: true,
+      maxSize: '20m',      
+      maxFiles: '14d'     
     }),
     new transports.DailyRotateFile({
       filename: 'logs/combined-%DATE%.log',

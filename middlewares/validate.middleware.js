@@ -1,6 +1,6 @@
 export const validate = (schema) => {
   return (req, res, next) => {
-    // Only validate fields defined in the schema (ignore file fields)
+   
     const allowedFields = Object.keys(schema.describe().keys);
     const filteredBody = {};
     for (const key of allowedFields) {
@@ -13,7 +13,7 @@ export const validate = (schema) => {
         errors: error.details.map(d => d.message),
       });
     }
-    // Replace req.body with filteredBody so controller only sees allowed fields
+    
     req.body = filteredBody;
     next();
   };

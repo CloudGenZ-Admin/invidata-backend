@@ -17,7 +17,7 @@ const PartnerBonus = db.PartnerBonus;
 
 
 
-// Tier Level constants for readability and easy maintenance
+
 const TIER_RANK = {
   Silver: 1,
   Gold: 2,
@@ -46,7 +46,7 @@ export const inviteSubDistributor = async (req, res) => {
       return res.status(200).json({ message: `An invitation has already been sent to ${email}.` });
     }
 
-    // Generate referral code if needed
+  
     let referralCode = parentPartner.referralCode;
     if (!referralCode) {
       referralCode = short().new().slice(0, 8).toUpperCase();
@@ -55,12 +55,12 @@ export const inviteSubDistributor = async (req, res) => {
     }
 
 
-    // Placeholder password & data
+    
     const placeholderPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
 
    const maxLength = 20;
-   const prefix = '_INVITED_'; // 9 characters
-   const suffixLength = maxLength - prefix.length; // 11 characters
+   const prefix = '_INVITED_'; 
+   const suffixLength = maxLength - prefix.length; 
 
     const uniquePlaceholder = `${prefix}${short.generate().slice(0, suffixLength)}`;
 
@@ -118,7 +118,7 @@ export const registerSubDistributor = async (req, res) => {
       return res.status(400).json({ message: 'No invitation found for this email.' });
     }
 
-    // Uniqueness checks
+    
     if (await Partner.findOne({ where: { userName, email: { [Op.ne]: email } } })) {
       return res.status(409).json({ message: 'Username already exists.' });
     }
@@ -156,7 +156,7 @@ export const deleteSubDistributor = async (req, res) => {
   const { subDistributorId } = req.params;
 
   try {
-    // Only Gold and Platinum partners can unlink
+  
     if (parentPartner.tier === 'Silver') {
       return res.status(403).json({ message: 'Your account tier does not permit this action.' });
     }
@@ -228,7 +228,7 @@ export const getDashboardData = async (req, res) => {
     const partnerTier = req.partner.tierID;
 
     try {
-        // ---  Calculate Cumulative Sales (Actual Revenue) ---
+       
         const totalSalesResult = await Invoice.findOne({
             attributes: [
                 [db.sequelize.fn('SUM', db.sequelize.col('amount')), 'totalRevenue']
@@ -258,7 +258,7 @@ export const getDashboardData = async (req, res) => {
         const finalAwardedBonuses = await PartnerBonus.findAll({ where: { partnerID: partnerId } });
 
 
-        // ---  Calculate Direct Commission ---
+     
         const directCommissionResult = await Invoice.findAll({
             attributes: [
                 'invoiceType',
@@ -282,7 +282,7 @@ export const getDashboardData = async (req, res) => {
         });
         directCommissions.total = directCommissions.firstInvoice + directCommissions.renewal;
 
-        // ---  Calculate Sub-Distributor Commission ---
+       
         let subDistributorCommission = 0;
         const subDistributorRate = SUB_DISTRIBUTOR_COMMISSION_RATES[partnerTier] || 0;
 
@@ -306,15 +306,15 @@ export const getDashboardData = async (req, res) => {
             }
         }
 
-        // ---  final response ---
+       
         const dashboardData = {
             summary: {
                 tier: ['Silver', 'Gold', 'Platinum'][partnerTier - 1],
                 
-                // Total partner sales
+                
                 cumulativeSales: cumulativeSales,
 
-                // Direct + sub-distributor commission
+               
                 totalCommissionEarned: directCommissions.total + subDistributorCommission,
             },
 
@@ -322,17 +322,14 @@ export const getDashboardData = async (req, res) => {
                 cumulativeSales,
             },
 
-            //  Bonus history table
+          
             bonuses: {
                 awarded: finalAwardedBonuses,
 
-                // Sum of all awarded bonuses
+                
                 totalBonusAmount: finalAwardedBonuses.reduce((sum, b) => sum + parseFloat(b.bonusAmount), 0)
             },
 
-            // Direct Commission = khud ke clients se
-            // Sub-distributor = apne under ke approved partners ke sales pe
-            // Grand total = dono mila ke
             commissions: {
 
             directCommission: {
@@ -373,7 +370,7 @@ export const listSubDistributorsWithSales = async (req, res) => {
 
         const partnerIDs = subDistributors.map(p => p.partnerID);
 
-        // Get total sales per sub-distributor
+       
         const sales = await Invoice.findAll({
             attributes: [
                 'partnerID',

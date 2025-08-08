@@ -36,15 +36,7 @@ router.post(
 );
 
 
-// router.post(
-//     '/2fa/verify',
-//     validate(partnerValidator.twoFaVerifySchema),
-//     partnerController.verify2FA
-// );
 
-// @route   PUT /api/partners/complete-profile
-// @desc    Fill in remaining details after first login
-// @access  Private (Partner must be logged in)
 router.put(
   '/complete-profile',
   protectPartner,

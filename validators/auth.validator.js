@@ -17,8 +17,8 @@ export const registerSchema = Joi.object({
   addressState: Joi.string().max(100).allow('', null),
   addressPincode: Joi.string().max(15).allow('', null),
   
-  // Optional fields
-  referral: Joi.string().allow('', null) // <-- allow optional referral field
+ 
+  referral: Joi.string().allow('', null) 
 });
 
 export const loginSchema = Joi.object({
@@ -82,7 +82,7 @@ export const registerWithReferralSchema = Joi.object({
   addressCity: Joi.string().required(),
   addressState: Joi.string().required(),
   addressPincode: Joi.string().required(),
-  // referral field yahan zaroori hai
+ 
   referral: Joi.string().length(8).alphanum().required().messages({
       'string.length': 'Referral code must be 8 characters long.',
       'any.required': 'A valid referral code is required.'

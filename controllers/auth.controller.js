@@ -12,7 +12,8 @@ const User = db.User;
 const RefreshToken = db.RefreshToken;
 
 const {  Partner } = db;
-// ----------------- Helpers -----------------
+
+
 const generateAccessToken = (user) => {
   if (!user.userID) {
     logger.error('generateAccessToken: user.userID missing!', { user });
@@ -54,7 +55,7 @@ const findUserByIdentifier = async (identifier) => {
   });
 };
 
-// ----------------- Signup -----------------
+
 export const register = async (req, res) => {
   let newUser = null;
   try {
@@ -76,7 +77,7 @@ export const register = async (req, res) => {
 
     const hashed = await bcrypt.hash(userPassword, 12);
 
-    // generate email OTP
+    
     const otp = generateOTP();
     const hashedOTP = hashOTP(otp);
 
@@ -114,7 +115,7 @@ export const register = async (req, res) => {
   }
 };
 
-// ----------------- Verify Email OTP -----------------
+
 export const verifyEmailOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
@@ -129,10 +130,10 @@ export const verifyEmailOTP = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-    // mark email verified
+  
     await user.update({ userEmailOTPVerified: 'Yes', otp: null, otpExpiresAt: null });
 
-    // generate mobile OTP
+    
     const mobOtp = '123456'
     await user.update({
       otp: hashOTP(mobOtp),
@@ -151,7 +152,7 @@ export const verifyEmailOTP = async (req, res) => {
   }
 };
 
-// ----------------- Verify Mobile OTP -----------------
+
 export const verifyMobileOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
@@ -162,7 +163,7 @@ export const verifyMobileOTP = async (req, res) => {
     if (user.userMobileOTPVerified === 'Yes')
       return res.status(400).json({ message: 'Mobile already verified.' });
 
-    // Accept 123456 as valid OTP for mobile (for testing)
+  
     if ((otp !== '123456' && user.otp !== hashOTP(otp)) || new Date() > user.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
@@ -188,7 +189,7 @@ export const verifyMobileOTP = async (req, res) => {
   }
 };
 
-// ----------------- Login -----------------
+
 export const login = async (req, res) => {
   try {
     const { identifier, password } = req.body;
@@ -200,7 +201,7 @@ export const login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
-    // email not verified
+   
     if (user.userEmailOTPVerified !== 'Yes') {
       const otp = generateOTP();
       await user.update({
@@ -214,7 +215,7 @@ export const login = async (req, res) => {
       });
     }
 
-    // mobile not verified
+   
     if (user.userMobileOTPVerified !== 'Yes') {
       const mobOtp = '123456'
       await user.update({
@@ -228,7 +229,7 @@ export const login = async (req, res) => {
       });
     }
 
-    // both verified
+   
     const accessToken = generateAccessToken(user);
     const refreshToken = await createRefreshToken(user.userID);
     return res.status(200).json({ accessToken, refreshToken });
@@ -238,7 +239,7 @@ export const login = async (req, res) => {
   }
 };
 
-// ----------------- Resend OTP -----------------
+
 export const resendEmailOTP = async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -279,7 +280,7 @@ export const resendMobileOTP = async (req, res) => {
   }
 };
 
-// ----------------- LOGIN WITH OTP REQUEST -----------------
+
 export const requestLoginOTP = async (req, res) => {
   try {
     const { identifier } = req.body;
@@ -314,7 +315,7 @@ export const requestLoginOTP = async (req, res) => {
   }
 };
 
-// ----------------- VERIFY LOGIN OTP -----------------
+
 export const verifyLoginOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
@@ -325,7 +326,7 @@ export const verifyLoginOTP = async (req, res) => {
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
-    // IP/device logging
+ 
     if (user.lastOtpRequestIp && user.lastOtpRequestIp !== req.ip) {
       logger.warn(`OTP verify from different IP. User:${user.userEmail} Expected:${user.lastOtpRequestIp} Got:${req.ip}`);
     }
@@ -333,7 +334,7 @@ export const verifyLoginOTP = async (req, res) => {
       logger.warn(`OTP verify from different device. User:${user.userEmail}`);
     }
 
-    // single-use check
+
     if (!user.otp || !user.otpExpiresAt) {
       return res.status(400).json({ message: 'No OTP requested or OTP already used.' });
     }
@@ -366,7 +367,7 @@ export const verifyLoginOTP = async (req, res) => {
 };
 
 
-// ----------------- Refresh Token -----------------
+
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
@@ -385,7 +386,7 @@ export const refresh = async (req, res) => {
     const user = await User.findByPk(decoded.userID);
     if (!user) return res.status(403).json({ message: 'User not found.' });
 
-    await record.destroy(); // rotate
+    await record.destroy(); 
     const newAccessToken = generateAccessToken(user);
     const newRefreshToken = await createRefreshToken(user.userID);
 
@@ -399,7 +400,7 @@ export const refresh = async (req, res) => {
   }
 };
 
-// ----------------- Logout -----------------
+
 export const logout = async (req, res) => {
   try {
     const header = req.headers.authorization;
@@ -414,7 +415,6 @@ export const logout = async (req, res) => {
   }
 };
 
-// ----------------- Request Password Reset -----------------
 
 export const requestResetOTP = async (req, res) => {
   try {
@@ -492,16 +492,16 @@ export const registerWithReferral = async (req, res) => {
     try {
         const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
 
-        // Validate referral code first
+        
         if (!referral) {
             return res.status(400).json({ message: 'Referral code is required for this registration.' });
         }
 
-        // Find the referring partner
+        
         const referringPartner = await Partner.findOne({ 
             where: { 
                 referralCode: referral,
-                status: 'Approved' // Only approved partners can have referrals
+                status: 'Approved' 
             } 
         });
         
@@ -509,12 +509,12 @@ export const registerWithReferral = async (req, res) => {
             return res.status(400).json({ message: 'Invalid or expired referral code.' });
         }
 
-                // Check for existing user with this email
+               
         const existingUser = await User.findOne({ where: { userEmail } });
 
-        // If user was invited but with different email, reject
+       
         if (existingUser && existingUser.registrationStatus === 'Invited') {
-            // Check if this email was actually invited by this partner
+         
             if (existingUser.partnerID !== referringPartner.partnerID) {
                 return res.status(400).json({ message: 'Email mismatch. Please use the original invitation link.' });
             }
@@ -523,7 +523,7 @@ export const registerWithReferral = async (req, res) => {
             }
         }
 
-        // Check if this email was invited by a different partner
+      
         const invitedUser = await User.findOne({ 
             where: { 
                 userEmail,
@@ -536,7 +536,7 @@ export const registerWithReferral = async (req, res) => {
             return res.status(400).json({ message: 'This email was invited by a different partner. Please use the correct invitation link.' });
         }
 
-        // CRITICAL: Check if this referral code was used to invite a different email
+       
         const originalInvitation = await User.findOne({
             where: {
                 referral: referral,
@@ -545,7 +545,7 @@ export const registerWithReferral = async (req, res) => {
             }
         });
 
-        // Debug logging
+       
         logger.info(`Email validation check:`, {
             requestedEmail: userEmail,
             referralCode: referral,
@@ -565,12 +565,12 @@ export const registerWithReferral = async (req, res) => {
             });
         }
 
-        // If user already completed registration
+      
         if (existingUser && existingUser.registrationStatus === 'Completed') {
             return res.status(409).json({ message: 'Email already exists and is fully registered.' });
         }
 
-        // Check username and mobile uniqueness
+       
         if (await User.findOne({ where: { userName, userEmail: { [Op.ne]: userEmail } } })) {
             return res.status(409).json({ message: 'Username already exists.' });
         }
@@ -584,7 +584,7 @@ export const registerWithReferral = async (req, res) => {
 
         let finalUser;
 
-        // Complete registration for invited user
+      
         if (existingUser && existingUser.registrationStatus === 'Invited') {
             logger.info(`Completing registration for invited user: ${userEmail} with partner: ${referringPartner.partnerID}`);
 
@@ -605,7 +605,7 @@ export const registerWithReferral = async (req, res) => {
             finalUser = existingUser;
 
         } else {
-            // Create new user with referral (fallback for direct registration with referral code)
+            
             logger.info(`Creating new user with referral: ${userEmail} for partner: ${referringPartner.partnerID}`);
             
             finalUser = await User.create({

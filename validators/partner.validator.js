@@ -33,7 +33,7 @@ export const otpVerifySchema = Joi.object({
   })
 });
 
-// Validator for the second part of the signup
+
 export const completeProfileSchema = Joi.object({
   fullName: Joi.string().messages({
     'string.base': 'Full name must be a string',

@@ -66,7 +66,11 @@ export default (sequelize, DataTypes) => {
     },
 
     userType: {
-      type: DataTypes.ENUM('Single User', 'Multiple User', 'Sub User'),
+      type: DataTypes.ENUM(
+        'Single User', 
+        'Multiple User', 
+        'Sub User' 
+      ),
       allowNull: false,
       defaultValue: 'Single User'
     },
@@ -100,7 +104,6 @@ export default (sequelize, DataTypes) => {
       comment: 'Total used credits by the user'
     },
 
-
     maxSubUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -110,9 +113,6 @@ export default (sequelize, DataTypes) => {
       },
       comment: 'Maximum sub-users allowed (max 9)'
     },
-
-
-
 
 
     addressStreet: {
@@ -190,6 +190,14 @@ export default (sequelize, DataTypes) => {
       onDelete: 'SET NULL'
     });
   };
+
+   User.associate = (models) => {
+  User.belongsTo(models.Partner, { foreignKey: 'partnerID', onDelete: 'SET NULL', as: 'Partner' });
+  User.hasMany(models.User, { as: 'TeamUsers', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
+  User.belongsTo(models.User, { as: 'ParentUser', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
+  User.hasMany(models.RefreshToken, { foreignKey: 'userId', onDelete: 'CASCADE' });
+};
+
 
 
   return User;

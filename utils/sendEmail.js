@@ -140,3 +140,50 @@ export const sendParentPartnerSubDistributorSuccessEmail = async (
 
     await sendEmail(parentPartnerEmail, subject, htmlBody);
 };
+
+
+
+export const sendPartnerStatusEmail = async (toEmail, partnerName, status, rejectionReason = '') => {
+    let subject = '';
+    let htmlBody = '';
+
+   
+    const partnerLoginUrl = `${env.FRONTEND_URL}/partner/login`;
+
+    if (status === 'Approved') {
+        subject = 'Congratulations! Your Partner Account has been Approved';
+        htmlBody = `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                <h2>Hello ${partnerName},</h2>
+                <p>We are delighted to inform you that your partner account has been reviewed and <strong>approved</strong>!</p>
+                <p>You can now log in to your partner dashboard to access all features, including generating referral links and managing your clients.</p>
+                <p style="text-align: center; margin: 25px 0;">
+                    <a href="${partnerLoginUrl}" style="display: inline-block; background-color: #28a745; color: white; padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                        Go to Partner Dashboard
+                    </a>
+                </p>
+                <p>We look forward to a successful partnership!</p>
+            </div>
+        `;
+    } else if (status === 'Rejected') {
+        subject = 'Update on Your Partner Account Application';
+        htmlBody = `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
+                <h2>Hello ${partnerName},</h2>
+                <p>Thank you for your interest in our partner program. 
+                After a careful review of your application, 
+                we regret to inform you that we are unable to 
+                approve your account at this time.</p>
+                ${rejectionReason ? `<p><strong>Reason:</strong> ${rejectionReason}</p>` : ''}
+                <p>If you have any questions or believe this was an error, please contact our support team.</p>
+                <p>We appreciate your understanding.</p>
+            </div>
+        `;
+    } else {
+      
+        logger.info(`No email template configured for partner status: '${status}'. Skipping email to ${toEmail}.`);
+        return;
+    }
+
+    await sendEmail(toEmail, subject, htmlBody);
+};

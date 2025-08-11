@@ -2,40 +2,43 @@ import { DataTypes } from 'sequelize';
 
 export default (sequelize) => {
   const Admin = sequelize.define('Admin', {
-    adminID: {
+    userID: {
       type: DataTypes.INTEGER,
       primaryKey: true,
-      autoIncrement: true,
-      field: 'adminID'
+      autoIncrement: true
     },
-    name: {
-      type: DataTypes.STRING(100),
+    userFullname: {
+      type: DataTypes.STRING,
       allowNull: false
     },
-    email: {
-      type: DataTypes.STRING(150),
+    userName: {
+      type: DataTypes.STRING,
+      allowNull: false,
+      unique: true
+    },
+    userEmail: {
+      type: DataTypes.STRING,
       allowNull: false,
       unique: true,
-      validate: {
-        isEmail: true
-      }
+      validate: { isEmail: true }
     },
-    passwordHash: {
-      type: DataTypes.STRING(255),
+    userMobile: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      validate: { len: [10, 15] }
+    },
+    userPassword: {
+      type: DataTypes.STRING,
       allowNull: false
     },
-    role: {
-      type: DataTypes.ENUM('SuperAdmin', 'Admin', 'ReadOnly'),
+    userType: {
+      type: DataTypes.ENUM('SuperAdmin', 'Admin'),
       allowNull: false,
       defaultValue: 'Admin'
-    },
-    status: {
-      type: DataTypes.ENUM('Active', 'Inactive'),
-      defaultValue: 'Active'
     }
   }, {
-    tableName: 'admin_users',
-    timestamps: true,
+    tableName: 'admin',
+    timestamps: true
   });
 
   return Admin;

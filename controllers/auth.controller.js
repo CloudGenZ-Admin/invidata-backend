@@ -28,7 +28,7 @@ const generateAccessToken = (user) => {
       mobileVerified: user.userMobileOTPVerified,
     },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '7d' }
   );
 };
 

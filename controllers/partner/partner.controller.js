@@ -1,8 +1,6 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
 
-
-
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
 import { saveFileFromMemory } from '../../storage/fileUtils.js';
@@ -36,7 +34,7 @@ const generateAccessToken = (partner) => {
       mobileVerified: partner.isMobileVerified,
     },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '7d' }
   );
 };
 

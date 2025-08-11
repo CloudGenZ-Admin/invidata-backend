@@ -176,5 +176,14 @@ export default (sequelize) => {
     timestamps: true, 
   });
 
+  Partner.associate = (models) => {
+  Partner.hasMany(models.User, { foreignKey: 'partnerID', as: 'ReferredUsers' });
+  Partner.hasMany(models.PartnerDocument, { foreignKey: 'partnerID', as: 'Documents' });
+  Partner.hasMany(models.PartnerRefreshToken, { foreignKey: 'partnerId', as: 'RefreshTokens' });
+  Partner.belongsTo(Partner, { as: 'ParentPartner', foreignKey: 'parentPartnerID' });
+  Partner.hasMany(Partner, { as: 'SubDistributors', foreignKey: 'parentPartnerID' });
+};
+
+
   return Partner;
 }; 

@@ -10,7 +10,7 @@ import './jobs/cleanupCron.js';
 import authRoutes from './routes/auth.routes.js';
 
 import partnerRoutes from './routes/partner/partner.routes.js';
-import adminRoutes from './routes/admin/admin.routes.js';
+import adminRoutes from './routes/admin/superAdmin.routes.js';
 
 import contactRoutes from './routes/contact/contact.routes.js'; 
 
@@ -33,7 +33,7 @@ const allowedOrigins = [
 
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow server-to-server requests or tools like Postman (where origin is undefined)
+   
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -57,8 +57,9 @@ app.get('/api', (req, res) => {
 
 // API Routes for Authentication
 app.use('/api/auth', authRoutes);
+
 app.use('/api/partners', partnerRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/superadmin', adminRoutes);
 app.use('/api/contact', contactRoutes);
 
 // API Routes for Client Dashboard
@@ -72,7 +73,7 @@ app.use('/api/partner-dash', partnerDashRoutes);
 
 
 
-// 404 Not Found handler for requests to non-existent routes
+
 app.use((req, res, next) => {
   const error = new Error(`Route Not Found - ${req.method} ${req.originalUrl}`);
   error.statusCode = 404;
@@ -83,12 +84,12 @@ app.use((req, res, next) => {
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   
-  // Do not leak stack trace in production for 500 errors
+  
   const message = (process.env.NODE_ENV === 'production' && statusCode === 500)
     ? 'An unexpected error occurred on the server.'
     : err.message;
   
-  // Log the full error stack for debugging
+ 
   logger.error(err.stack);
   
   res.status(statusCode).json({
@@ -97,7 +98,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Health Check
+
 app.get('/', (req, res) => {
   res.status(200).json({
     status: 'success',
@@ -113,8 +114,7 @@ const startServer = async () => {
     await db.sequelize.authenticate();
     logger.info("Database connection has been established successfully.");
 
-    // Sync database schema When i tested i need this to sync the database schema with the models
-    // remove this if you have any error trying to connect to the database
+   
     await db.sequelize.sync({ alter: true });
     logger.info("Database schema synced (tables altered to match models).");
 
@@ -125,7 +125,7 @@ const startServer = async () => {
 
   } catch (err) {
     logger.error("Unable to start server or connect to the database:", err);
-    process.exit(1); // Exit the process with a failure code
+    process.exit(1); 
   }
 };
 

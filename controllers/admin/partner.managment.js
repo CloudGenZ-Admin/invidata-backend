@@ -32,22 +32,13 @@ export const getPartnerDashboardStats = async (req, res) => {
 
 export const getAllPartners = async (req, res) => {
     try {
-        const { search, status, page = 1, limit = 10 } = req.query;
+        const query = req.validatedQuery || {};
+        let page = 1;
+        let limit = 10;
+        if ('page' in query && !isNaN(Number(query.page))) page = Number(query.page);
+        if ('limit' in query && !isNaN(Number(query.limit))) limit = Number(query.limit);   
         const offset = (page - 1) * limit;
         let whereClause = {};
-
-        if (search) {
-            whereClause[Op.or] = [
-                { fullName: { [Op.like]: `%${search}%` } },
-                { userName: { [Op.like]: `%${search}%` } },
-                { email: { [Op.like]: `%${search}%` } },
-                { companyName: { [Op.like]: `%${search}%` } },
-            ];
-        }
-
-        if (status && ['Pending', 'Approved', 'Rejected', 'Hold', 'Invited'].includes(status)) {
-            whereClause.status = status;
-        }
 
         const { count, rows } = await Partner.findAndCountAll({
             where: whereClause,
@@ -65,7 +56,7 @@ export const getAllPartners = async (req, res) => {
         res.status(200).json({
             totalItems: count,
             totalPages: Math.ceil(count / limit),
-            currentPage: parseInt(page),
+            currentPage: page,
             partners: rows,
         });
     } catch (error) {
@@ -105,7 +96,7 @@ export const createPartnerByAdmin = async (req, res) => {
             isProfileComplete: false,
         });
         logger.info(`Admin created a new partner: ${email} (ID: ${newPartner.partnerID})`);
-        await sendPartnerCreatedByAdminEmail(email, fullName || userName);
+        await sendPartnerCreatedByAdminEmail(email, req.body.fullName || userName);
         res.status(201).json({ message: 'Partner created successfully by admin.', partner: newPartner });
     } catch (error) {
         logger.error('Error creating partner by admin:', error);

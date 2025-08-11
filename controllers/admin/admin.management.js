@@ -39,7 +39,7 @@ export const refreshAdminToken = async (req, res) => {
     const adminAccessToken = jwt.sign(
       { userID: admin.userID, userType: admin.userType },
       env.JWT_SECRET,
-      { expiresIn: '14d' }
+      { expiresIn: '7d' }
     );
 
     res.status(200).json({

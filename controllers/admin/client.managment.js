@@ -3,7 +3,7 @@ import { Op } from 'sequelize';
 import bcrypt from 'bcrypt';
 import logger from '../../utils/logger.js';
 
-import { sendClientCreatedByAdminEmail , sendClientAssignedToPartnerEmail} from '../../utils/email.js';
+import { sendClientCreatedByAdminEmail , sendClientAssignedToPartnerEmail} from '../../utils/sendEmail.js';
 
 const User = db.User;
 const Partner = db.Partner;

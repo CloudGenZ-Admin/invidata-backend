@@ -1,80 +1,185 @@
 import db from '../../models/index.js';
+import { Op } from 'sequelize';
+import bcrypt from 'bcrypt';
 import logger from '../../utils/logger.js';
-import { generateOTP, hashOTP } from '../utils/otp.js';
-import { sendVerificationEmail  } from '../utils/sendEmail.js';
-import logger from '../utils/logger.js';
-const { User } = db;
 
-export const createClient = async (req, res) => {
-  let newUser = null;
-    try {
-      const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode,  } = req.body;
-  
-      if (!userFullname || !userName || !userEmail || !userMobile || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode ) {
-        return res.status(400).json({ message: 'Full name, username, email, mobile, password, and address are required.' });
-      }
-  
-      if (await User.findOne({ where: { userEmail } })) {
-        return res.status(409).json({ message: 'Email already exists.' });
-      }
-      if (await User.findOne({ where: { userMobile } })) {
-        return res.status(409).json({ message: 'Mobile already exists.' });
-      }
-      if (await User.findOne({ where: { userName } })) {
-        return res.status(409).json({ message: 'Username already exists.' });
-      }
-  
-      const hashed = await bcrypt.hash(userPassword, 12);
-  
-      
-      const otp = generateOTP();
-      const hashedOTP = hashOTP(otp);
-  
-      newUser = await User.create({
-        userFullname,
-        userName,
-        userEmail,
-        userMobile,
-        userPassword: hashed,
-        addressStreet,
-        addressCity,
-        addressState,
-        addressPincode,
-        userEmailOTPVerified: 'No',
-        userMobileOTPVerified: 'No',
-        isVerified: false,
-        otp: hashedOTP,
-        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      });
-  
-      await sendVerificationEmail(userEmail, otp);
-      logger.info(`Signup Email OTP for ${userEmail}: ${otp}`);
-  
-      return res.status(201).json({
-        message: 'User created. Email OTP sent. Please verify your email.',
-        nextStep: 'EMAIL_VERIFICATION',
-      });
-    } catch (err) {
-      logger.error('Registration failed:', err);
-      if (newUser) {
-        await User.destroy({ where: { userID: newUser.userID } });
-      }
-      return res.status(500).json({ message: 'Could not register user.' });
-    }
+import { sendClientCreatedByAdminEmail , sendClientAssignedToPartnerEmail} from '../../utils/email.js';
+
+const User = db.User;
+const Partner = db.Partner;
+
+export const getClientDashboardStats = async (req, res) => {
+  try {
+    const totalClients = await User.count();
+    const activeClients = await User.count({ where: { isVerified: true, registrationStatus: 'Completed' } });
+    const unassignedClients = await User.count({ where: { partnerID: null } });
+
+    res.status(200).json({ totalClients, activeClients, unassignedClients });
+  } catch (error) {
+    logger.error('Error fetching client dashboard stats:', error);
+    res.status(500).json({ message: 'Failed to fetch dashboard stats.' });
+  }
 };
 
 export const getAllClients = async (req, res) => {
   try {
-    const clients = await User.findAll({
-      where: { userType: ['Single User', 'Multiple User'] },
-      attributes: { exclude: ['userPassword', 'otp', 'otpExpiresAt'] }
+    const { search, isAssigned, page = 1, limit = 10 } = req.query;
+    const offset = (page - 1) * limit;
+    let whereClause = {};
+
+    if (search) {
+      whereClause[Op.or] = [
+        { userFullname: { [Op.like]: `%${search}%` } },
+        { userName: { [Op.like]: `%${search}%` } },
+        { userEmail: { [Op.like]: `%${search}%` } },
+      ];
+    }
+
+    if (isAssigned === 'true') {
+      whereClause.partnerID = { [Op.ne]: null };
+    } else if (isAssigned === 'false') {
+      whereClause.partnerID = { [Op.is]: null };
+    }
+
+    const { count, rows } = await User.findAndCountAll({
+      where: whereClause,
+      include: [{ model: Partner, as: 'Partner', attributes: ['partnerID', 'fullName', 'companyName'] }],
+      attributes: { exclude: ['userPassword', 'userEmailOtp', 'userMobileOtp', 'resetToken'] },
+      limit: parseInt(limit), offset: parseInt(offset), order: [['createdAt', 'DESC']],
     });
-    return res.status(200).json(clients);
-  } catch (err) {
-    logger.error('Get All Clients Error:', err);
-    return res.status(500).json({ message: 'Internal server error.' });
+    res.status(200).json({ totalItems: count, totalPages: Math.ceil(count / limit), currentPage: parseInt(page), clients: rows });
+  } catch (error) {
+    logger.error('Error fetching all clients for admin:', error);
+    res.status(500).json({ message: 'Failed to fetch clients.' });
   }
 };
 
-//  Accont Create --> Login -->Verify 
-// Todo-Impliment
+export const getClientById = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const client = await User.findByPk(id, {
+      attributes: { exclude: ['userPassword'] },
+      include: [{ model: Partner, as: 'Partner', attributes: ['partnerID', 'fullName'] }]
+    });
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+    res.status(200).json(client);
+  } catch (error) {
+    logger.error(`Error fetching client by ID ${req.params.id}:`, error);
+    res.status(500).json({ message: 'Failed to fetch client details.' });
+  }
+};
+
+export const createClientByAdmin = async (req, res) => {
+  try {
+    const { userName, userEmail, userMobile, userPassword, ...rest } = req.body;
+    if (await User.findOne({ where: { userEmail } })) return res.status(409).json({ message: 'Email already exists.' });
+    if (await User.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already exists.' });
+
+    const hashedPassword = await bcrypt.hash(userPassword, 12);
+    const newClient = await User.create({
+      ...rest, userName, userEmail, userMobile,
+      userPassword: hashedPassword,
+      userEmailOTPVerified: 'No',
+      userMobileOTPVerified: 'No',
+      isVerified: true,
+      registrationStatus: 'Completed',
+    });
+    const clientData = newClient.toJSON();
+    delete clientData.userPassword;
+
+    await sendClientCreatedByAdminEmail(userEmail, userName);
+
+    res.status(201).json({ message: 'Client created successfully.', client: clientData });
+  } catch (error) {
+    logger.error('Error creating client by admin:', error);
+    res.status(500).json({ message: 'Failed to create client.' });
+  }
+};
+
+export const updateClientByAdmin = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const client = await User.findByPk(id);
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+
+    await client.update(req.body);
+    res.status(200).json({ message: 'Client details updated successfully.' });
+  } catch (error) {
+    logger.error(`Error updating client ID ${req.params.id}:`, error);
+    res.status(500).json({ message: 'Failed to update client.' });
+  }
+};
+
+export const assignClientToPartner = async (req, res) => {
+  try {
+    const { userID, partnerID } = req.body;
+
+    const client = await User.findByPk(userID);
+    if (!client) return res.status(404).json({ message: 'Client (User) not found.' });
+
+    const partner = await Partner.findByPk(partnerID);
+    if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    client.partnerID = partnerID;
+    await client.save();
+
+    await sendClientAssignedToPartnerEmail(
+      client.userEmail,
+      client.userFullname,
+      partner.partnerFullname
+    );
+
+    logger.info(`Admin (${req.admin.userEmail}) assigned Client ID ${userID} to Partner ID ${partnerID}`);
+    res.status(200).json({ message: `Client '${client.userFullname}' successfully assigned to partner '${partner.fullName}'.` });
+  } catch (error) {
+    logger.error(`Error assigning client:`, error);
+    res.status(500).json({ message: 'Failed to assign client.' });
+  }
+};
+
+export const unassignClientFromPartner = async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    const client = await User.findByPk(clientId);
+    if (!client) return res.status(404).json({ message: 'Client not found.' });
+    if (!client.partnerID) return res.status(400).json({ message: 'Client is not assigned to any partner.' });
+
+    client.partnerID = null;
+    await client.save();
+
+    logger.info(`Admin (${req.admin.userEmail}) unassigned Client ID ${clientId} from their partner.`);
+    res.status(200).json({ message: 'Client has been unassigned successfully.' });
+  } catch (error) {
+    logger.error(`Error unassigning client ${req.params.clientId}:`, error);
+    res.status(500).json({ message: 'Failed to unassign client.' });
+  }
+};
+
+export const deleteClientByAdmin = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+    const { id } = req.params;
+    const client = await User.findByPk(id, { transaction: t });
+    if (!client) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Client not found.' });
+    }
+
+    
+    await User.update(
+      { parentUserID: null },
+      { where: { parentUserID: id }, transaction: t }
+    );
+
+   
+    await client.destroy({ transaction: t });
+
+    await t.commit();
+    logger.info(`Admin (${req.admin.userEmail}) deleted Client ID ${id} and detached their sub-users.`);
+    res.status(200).json({ message: 'Client deleted and sub-users are now independent.' });
+  } catch (error) {
+    await t.rollback();
+    logger.error(`Error deleting client ID ${req.params.id}:`, error);
+    res.status(500).json({ message: 'Failed to delete client.' });
+  }
+};

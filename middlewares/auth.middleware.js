@@ -112,3 +112,11 @@ export const isAdmin = (req, res, next) => {
   if (['Admin', 'SuperAdmin'].includes(req.admin?.userType)) return next();
   return res.status(403).json({ message: 'Only Admins can perform this action' });
 };
+
+export const canManageClients = (req, res, next) => {
+  const allowedRoles = ['SuperAdmin', 'Admin'];
+  if (req.admin && allowedRoles.includes(req.admin.userType)) {
+    return next();
+  }
+  return res.status(403).json({ message: ' You do not have permission to manage clients.' });
+};

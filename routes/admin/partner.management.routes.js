@@ -2,6 +2,7 @@ import express from 'express';
 import * as partnerController from '../../controllers/admin/partner.managment.js';
 import { verifyAdminAccessToken, isSuperAdmin } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
+import * as partnerValidator from '../../validators/admin.partner.validator.js';
 
 const router = express.Router();
 
@@ -14,21 +15,21 @@ router.get(
 
 
 router.get(
-  '/partners',
+  '/partners/getAll',
   verifyAdminAccessToken,
   validate(partnerValidator.getAllPartnersSchema),
   partnerController.getAllPartners
 );
 
 router.get(
-  '/partners/:id',
+  '/partners/getByid/:id',
   verifyAdminAccessToken,
   partnerController.getPartnerById
 );
 
 
 router.post(
-  '/partners',
+  '/partners/createByAdmin',
   verifyAdminAccessToken,
   isSuperAdmin,
   validate(partnerValidator.createPartnerSchema),
@@ -37,7 +38,7 @@ router.post(
 
 
 router.patch(
-  '/partners/:id/status',
+  '/partners/Status/:id/status',
   verifyAdminAccessToken,
   validate(partnerValidator.updatePartnerStatusSchema),
   partnerController.updatePartnerStatus
@@ -45,16 +46,16 @@ router.patch(
 
 
 router.patch(
-  '/partners/:id',
+  '/partners/update/:id',
   verifyAdminAccessToken,
   isSuperAdmin,
   validate(partnerValidator.updatePartnerSchema),
   partnerController.updatePartnerByAdmin
 );
 
-// Delete partner
+
 router.delete(
-  '/partners/:id',
+  '/partners/delete/:id',
   verifyAdminAccessToken,
   isSuperAdmin,
   partnerController.deletePartnerByAdmin

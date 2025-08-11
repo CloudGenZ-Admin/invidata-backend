@@ -2,7 +2,7 @@ import express from 'express';
 import * as adminController from '../../controllers/admin/admin.management.js';
 import { verifyAdminAccessToken, isSuperAdmin } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
-import * as adminValidator from '../../middlewares/validate.middleware.js';
+import * as adminValidator from '../../validators/admin.validator.js';
 
 const router = express.Router();
 

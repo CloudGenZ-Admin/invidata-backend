@@ -18,6 +18,10 @@ import dashboardRoutes from './routes/client-dash/dashboard.routes.js';
 
 import partnerDashRoutes from './routes/partner-dash/partnerdash.routes.js';
 
+import partnerManagementRoutes from './routes/admin/partner.management.routes.js';
+
+import clientManagementRoutes from './routes/admin/client.management.routes.js'
+
 const app = express();
 
 
@@ -67,6 +71,13 @@ app.use('/api/dashboard', dashboardRoutes);
 
 // API Routes for Partner Dashboard
 app.use('/api/partner-dash', partnerDashRoutes);
+
+// API Routes for Partner Management in Admin Panel
+app.use('/api/partner-management', partnerManagementRoutes);
+
+// API Routes for Client Management in Admin Panel
+app.use('/api/client-management', clientManagementRoutes);
+
 
 
 

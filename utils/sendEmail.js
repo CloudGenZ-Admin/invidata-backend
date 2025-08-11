@@ -209,3 +209,51 @@ export const sendPartnerCreatedByAdminEmail = async (toEmail, partnerName) => {
 
   await sendEmail(toEmail, subject, htmlContent);
 };
+
+
+export const sendClientAssignedToPartnerEmail = async (clientEmail, clientName, partnerName) => {
+  const subject = 'You Have Been Assigned to a Partner';
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+      <h2>Hello ${clientName},</h2>
+      <p>We are pleased to inform you that your account has been assigned to our partner <strong>${partnerName}</strong>.</p>
+      <p>Your partner will be able to assist you with your account, provide guidance, and offer support whenever you need it.</p>
+      <p>You can log in to your account using the link below:</p>
+      <p style="text-align: center; margin: 20px 0;">
+        <a href="${env.FRONTEND_URL}/login"
+           style="display: inline-block; background-color: #007bff; color: white; 
+                  padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+          Go to My Account
+        </a>
+      </p>
+      <p>If you have any questions, feel free to contact your partner directly or reach out to our support team.</p>
+      <p>Welcome aboard!</p>
+    </div>
+  `;
+
+  await sendEmail(clientEmail, subject, htmlContent);
+};
+
+
+export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => {
+  const subject = 'Your Account Has Been Created';
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+      <h2>Hello ${clientName},</h2>
+      <p>We’re excited to let you know that your account has been successfully created by our admin team.</p>
+      <p>Please verify your email to activate your account and start using our services.</p>
+      <p style="text-align: center; margin: 20px 0;">
+        <a href="${env.FRONTEND_URL}/verify-email" 
+           style="display: inline-block; background-color: #28a745; color: white; 
+                  padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+          Verify Email
+        </a>
+      </p>
+      <p>Welcome to our platform, and we look forward to working with you!</p>
+    </div>
+  `;
+
+  await sendEmail(clientEmail, subject, htmlContent);
+};

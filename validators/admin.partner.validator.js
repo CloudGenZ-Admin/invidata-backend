@@ -1,5 +1,4 @@
 import Joi from 'joi';
-
 export const getAllPartnersSchema = Joi.object({
   search: Joi.string().allow('', null),
   status: Joi.string().valid('Pending', 'Approved', 'Rejected', 'Hold', 'Invited'),

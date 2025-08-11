@@ -1,13 +1,11 @@
 import Joi from 'joi';
-
-
 export const createClientSchema = Joi.object({
   userFullname: Joi.string().required(),
   userName: Joi.string().alphanum().min(3).max(30).required(),
   userEmail: Joi.string().email().required(),
   userMobile: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
   userPassword: Joi.string().min(6).required(),
-  partnerID: Joi.number().integer().optional().allow(null, ''), // Optional: Link to a partner on creation
+  partnerID: Joi.number().integer().optional().allow(null, ''), 
   addressStreet: Joi.string().optional().allow('', null),
   addressCity: Joi.string().optional().allow('', null),
   addressState: Joi.string().optional().allow('', null),

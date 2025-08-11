@@ -37,8 +37,8 @@ const createRefreshToken = async (userID) => {
     logger.error('createRefreshToken: userID missing!');
     throw new Error('userID missing for refresh token');
   }
-  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
+  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
   await RefreshToken.create({ token, userId: userID, expiresAt });
   return token;
 };

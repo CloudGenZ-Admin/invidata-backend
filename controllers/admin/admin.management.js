@@ -88,7 +88,7 @@ export const adminLogin = async (req, res) => {
 
 export const createAdmin = async (req, res) => {
   try {
-    const { userFullname, userName, userEmail, userMobile, password, role } = req.body;
+    const { userFullname, userName, userEmail, userMobile, password, userType } = req.body;
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -98,7 +98,7 @@ export const createAdmin = async (req, res) => {
       userEmail,
       userMobile,
       userPassword: hashedPassword,
-      userType: role || 'Admin'
+      userType: userType
     });
 
     res.status(201).json({ message: 'Admin created successfully', admin });

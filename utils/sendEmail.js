@@ -187,3 +187,25 @@ export const sendPartnerStatusEmail = async (toEmail, partnerName, status, rejec
 
     await sendEmail(toEmail, subject, htmlBody);
 };
+
+export const sendPartnerCreatedByAdminEmail = async (toEmail, partnerName) => {
+  const subject = 'Your Partner Account Has Been Created';
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+      <h2>Hello ${partnerName},</h2>
+      <p>Your partner account has been successfully created by our admin team.</p>
+      <p>Please verify your email address to start using your account.</p>
+      <p style="text-align: center; margin: 20px 0;">
+        <a href="${env.FRONTEND_URL}/partner/verify-email" 
+           style="display: inline-block; background-color: #007bff; color: white; 
+                  padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+          Verify Email
+        </a>
+      </p>
+      <p>Thank you and welcome aboard!</p>
+    </div>
+  `;
+
+  await sendEmail(toEmail, subject, htmlContent);
+};

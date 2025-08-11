@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 import logger from '../../utils/logger.js';
 import fs from 'fs/promises';
 
-import { sendPartnerStatusEmail } from '../../utils/sendEmail.js';
+import { sendPartnerStatusEmail , sendPartnerCreatedByAdminEmail } from '../../utils/sendEmail.js';
 
 const Partner = db.Partner;
 const PartnerDocument = db.PartnerDocument;
@@ -105,6 +105,7 @@ export const createPartnerByAdmin = async (req, res) => {
             isProfileComplete: false,
         });
         logger.info(`Admin created a new partner: ${email} (ID: ${newPartner.partnerID})`);
+        await sendPartnerCreatedByAdminEmail(email, fullName || userName);
         res.status(201).json({ message: 'Partner created successfully by admin.', partner: newPartner });
     } catch (error) {
         logger.error('Error creating partner by admin:', error);

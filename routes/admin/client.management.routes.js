@@ -2,7 +2,7 @@ import express from 'express';
 import * as clientMgmtController from '../../controllers/admin/client.managment.js';
 import { verifyAdminAccessToken, canManageClients } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
-import * as clientValidator from '../../validators/admin.validator.js';
+import * as clientValidator from '../../validators/admin.clientManagement.validator.js';
 
 const router = express.Router();
 

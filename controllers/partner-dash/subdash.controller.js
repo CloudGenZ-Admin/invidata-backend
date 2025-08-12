@@ -192,32 +192,33 @@ export const listSubDistributors = async (req, res) => {
 
     const subDistributors = await Partner.findAll({
       where: { parentPartnerID: parentPartnerId },
-      attributes: [
-        'partnerID',
-        'fullName',
-        'userName',
-        'email',
-        'mobileNumber',
-        'tier',
-        'status',
-        'createdAt',
-        [fn('COUNT', col('Users.userID')), 'totalClients'],
-        [
-          fn('SUM', literal(`CASE WHEN Users.registrationStatus = 'Completed' THEN 1 ELSE 0 END`)),
-          'completedClients'
-        ],
-        [
-          fn('SUM', literal(`CASE WHEN Users.registrationStatus != 'Completed' THEN 1 ELSE 0 END`)),
-          'incompleteClients'
-        ]
-      ],
+     attributes: [
+  'partnerID',
+  'fullName',
+  'userName',
+  'email',
+  'mobileNumber',
+  'tier',
+  'status',
+  'createdAt',
+  [fn('COUNT', col('ReferredUsers.userID')), 'totalClients'],
+  [
+    fn('SUM', literal(`CASE WHEN ReferredUsers.registrationStatus = 'Completed' THEN 1 ELSE 0 END`)),
+    'completedClients'
+  ],
+  [
+    fn('SUM', literal(`CASE WHEN ReferredUsers.registrationStatus != 'Completed' THEN 1 ELSE 0 END`)),
+    'incompleteClients'
+  ]
+],
       include: [
-        {
-          model: User,
-          attributes: [],
-          required: false
-        }
-      ],
+  {
+    model: User,
+    as: 'ReferredUsers',
+    attributes: [],
+    required: false
+  }
+],
       group: ['Partner.partnerID'],
       order: [['createdAt', 'DESC']]
     });
@@ -414,4 +415,3 @@ export const listSubDistributorsWithSales = async (req, res) => {
         res.status(500).json({ message: 'Failed to retrieve sub-distributor sales.' });
     }
 };
-

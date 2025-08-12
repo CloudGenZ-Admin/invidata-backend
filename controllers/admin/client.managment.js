@@ -23,26 +23,10 @@ export const getClientDashboardStats = async (req, res) => {
 
 export const getAllClients = async (req, res) => {
   try {
-    const { search, isAssigned, page = 1, limit = 10 } = req.query;
+    const { page = 1, limit = 10 } = req.query;
     const offset = (page - 1) * limit;
-    let whereClause = {};
-
-    if (search) {
-      whereClause[Op.or] = [
-        { userFullname: { [Op.like]: `%${search}%` } },
-        { userName: { [Op.like]: `%${search}%` } },
-        { userEmail: { [Op.like]: `%${search}%` } },
-      ];
-    }
-
-    if (isAssigned === 'true') {
-      whereClause.partnerID = { [Op.ne]: null };
-    } else if (isAssigned === 'false') {
-      whereClause.partnerID = { [Op.is]: null };
-    }
 
     const { count, rows } = await User.findAndCountAll({
-      where: whereClause,
       include: [{ model: Partner, as: 'Partner', attributes: ['partnerID', 'fullName', 'companyName'] }],
       attributes: { exclude: ['userPassword', 'userEmailOtp', 'userMobileOtp', 'resetToken'] },
       limit: parseInt(limit), offset: parseInt(offset), order: [['createdAt', 'DESC']],
@@ -71,18 +55,25 @@ export const getClientById = async (req, res) => {
 
 export const createClientByAdmin = async (req, res) => {
   try {
-    const { userName, userEmail, userMobile, userPassword, ...rest } = req.body;
+    const { userName, userEmail, userMobile, userPassword, street, city, state, country, ...rest } = req.body;
     if (await User.findOne({ where: { userEmail } })) return res.status(409).json({ message: 'Email already exists.' });
     if (await User.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already exists.' });
 
     const hashedPassword = await bcrypt.hash(userPassword, 12);
-    const newClient = await User.create({
-      ...rest, userName, userEmail, userMobile,
-      userPassword: hashedPassword,
-      userEmailOTPVerified: 'No',
-      userMobileOTPVerified: 'No',
-      isVerified: true,
-      registrationStatus: 'Completed',
+   const newClient = await User.create({
+            ...rest,
+            userName,
+            userEmail,
+            userMobile,
+            street,
+            city,
+            state,
+            country,
+            userPassword: hashedPassword,
+            userEmailOTPVerified: 'No',
+            userMobileOTPVerified: 'No',
+            isVerified: true,
+            registrationStatus: 'Completed',
     });
     const clientData = newClient.toJSON();
     delete clientData.userPassword;

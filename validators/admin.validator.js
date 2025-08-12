@@ -22,3 +22,10 @@ export const updateAdminSchema = Joi.object({
   userType: Joi.string().valid('Admin', 'SuperAdmin').optional()
 });
 
+
+export const bulkPermissionsUpdateSchema = Joi.object({
+  canCreate: Joi.boolean().required(),
+  canRead: Joi.boolean().required(),
+  canUpdate: Joi.boolean().required(),
+  canDelete: Joi.boolean().required(),
+});

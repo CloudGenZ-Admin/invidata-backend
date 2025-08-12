@@ -35,6 +35,23 @@ export default (sequelize) => {
       type: DataTypes.ENUM('SuperAdmin', 'Admin'),
       allowNull: false,
       defaultValue: 'Admin'
+    },
+
+    canCreate: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    },
+    canRead: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    },
+    canUpdate: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
+    },
+    canDelete: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false
     }
   }, {
     tableName: 'admin',

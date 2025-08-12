@@ -88,7 +88,7 @@ export const adminLogin = async (req, res) => {
 
 export const createAdmin = async (req, res) => {
   try {
-    const { userFullname, userName, userEmail, userMobile, password, userType } = req.body;
+    const { userFullname, userName, userEmail, userMobile, password, userType} = req.body;
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -98,14 +98,20 @@ export const createAdmin = async (req, res) => {
       userEmail,
       userMobile,
       userPassword: hashedPassword,
-      userType: userType
+      userType,
+      canCreate,
+      canRead,
+      canUpdate,
+      canDelete
     });
 
     res.status(201).json({ message: 'Admin created successfully', admin });
+
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
 
 
 export const getAllAdmins = async (req, res) => {
@@ -151,6 +157,27 @@ export const deleteAdmin = async (req, res) => {
 
     await admin.destroy();
     res.json({ message: 'Admin deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
+
+export const updateAllAdminsPermissions = async (req, res) => {
+  try {
+    const { canCreate, canRead, canUpdate, canDelete } = req.body;
+
+    
+    const [updatedCount] = await Admin.update(
+      { canCreate, canRead, canUpdate, canDelete },
+      {
+        where: { userType: 'Admin' }, 
+      }
+    );
+
+    res.status(200).json({
+      message: `Permissions updated for ${updatedCount} admins`,
+      permissions: { canCreate, canRead, canUpdate, canDelete },
+    });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }

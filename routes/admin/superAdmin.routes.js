@@ -47,4 +47,11 @@ router.delete(
   adminController.deleteAdmin
 );
 
+router.patch(
+  '/admins/permissions',
+  verifyAdminAccessToken,
+  isSuperAdmin,
+  validate(adminValidator.bulkPermissionsUpdateSchema),
+  adminController.updateAllAdminsPermissions
+);
 export default router;

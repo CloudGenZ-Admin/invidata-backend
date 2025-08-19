@@ -83,7 +83,7 @@ export const getPartnerById = async (req, res) => {
             },
             include: [{
                 model: PartnerDocument,
-                as: 'Documents', // Yeh 'as' aapke Partner model ke association se match karna chahiye
+                as: 'Documents', 
                 attributes: ['docID', 'documentType', 'filePath', 'fileOriginalName', 'fileMimeType']
             }]
         });

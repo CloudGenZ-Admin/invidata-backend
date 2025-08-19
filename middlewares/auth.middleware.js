@@ -110,7 +110,7 @@ export const verifyAdminAccessToken = async (req, res, next) => {
 };
 
 export const isSuperAdmin = (req, res, next) => {
-  if (req.admin?.userType === 'SuperAdmin') return next();
+  if (req.admin?.userType === 'SuperAdmin' || req.admin?.userType === 'Admin') return next();
   return res.status(403).json({ message: ' Only SuperAdmin can perform this action' });
 };
 

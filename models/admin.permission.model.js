@@ -9,7 +9,8 @@ export default (sequelize) => {
     },
     entityType: {
       type: DataTypes.ENUM('Client', 'Partner'),
-      allowNull: false
+      allowNull: false,
+      unique: true
     },
     canCreate: {
       type: DataTypes.BOOLEAN,
@@ -25,14 +26,7 @@ export default (sequelize) => {
     }
   }, {
     tableName: 'admin_permissions',
-    timestamps: true,
-    
-    indexes: [
-      {
-        unique: true,
-        fields: [ 'entityType']
-      }
-    ]
+    timestamps: true
   });
 
   return AdminPermission;

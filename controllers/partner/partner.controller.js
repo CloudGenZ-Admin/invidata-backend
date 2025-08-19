@@ -68,7 +68,7 @@ export const register = async (req, res) => {
     const emailOtpRaw = generateOTP();
     const emailOtpHashed = hashOTP(emailOtpRaw);
 
-      let referralCode;
+    let referralCode;
     let isCodeUnique = false;
     while (!isCodeUnique) {
         referralCode = short().new().slice(0, 8).toUpperCase();
@@ -87,7 +87,7 @@ export const register = async (req, res) => {
       altEmail,
       whatsappNumber,
       password: hashedPassword,
-       referralCode: referralCode,
+      referralCode: referralCode,
       isEmailVerified: false,
       isMobileVerified: false,
       emailOtp: emailOtpHashed,
@@ -803,7 +803,7 @@ export const generateReferral = async (req, res) => {
 
      
         let referralCode = partner.referralCode;
-
+        
        
         const uniquePlaceholder = `_INVITED_${short.generate()}`;
        
@@ -1122,4 +1122,3 @@ export const updatePartnerProfile = async (req, res) => {
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };
-

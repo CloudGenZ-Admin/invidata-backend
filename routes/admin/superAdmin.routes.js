@@ -94,7 +94,7 @@ router.delete(
 
 
 
-router.get('/dashboard-stats', verifyAdminAccessToken, adminController.getAdminDashboardStats);
+router.get('/dashboard-stats', verifyAdminAccessToken, isSuperAdmin, adminController.getAdminDashboardStats);
 
 
 

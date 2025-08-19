@@ -3,6 +3,7 @@ import * as partnerController from '../../controllers/admin/partner.managment.js
 import { verifyAdminAccessToken, isSuperAdmin , checkPermission  } from '../../middlewares/auth.middleware.js';
 import { validate  } from '../../middlewares/validate.middleware.js';
 import * as partnerValidator from '../../validators/admin.partner.validator.js';
+import { partnerUpload } from '../../storage/partnerStorage.js';
 
 const router = express.Router();
 
@@ -25,8 +26,8 @@ router.get(
 
 router.get(
   '/partners/getByid/:id',
-  isSuperAdmin,
   verifyAdminAccessToken,
+  isSuperAdmin,
   partnerController.getPartnerById
 );
 
@@ -49,10 +50,11 @@ router.patch(
   partnerController.updatePartnerStatus
 );
 
-// Yaha par uploaed Folder Aayenga File Deni Hai Dono 
+
 router.patch(
   '/partners/update/:id',
   verifyAdminAccessToken,
+  partnerUpload,
  checkPermission('Partner', 'update'),
   validate(partnerValidator.updatePartnerSchema),
   partnerController.updatePartnerByAdmin

@@ -9,6 +9,8 @@ import { Op } from 'sequelize';
 const Admin = db.Admin;
 const AdminPermission = db.AdminPermission;
 const DiscountCoupon = db.DiscountCoupon;
+const Partner = db.Partner;
+const User = db.User;
 
 const generateAdminTokens = (userID, userType) => {
   const adminAccessToken = jwt.sign(

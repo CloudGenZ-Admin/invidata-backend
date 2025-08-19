@@ -1,13 +1,15 @@
+
 import db from '../../models/index.js';
 import { Op } from 'sequelize';
 import bcrypt from 'bcrypt';
 import logger from '../../utils/logger.js';
 import fs from 'fs/promises';
+import short from 'short-uuid';
 
-import { sendPartnerStatusEmail , sendPartnerCreatedByAdminEmail } from '../../utils/sendEmail.js';
+import { sendPartnerStatusEmail, sendPartnerCreatedByAdminEmail } from '../../utils/sendEmail.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
-import { saveFileFromMemory } from '../../storage/fileUtils.js'; 
-import { validateMagicBytes } from '../../storage/fileScanner.js'; 
+import { saveFileFromMemory } from '../../storage/fileUtils.js';
+import { validateMagicBytes } from '../../storage/fileScanner.js';
 
 const Partner = db.Partner;
 const PartnerDocument = db.PartnerDocument;
@@ -39,7 +41,7 @@ export const getAllPartners = async (req, res) => {
         let page = 1;
         let limit = 10;
         if ('page' in query && !isNaN(Number(query.page))) page = Number(query.page);
-        if ('limit' in query && !isNaN(Number(query.limit))) limit = Number(query.limit);   
+        if ('limit' in query && !isNaN(Number(query.limit))) limit = Number(query.limit);
         const offset = (page - 1) * limit;
         let whereClause = {};
 
@@ -72,18 +74,18 @@ export const getPartnerById = async (req, res) => {
     try {
         const { id } = req.params;
 
-     
+
         const partner = await Partner.findByPk(id, {
-            attributes: { 
+            attributes: {
                 exclude: [
-                    'password', 'mobileOtp', 'emailOtp', 'otpExpiresAt', 
-                    'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt', 
+                    'password', 'mobileOtp', 'emailOtp', 'otpExpiresAt',
+                    'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt',
                     'partnerMobileOtpExpiresAt'
-                ] 
+                ]
             },
             include: [{
                 model: PartnerDocument,
-                as: 'Documents', 
+                as: 'Documents',
                 attributes: ['docID', 'documentType', 'filePath', 'fileOriginalName', 'fileMimeType']
             }]
         });
@@ -92,52 +94,46 @@ export const getPartnerById = async (req, res) => {
             return res.status(404).json({ message: 'Partner not found.' });
         }
 
-      
+
         const partnerData = partner.toJSON();
 
-       
+
         if (partnerData.Documents && partnerData.Documents.length > 0) {
-          
-            const processedDocs = await Promise.all(partnerData.Documents.map(async (doc) => {
+
+            const processedDocsPromises = partnerData.Documents.map(async (doc) => {
                 try {
-                 
+
                     const fileBuffer = await fs.readFile(doc.filePath);
-                    
-                   
+
+
                     const base64String = fileBuffer.toString('base64');
-                    
-                    
+
+
                     const fileData = `data:${doc.fileMimeType};base64,${base64String}`;
 
-                  
+
                     return {
                         docID: doc.docID,
                         documentType: doc.documentType,
                         fileOriginalName: doc.fileOriginalName,
                         fileMimeType: doc.fileMimeType,
-                        fileData: fileData 
+                        fileData: fileData
                     };
 
                 } catch (fileError) {
                     logger.error(`Could not read file for partner ${id}, docID ${doc.docID} at path: ${doc.filePath}`, fileError);
-                    
-                  
-                    return {
-                        docID: doc.docID,
-                        documentType: doc.documentType,
-                        fileOriginalName: doc.fileOriginalName,
-                        fileMimeType: doc.fileMimeType,
-                        fileData: null,
-                        error: 'File not found on the server.'
-                    };
+
+
+                    return null;
                 }
-            }));
-            
-           
+            });
+
+
+            const processedDocs = (await Promise.all(processedDocsPromises)).filter(doc => doc !== null);
             partnerData.Documents = processedDocs;
         }
 
-     
+
         res.status(200).json(partnerData);
 
     } catch (error) {
@@ -154,13 +150,27 @@ export const createPartnerByAdmin = async (req, res) => {
         if (await Partner.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already taken.' });
 
         const hashedPassword = await bcrypt.hash(password, 12);
+
+        let referralCode;
+        let isCodeUnique = false;
+        while (!isCodeUnique) {
+            referralCode = short().new().slice(0, 8).toUpperCase();
+            const existingPartnerWithCode = await Partner.findOne({ where: { referralCode } });
+            if (!existingPartnerWithCode) {
+                isCodeUnique = true;
+            }
+        }
+        logger.info(`Generated unique referral code for new partner ${email}: ${referralCode}`);
+
         const newPartner = await Partner.create({
             ...req.body,
             password: hashedPassword,
+            referralCode: referralCode,
             isEmailVerified: false,
             isMobileVerified: false,
             isProfileComplete: false,
         });
+
         logger.info(`Admin created a new partner: ${email} (ID: ${newPartner.partnerID})`);
         await sendPartnerCreatedByAdminEmail(email, req.body.fullName || userName);
         res.status(201).json({ message: 'Partner created successfully by admin.', partner: newPartner });
@@ -177,10 +187,10 @@ export const updatePartnerStatus = async (req, res) => {
         const partner = await Partner.findByPk(id);
         if (!partner) return res.status(404).json({ message: 'Partner not found.' });
         if (partner.status === status) return res.status(400).json({ message: `Partner is already in '${status}' state.` });
-        
+
         partner.status = status;
         await partner.save();
-         await sendPartnerStatusEmail(partner.email, partner.fullName, status, rejectionReason);
+        await sendPartnerStatusEmail(partner.email, partner.fullName, status, rejectionReason);
         logger.info(`Admin updated partner ID ${id} status to ${status}`);
         res.status(200).json({ message: `Partner has been successfully ${status.toLowerCase()}.` });
     } catch (error) {
@@ -190,8 +200,8 @@ export const updatePartnerStatus = async (req, res) => {
 };
 
 export const updatePartnerByAdmin = async (req, res) => {
-   
-    const { id: partnerId } = req.params; 
+
+    const { id: partnerId } = req.params;
     let newPanPath = null;
     let newIncPath = null;
     const t = await db.sequelize.transaction();
@@ -206,18 +216,18 @@ export const updatePartnerByAdmin = async (req, res) => {
         const {
             fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-           
+
             ...otherUpdateData
         } = req.body;
-        
-       
+
+
         await partner.update({
             fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-            ...otherUpdateData 
+            ...otherUpdateData
         }, { transaction: t });
 
-      
+
         if (req.files && (req.files.panFile || req.files.incorporationFile)) {
             try {
                 await checkDiskSpace();
@@ -228,7 +238,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }
         }
 
-      
+
         if (req.files && req.files.panFile) {
             const panFileBuffer = req.files.panFile[0];
             newPanPath = await saveFileFromMemory(panFileBuffer, partnerId);
@@ -245,7 +255,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
-    
+
         if (req.files && req.files.incorporationFile) {
             const incFileBuffer = req.files.incorporationFile[0];
             newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
@@ -261,8 +271,8 @@ export const updatePartnerByAdmin = async (req, res) => {
                 fileOriginalName: incFileBuffer.originalname, fileMimeType: incFileBuffer.mimetype,
             }, { transaction: t });
         }
-        
-       
+
+
         await t.commit();
         logger.info(`Admin updated details for partner ID ${partnerId}`);
         res.status(200).json({ message: 'Partner details updated successfully by admin.' });
@@ -271,14 +281,14 @@ export const updatePartnerByAdmin = async (req, res) => {
         await t.rollback();
         logger.error(`Error updating partner ID ${partnerId} by admin:`, err);
 
-       
-        if (newPanPath) await fs.unlink(newPanPath).catch(() => {});
-        if (newIncPath) await fs.unlink(newIncPath).catch(() => {});
-        
+
+        if (newPanPath) await fs.unlink(newPanPath).catch(() => { });
+        if (newIncPath) await fs.unlink(newIncPath).catch(() => { });
+
         if (err.message.includes('malicious file')) {
             return res.status(400).json({ message: 'Invalid or malicious file detected.' });
         }
-        
+
         return res.status(500).json({ message: 'Failed to update partner details.' });
     }
 };
@@ -309,4 +319,3 @@ export const deletePartnerByAdmin = async (req, res) => {
         res.status(500).json({ message: 'Failed to delete the partner.' });
     }
 };
-

@@ -35,21 +35,11 @@ export default (sequelize) => {
       type: DataTypes.ENUM('SuperAdmin', 'Admin'),
       allowNull: false,
       defaultValue: 'Admin'
-    },
-
-    
-    
+    }
   }, {
     tableName: 'admin',
     timestamps: true
   });
-
-   Admin.associate = (models) => {
-    Admin.hasMany(models.AdminPermission, {
-      foreignKey: 'adminID',
-      as: 'Permissions'
-    });
-  };
 
   return Admin;
 };

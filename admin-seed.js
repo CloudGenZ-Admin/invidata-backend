@@ -13,24 +13,27 @@ const { sequelize, Admin } = db;
     // Table create/ensure
     await sequelize.sync();
 
-    const plainPassword = 'kumar8435@';
+    const plainPassword = 'Temp@123';
     const hash = await bcrypt.hash(plainPassword, 10);
 
-    const admin = await Admin.create({
-      name: 'Super Admin',
-      email: 'admin2@example.com',
-      passwordHash: hash,
-      role: 'SuperAdmin',
-      status: 'Active'
-    });
+   const admin = await Admin.create({
+  userFullname: 'Super Admin',
+  userName: 'Super Admin', // must be unique
+  userEmail: 'admin@admin.com',
+  userMobile: '9999999999',  // or any valid number
+  userPassword: hash,
+  userType: 'SuperAdmin'
+});
 
     console.log('✅ Admin seeded successfully:');
     console.log({
       id: admin.adminID,
-      email: admin.email,
-      role: admin.role,
-      passwordUsed: plainPassword
+      email: admin.userEmail,
+      role: admin.userType,
+      passwordUsed: plainPassword,
+      mobile: admin.userMobile
     });
+    
 
     process.exit(0);
   } catch (err) {

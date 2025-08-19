@@ -151,7 +151,7 @@ export const updateAdmin = async (req, res) => {
 export const getAllAdmins = async (req, res) => {
   try {
     const admins = await Admin.findAll({
-      where: { userType: 'Admin' },
+      // where: { userType: 'Admin' },
       attributes: { exclude: ['userPassword'] },
       order: [['createdAt', 'DESC']]
     });

@@ -308,7 +308,7 @@ export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
    
-    const { userID, userType } = req.user;
+    const { userID, userType } = req.admin;
 
     const newCoupon = await DiscountCoupon.create({
       ...req.body,
@@ -325,7 +325,7 @@ export const createCoupon = async (req, res) => {
     if (error.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'This coupon code already exists.' });
     }
-    logger.error(`Error creating coupon by ${req.user?.userType} (ID: ${req.user?.userID}):`, error);
+    logger.error(`Error creating coupon by ${req.admin?.userType} (ID: ${req.admin?.userID}):`, error);
     res.status(500).json({ message: 'An internal server error occurred while creating the coupon.' });
   }
 };
@@ -361,7 +361,7 @@ export const deleteCoupon = async (req, res) => {
     }
 
     await t.commit();
-    logger.info(`Coupon ID ${id} deleted by ${req.user.userType} (ID: ${req.user.userID})`);
+    logger.info(`Coupon ID ${id} deleted by ${req.admin?.userType} (ID: ${req.admin?.userID})`);
     res.status(200).json({ message: 'Coupon deleted successfully.' });
   } catch (error) {
     await t.rollback();

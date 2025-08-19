@@ -145,9 +145,6 @@ export const createClientByAdmin = async (req, res) => {
 };
 
 
-//  updateClientByAdmin Isko Fix Karna hai jab user multiple se single honga tab 
-// 
-//  jo usne client add kiye unko independent karna hai
 
 export const updateClientByAdmin = async (req, res) => {
   const { id } = req.params;
@@ -168,7 +165,7 @@ export const updateClientByAdmin = async (req, res) => {
     if (originalUserType === 'Multiple User' && newUserType === 'Single User') {
       logger.info(`Admin is DOWNGRADING client ${id}. Detaching all sub-users.`);
 
-      // Is client ke saare sub-users ko independent bana dein
+    
       await User.update(
         { 
           parentUserID: null, 
@@ -282,3 +279,4 @@ export const deleteClientByAdmin = async (req, res) => {
     res.status(500).json({ message: 'Failed to delete client.' });
   }
 };
+

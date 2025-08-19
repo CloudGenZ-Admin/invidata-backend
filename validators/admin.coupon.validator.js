@@ -11,7 +11,7 @@ export const adminCreateCouponSchema = Joi.object({
   expiryDate: Joi.date().iso().greater('now').required().messages({
     'date.greater': 'Expiry date must be in the future',
   }),
-  applicableTo: Joi.string().valid('Client', 'Partner', 'Both').required(),
+  applicableTo: Joi.string().valid('Client', 'Partner', 'Both').default('Both'),
 });
 
 
@@ -26,6 +26,7 @@ export const partnerCreateCouponSchema = Joi.object({
   expiryDate: Joi.date().iso().greater('now').required().messages({
     'date.greater': 'Expiry date must be in the future',
   }),
+  applicableTo: Joi.string().valid('Client', 'Partner', 'Both').required(),
 });
 
 
@@ -34,7 +35,7 @@ export const updateCouponSchema = Joi.object({
   discountType: Joi.string().valid('Percentage', 'Flat').optional(),
   discountValue: Joi.number().positive().optional(),
   expiryDate: Joi.date().iso().greater('now').optional(),
-  applicableTo: Joi.string().valid('Client', 'Partner', 'Both').optional(),
+  applicableTo: Joi.string().valid('Client', 'Partner', 'Both').required(),
   isActive: Joi.boolean().optional(),
 }).min(1).messages({
   'object.min': 'At least one field must be provided for the update.'

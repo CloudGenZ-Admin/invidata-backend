@@ -36,8 +36,8 @@ router.patch(
   '/admins/permissions',
   verifyAdminAccessToken,
   isSuperAdmin,
-  validate(adminValidator.bulkPermissionsUpdateSchema),
-  adminController.updateAllAdminsPermissions
+  validate(adminValidator.permissionSchema ),
+  adminController.createAdmin
 );
 
 router.patch(

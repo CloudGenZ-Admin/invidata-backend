@@ -30,7 +30,7 @@ export default (sequelize) => {
     indexes: [
       {
         unique: true,
-        fields: ['adminID', 'entityType']
+        fields: [ 'entityType']
       }
     ]
   });

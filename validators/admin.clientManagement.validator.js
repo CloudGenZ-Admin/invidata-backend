@@ -1,17 +1,41 @@
 import Joi from 'joi';
 export const createClientSchema = Joi.object({
+ 
   userFullname: Joi.string().required(),
   userName: Joi.string().alphanum().min(3).max(30).required(),
   userEmail: Joi.string().email().required(),
   userMobile: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
   userPassword: Joi.string().min(6).required(),
-  partnerID: Joi.number().integer().optional().allow(null, ''), 
+  partnerID: Joi.number().integer().optional().allow(null), 
   addressStreet: Joi.string().optional().allow('', null),
   addressCity: Joi.string().optional().allow('', null),
   addressState: Joi.string().optional().allow('', null),
   addressPincode: Joi.string().optional().allow('', null),
-});
 
+  
+  userType: Joi.string()
+    .valid('Single User', 'Multiple User')
+    .default('Single User')
+    .messages({
+      'any.only': 'userType must be either "Single User" or "Multiple User"'
+    }),
+
+  maxSubUser: Joi.number()
+    .integer()
+    .when('userType', {
+      is: 'Multiple User',
+   
+      then: Joi.number().min(1).max(9).required().messages({
+        'any.required': 'maxSubUser is required for a "Multiple User" plan.',
+        'number.min': 'maxSubUser must be at least 1.',
+        'number.max': 'maxSubUser cannot be more than 9.'
+      }),
+ 
+      otherwise: Joi.forbidden().messages({
+        'any.unknown': 'maxSubUser is not allowed for a "Single User" plan.'
+      })
+    })
+})
 
 export const updateClientSchema = Joi.object({
   userFullname: Joi.string().optional(),

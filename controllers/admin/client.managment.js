@@ -53,38 +53,92 @@ export const getClientById = async (req, res) => {
   }
 };
 
-//  modify 
-//  agar usertype mutple plan hai toh fir aapko maximum user kitne add kar sakta hai woh dikhna hai
 
 export const createClientByAdmin = async (req, res) => {
   try {
-    const { userName, userEmail, userMobile, userPassword, street, city, state, country, ...rest } = req.body;
-    if (await User.findOne({ where: { userEmail } })) return res.status(409).json({ message: 'Email already exists.' });
-    if (await User.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already exists.' });
+   
+    const {
+      userFullname,
+      userName,
+      userEmail,
+      userMobile,
+      userPassword,
+      addressStreet,
+      addressCity,
+      addressState,
+      addressPincode,
+      userType = 'Single User', 
+      maxSubUser,
+      ...rest
+    } = req.body;
 
+  
+    if (await User.findOne({ where: { userEmail } })) {
+      return res.status(409).json({ message: 'Email already exists.' });
+    }
+    if (await User.findOne({ where: { userName } })) {
+      return res.status(409).json({ message: 'Username already exists.' });
+    }
+
+    
+    let planName;
+    let finalMaxSubUser = 0;
+
+    if (userType === 'Multiple User') {
+      planName = 'Multiple UserPlan';
+      const maxSubUserNum = parseInt(maxSubUser, 10);
+      
+     
+      if (isNaN(maxSubUserNum) || maxSubUserNum < 1 || maxSubUserNum > 9) {
+        return res.status(400).json({ message: 'For a "Multiple User" plan, maxSubUser must be a number between 1 and 9.' });
+      }
+      finalMaxSubUser = maxSubUserNum;
+
+    } else if (userType === 'Single User') {
+      planName = 'Single UserPlan';
+      finalMaxSubUser = 0;
+    } else {
+    
+      return res.status(400).json({ message: "Invalid userType provided. Must be 'Single User' or 'Multiple User'." });
+    }
+    
+  
     const hashedPassword = await bcrypt.hash(userPassword, 12);
-   const newClient = await User.create({
-            ...rest,
-            userName,
-            userEmail,
-            userMobile,
-            street,
-            city,
-            state,
-            country,
-            userPassword: hashedPassword,
-            userEmailOTPVerified: 'No',
-            userMobileOTPVerified: 'No',
-            isVerified: true,
-            registrationStatus: 'Completed',
+
+    
+    const newClient = await User.create({
+      ...rest,
+      userFullname,
+      userName,
+      userEmail,
+      userMobile,
+      addressStreet,
+      addressCity,
+      addressState,
+      addressPincode,
+      userPassword: hashedPassword,
+      userType,
+      planName,
+      maxSubUser: finalMaxSubUser,
+      userEmailOTPVerified: 'No', 
+      userMobileOTPVerified: 'No',
+      isVerified: true, 
+      registrationStatus: 'Completed',
     });
+
+    
     const clientData = newClient.toJSON();
     delete clientData.userPassword;
 
+  
     await sendClientCreatedByAdminEmail(userEmail, userName);
 
     res.status(201).json({ message: 'Client created successfully.', client: clientData });
   } catch (error) {
+   
+    if (error.name === 'SequelizeValidationError') {
+      return res.status(400).json({ message: error.errors.map(e => e.message).join(', ') });
+    }
     logger.error('Error creating client by admin:', error);
     res.status(500).json({ message: 'Failed to create client.' });
   }

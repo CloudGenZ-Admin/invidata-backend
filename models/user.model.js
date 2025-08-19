@@ -42,7 +42,7 @@ export default (sequelize, DataTypes) => {
 
     
     referral: { type: DataTypes.STRING, allowNull: true },
-
+   
     registrationStatus: {
       type: DataTypes.ENUM('Invited', 'Completed'),
       allowNull: false,

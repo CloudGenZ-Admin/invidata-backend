@@ -3,6 +3,7 @@ import * as adminController from '../../controllers/admin/admin.management.js';
 import { verifyAdminAccessToken, isSuperAdmin } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import * as adminValidator from '../../validators/admin.validator.js';
+import * as permissionValidator from '../../validators/admin.permission.validator.js';
 
 const router = express.Router();
 
@@ -47,6 +48,24 @@ router.delete(
   isSuperAdmin,
   adminController.deleteAdmin
 );
+
+// Permition Routes Controllers 
+router.post(
+  '/permissions',
+  verifyAdminAccessToken,
+  isSuperAdmin,
+  validate(permissionValidator.createOrUpdatePermissionSchema),
+  adminController.upsertPermissions
+);
+
+// Get all permissions
+router.get(
+  '/permissions',
+  verifyAdminAccessToken,
+  isSuperAdmin,
+  adminController.getAllPermissions
+);
+
 
 
 export default router;

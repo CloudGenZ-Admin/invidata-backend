@@ -87,41 +87,28 @@ export const adminLogin = async (req, res) => {
   }
 };
 
+
 export const createAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
-    const { userFullname, userName, userEmail, userMobile, password, permissions } = req.body;
+    const { userFullname, userName, userEmail, userMobile, password } = req.body;
 
-  
     const hashedPassword = await bcrypt.hash(password, 10);
 
-   
     const admin = await Admin.create({
-      userFullname, 
-      userName, 
-      userEmail, 
+      userFullname,
+      userName,
+      userEmail,
       userMobile,
       userPassword: hashedPassword,
       userType: 'Admin'
     }, { transaction: t });
 
-   
-    if (permissions && permissions.length > 0) {
-      for (const perm of permissions) {
-        await AdminPermission.upsert({
-          entityType: perm.entityType,
-          canCreate: perm.canCreate ?? false,
-          canUpdate: perm.canUpdate ?? false,
-          canDelete: perm.canDelete ?? false
-        }, { transaction: t });
-      }
-    }
-
     await t.commit();
 
-    res.status(201).json({ 
-      message: 'Admin created successfully with permissions', 
-      admin 
+    res.status(201).json({
+      message: 'Admin created successfully',
+      admin
     });
   } catch (err) {
     await t.rollback();
@@ -129,11 +116,12 @@ export const createAdmin = async (req, res) => {
   }
 };
 
+
 export const updateAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
     const adminId = req.params.id;
-    const { permissions, ...adminData } = req.body;
+    const adminData = req.body;
 
     const admin = await Admin.findByPk(adminId);
     if (!admin) {
@@ -141,34 +129,17 @@ export const updateAdmin = async (req, res) => {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
-   
     await admin.update(adminData, { transaction: t });
-
-   
-    if (permissions && Array.isArray(permissions)) {
-      for (const perm of permissions) {
-        await AdminPermission.upsert({
-          entityType: perm.entityType,
-          canCreate: perm.canCreate ?? false,
-          canUpdate: perm.canUpdate ?? false,
-          canDelete: perm.canDelete ?? false,
-        }, { transaction: t });
-      }
-    }
 
     await t.commit();
 
- 
     const updatedAdmin = await Admin.findByPk(adminId, {
       attributes: { exclude: ['userPassword'] }
     });
 
-    const allPermissions = await AdminPermission.findAll();
-
-    res.json({ 
-      message: 'Admin updated successfully', 
-      admin: updatedAdmin,
-      permissions: allPermissions
+    res.json({
+      message: 'Admin updated successfully',
+      admin: updatedAdmin
     });
   } catch (err) {
     await t.rollback();
@@ -185,14 +156,12 @@ export const getAllAdmins = async (req, res) => {
       order: [['createdAt', 'DESC']]
     });
 
-  
-    const permissions = await AdminPermission.findAll();
-
-    res.json({ admins, permissions });
+    res.json(admins);
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
 
 
 export const deleteAdmin = async (req, res) => {
@@ -206,13 +175,72 @@ export const deleteAdmin = async (req, res) => {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
-  
     await admin.destroy({ transaction: t });
 
     await t.commit();
-    res.json({ message: 'Admin deleted successfully (permissions remain centralized)' });
+    res.json({ message: 'Admin deleted successfully' });
   } catch (err) {
     await t.rollback();
     res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
+
+//  Permition Controllers 
+
+
+export const upsertPermissions = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+    const { permissions } = req.body;
+
+    if (!permissions || !Array.isArray(permissions)) {
+      await t.rollback();
+      return res.status(400).json({ message: "Permissions array is required" });
+    }
+
+   
+    for (const perm of permissions) {
+      if (!["Client", "Partner"].includes(perm.entityType)) {
+        await t.rollback();
+        return res.status(400).json({ message: "Invalid entityType found" });
+      }
+
+      await AdminPermission.upsert(
+        {
+          entityType: perm.entityType,
+          canCreate: perm.canCreate ?? false,
+          canUpdate: perm.canUpdate ?? false,
+          canDelete: perm.canDelete ?? false,
+        },
+        { transaction: t }
+      );
+    }
+
+    await t.commit();
+
+    const allPermissions = await AdminPermission.findAll({
+      order: [["entityType", "ASC"]],
+    });
+
+    res.json({
+      message: "Permissions updated successfully",
+      permissions: allPermissions,
+    });
+  } catch (err) {
+    await t.rollback();
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
+};
+
+
+export const getAllPermissions = async (req, res) => {
+  try {
+    const permissions = await AdminPermission.findAll({
+      order: [["entityType", "ASC"]],
+    });
+
+    res.json(permissions);
+  } catch (err) {
+    res.status(500).json({ message: "Server error", error: err.message });
   }
 };

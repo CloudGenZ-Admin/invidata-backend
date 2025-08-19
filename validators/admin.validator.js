@@ -10,8 +10,14 @@ export const permissionSchema = Joi.object({
 
 
 export const loginSchema = Joi.object({
-  userEmail: Joi.string().email().required(), 
+  userEmail: Joi.string().email().trim(),
+  userName: Joi.string().alphanum().min(3).max(30).trim(),
   password: Joi.string().required(),
+})
+.xor('userEmail', 'userName') 
+.messages({
+
+  'object.xor': 'Please provide either a userEmail or a userName, but not both.'
 });
 
 export const createAdminSchema = Joi.object({

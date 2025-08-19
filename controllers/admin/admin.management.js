@@ -3,8 +3,10 @@ import jwt from 'jsonwebtoken';
 import env from '../../config/env.js';
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js'
-const Admin = db.Admin;
 
+import { Op } from 'sequelize';
+
+const Admin = db.Admin;
 const AdminPermission = db.AdminPermission;
 const DiscountCoupon = db.DiscountCoupon;
 
@@ -56,21 +58,41 @@ export const refreshAdminToken = async (req, res) => {
   }
 };
 
-
 export const adminLogin = async (req, res) => {
   try {
-    const { userEmail, password } = req.body;
-    const admin = await Admin.findOne({ where: { userEmail } });
+   
+    const { userEmail, userName, password } = req.body;
 
+    
+    const identifier = userEmail || userName;
+
+    
+    if (!identifier || !password) {
+      return res.status(400).json({ message: 'Email/Username and password are required' });
+    }
+
+   
+    const admin = await Admin.findOne({
+      where: {
+        [Op.or]: [
+          { userEmail: identifier },
+          { userName: identifier }
+        ]
+      }
+    });
+
+   
     if (!admin) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+   
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
     const isPasswordValid = await bcrypt.compare(password, admin.userPassword);
     if (!isPasswordValid) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({ message: 'Invalid credentials' });
     }
 
+  
     const { adminAccessToken, adminRefreshToken } = generateAdminTokens(admin.userID, admin.userType);
 
     res.status(200).json({
@@ -245,7 +267,6 @@ export const getAllPermissions = async (req, res) => {
 };
 
 // Admin Dashboard
-
 
 export const getAdminDashboardStats = async (req, res) => {
   try {

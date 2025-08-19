@@ -248,6 +248,7 @@ export const deletePartnerByAdmin = async (req, res) => {
     }
 };
 
+
 export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {

@@ -248,9 +248,6 @@ export const deletePartnerByAdmin = async (req, res) => {
     }
 };
 
-
-
-
 export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
@@ -294,9 +291,6 @@ export const getMyCoupons = async (req, res) => {
     res.status(500).json({ message: 'An internal server error occurred while fetching your coupons.' });
   }
 };
-
-
-
 
 
 export const deleteMyCoupon = async (req, res) => {

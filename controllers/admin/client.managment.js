@@ -144,16 +144,67 @@ export const createClientByAdmin = async (req, res) => {
   }
 };
 
-export const updateClientByAdmin = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const client = await User.findByPk(id);
-    if (!client) return res.status(404).json({ message: 'Client not found.' });
 
-    await client.update(req.body);
+//  updateClientByAdmin Isko Fix Karna hai jab user multiple se single honga tab 
+// 
+//  jo usne client add kiye unko independent karna hai
+
+export const updateClientByAdmin = async (req, res) => {
+  const { id } = req.params;
+  const t = await db.sequelize.transaction();
+
+  try {
+    const client = await User.findByPk(id, { transaction: t });
+    if (!client) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Client not found.' });
+    }
+
+    const originalUserType = client.userType;
+    const updateData = { ...req.body }; 
+    const newUserType = updateData.userType;
+
+    //  DOWNGRADE (Multiple -> Single)
+    if (originalUserType === 'Multiple User' && newUserType === 'Single User') {
+      logger.info(`Admin is DOWNGRADING client ${id}. Detaching all sub-users.`);
+
+      // Is client ke saare sub-users ko independent bana dein
+      await User.update(
+        { 
+          parentUserID: null, 
+          userType: 'Single User'
+        },
+        { where: { parentUserID: id }, transaction: t }
+      );
+
+      updateData.maxSubUser = 0;
+      updateData.planName = 'Single UserPlan';
+      updateData.planPrice = 199.00; 
+    }
+    
+    //  UPGRADE (Single -> Multiple)
+    else if (originalUserType === 'Single User' && newUserType === 'Multiple User') {
+      logger.info(`Admin is UPGRADING client ${id} to Multiple User.`);
+      
+      
+      updateData.planName = 'Multiple UserPlan';
+      updateData.planPrice = 999.00; 
+    }
+
+    
+    await client.update(updateData, { transaction: t });
+
+    await t.commit();
+    
     res.status(200).json({ message: 'Client details updated successfully.' });
+
   } catch (error) {
-    logger.error(`Error updating client ID ${req.params.id}:`, error);
+    await t.rollback();
+    logger.error(`Error updating client ID ${id}:`, error);
+
+    if (error.name === 'SequelizeValidationError') {
+      return res.status(400).json({ message: error.errors.map(e => e.message).join(', ') });
+    }
     res.status(500).json({ message: 'Failed to update client.' });
   }
 };

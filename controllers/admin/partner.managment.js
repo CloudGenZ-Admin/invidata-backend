@@ -13,7 +13,6 @@ const Partner = db.Partner;
 const PartnerDocument = db.PartnerDocument;
 const User = db.User;
 const PartnerRefreshToken = db.PartnerRefreshToken;
-const DiscountCoupon = db.DiscountCoupon;
 
 export const getPartnerDashboardStats = async (req, res) => {
     try {
@@ -72,12 +71,75 @@ export const getAllPartners = async (req, res) => {
 export const getPartnerById = async (req, res) => {
     try {
         const { id } = req.params;
+
+     
         const partner = await Partner.findByPk(id, {
-            attributes: { exclude: ['password', 'mobileOtp', 'emailOtp', 'otpExpiresAt'] },
-            include: [{ model: PartnerDocument, as: 'Documents', attributes: ['docID', 'documentType', 'filePath', 'fileOriginalName'] }]
+            attributes: { 
+                exclude: [
+                    'password', 'mobileOtp', 'emailOtp', 'otpExpiresAt', 
+                    'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt', 
+                    'partnerMobileOtpExpiresAt'
+                ] 
+            },
+            include: [{
+                model: PartnerDocument,
+                as: 'Documents', // Yeh 'as' aapke Partner model ke association se match karna chahiye
+                attributes: ['docID', 'documentType', 'filePath', 'fileOriginalName', 'fileMimeType']
+            }]
         });
-        if (!partner) return res.status(404).json({ message: 'Partner not found.' });
-        res.status(200).json(partner);
+
+        if (!partner) {
+            return res.status(404).json({ message: 'Partner not found.' });
+        }
+
+      
+        const partnerData = partner.toJSON();
+
+       
+        if (partnerData.Documents && partnerData.Documents.length > 0) {
+          
+            const processedDocs = await Promise.all(partnerData.Documents.map(async (doc) => {
+                try {
+                 
+                    const fileBuffer = await fs.readFile(doc.filePath);
+                    
+                   
+                    const base64String = fileBuffer.toString('base64');
+                    
+                    
+                    const fileData = `data:${doc.fileMimeType};base64,${base64String}`;
+
+                  
+                    return {
+                        docID: doc.docID,
+                        documentType: doc.documentType,
+                        fileOriginalName: doc.fileOriginalName,
+                        fileMimeType: doc.fileMimeType,
+                        fileData: fileData 
+                    };
+
+                } catch (fileError) {
+                    logger.error(`Could not read file for partner ${id}, docID ${doc.docID} at path: ${doc.filePath}`, fileError);
+                    
+                  
+                    return {
+                        docID: doc.docID,
+                        documentType: doc.documentType,
+                        fileOriginalName: doc.fileOriginalName,
+                        fileMimeType: doc.fileMimeType,
+                        fileData: null,
+                        error: 'File not found on the server.'
+                    };
+                }
+            }));
+            
+           
+            partnerData.Documents = processedDocs;
+        }
+
+     
+        res.status(200).json(partnerData);
+
     } catch (error) {
         logger.error(`Error fetching partner by ID ${req.params.id}:`, error);
         res.status(500).json({ message: 'Failed to fetch partner details.' });
@@ -248,79 +310,3 @@ export const deletePartnerByAdmin = async (req, res) => {
     }
 };
 
-
-export const createCoupon = async (req, res) => {
-  const t = await db.sequelize.transaction();
-  try {
-    
-    const { partnerID } = req.partner;
-
-    const newCoupon = await DiscountCoupon.create({
-      ...req.body,
-      applicableTo: 'Client', 
-      creatorID: partnerID,
-      creatorType: 'Partner',
-    }, { transaction: t });
-
-    await t.commit();
-    logger.info(`Coupon '${newCoupon.couponCode}' created by Partner (ID: ${partnerID})`);
-    res.status(201).json({ message: 'Coupon for your clients created successfully.', coupon: newCoupon });
-  } catch (error) {
-    await t.rollback();
-    if (error.name === 'SequelizeUniqueConstraintError') {
-      return res.status(409).json({ message: 'This coupon code already exists.' });
-    }
-    logger.error(`Error creating coupon by Partner (ID: ${req.partner?.partnerID}):`, error);
-    res.status(500).json({ message: 'An internal server error occurred while creating the coupon.' });
-  }
-};
-
-
-export const getMyCoupons = async (req, res) => {
-  try {
-    const { partnerID } = req.partner;
-    const coupons = await DiscountCoupon.findAll({
-      where: {
-        creatorID: partnerID,
-        creatorType: 'Partner',
-      },
-      order: [['createdAt', 'DESC']],
-    });
-    res.status(200).json(coupons);
-  } catch (error) {
-    logger.error(`Error fetching coupons for Partner (ID: ${req.partner?.partnerID}):`, error);
-    res.status(500).json({ message: 'An internal server error occurred while fetching your coupons.' });
-  }
-};
-
-
-export const deleteMyCoupon = async (req, res) => {
-  const t = await db.sequelize.transaction();
-  try {
-    const { id } = req.params;
-    const { partnerID } = req.partner;
-
-   
-    const result = await DiscountCoupon.destroy({
-      where: {
-        couponID: id,
-        creatorID: partnerID,
-        creatorType: 'Partner',
-      },
-      transaction: t,
-    });
-
-    if (result === 0) {
-      await t.rollback();
-      return res.status(404).json({ message: 'Coupon not found or you do not have permission to delete it.' });
-    }
-
-    await t.commit();
-    logger.info(`Coupon ID ${id} deleted by Partner (ID: ${partnerID})`);
-    res.status(200).json({ message: 'Coupon deleted successfully.' });
-  } catch (error) {
-    await t.rollback();
-    logger.error(`Error deleting coupon ${id} by partner ${req.partner.partnerID}:`, error);
-    res.status(500).json({ message: 'An internal server error occurred while deleting the coupon.' });
-  }
-};

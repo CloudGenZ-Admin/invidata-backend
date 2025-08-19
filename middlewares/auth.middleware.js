@@ -87,18 +87,17 @@ export const verifyAdminAccessToken = async (req, res, next) => {
 
     
     const admin = await Admin.findByPk(decoded.userID, {
-      attributes: { exclude: ['userPassword'] },
-      include: [{
-        model: AdminPermission,
-        as: 'Permissions'
-      }]
-    });
+      attributes: { exclude: ['userPassword'] }
+     });
 
     if (!admin) {
       return res.status(401).json({ message: 'Unauthorized: Admin not found' });
     }
 
-    req.admin = admin; 
+    // After fetching the admin, fetch global permissions
+    const templatePermissions = await AdminPermission.findAll();
+    admin.Permissions = templatePermissions;
+    req.admin = admin;
     next();
   } catch (err) {
     logger.error(`Admin token verification failed: ${err.message}`);
@@ -127,7 +126,6 @@ export const checkPermission = (entityType, action) => {
     if (admin.userType === 'SuperAdmin') {
       return next();
     }
-    
     
     if (admin.userType === 'Admin') {
       const permissions = admin.Permissions || [];

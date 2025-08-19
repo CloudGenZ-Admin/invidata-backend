@@ -16,7 +16,6 @@ export const loginSchema = Joi.object({
 })
 .xor('userEmail', 'userName') 
 .messages({
-
   'object.xor': 'Please provide either a userEmail or a userName, but not both.'
 });
 

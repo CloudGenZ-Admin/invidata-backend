@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import crypto from 'crypto';
-
+import short from 'short-uuid';
 import { validateMagicBytes } from '../../storage/fileScanner.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
 import { saveFileFromMemory } from '../../storage/fileUtils.js';
@@ -10,7 +10,7 @@ const PartnerDocument = db.PartnerDocument;
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import db from '../../models/index.js';
-import short from 'short-uuid';
+
 
 import { generateOTP, hashOTP } from '../../utils/otp.js';
 import { sendVerificationEmail , sendReferralInvitationEmail } from '../../utils/sendEmail.js';
@@ -65,10 +65,19 @@ export const register = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
-
-    
     const emailOtpRaw = generateOTP();
     const emailOtpHashed = hashOTP(emailOtpRaw);
+
+      let referralCode;
+    let isCodeUnique = false;
+    while (!isCodeUnique) {
+        referralCode = short().new().slice(0, 8).toUpperCase();
+        const existingPartnerWithCode = await Partner.findOne({ where: { referralCode } });
+        if (!existingPartnerWithCode) {
+            isCodeUnique = true;
+        }
+    }
+    logger.info(`Generated unique referral code for new partner ${email}: ${referralCode}`);
 
     newPartner = await Partner.create({
       userName,
@@ -78,6 +87,7 @@ export const register = async (req, res) => {
       altEmail,
       whatsappNumber,
       password: hashedPassword,
+       referralCode: referralCode,
       isEmailVerified: false,
       isMobileVerified: false,
       emailOtp: emailOtpHashed,
@@ -236,13 +246,13 @@ export const resendMobileOtp = async (req, res) => {
 export const login = async (req, res) => {
   const { identifier, password } = req.body;
 
-  //  Basic validation
+ 
   if (!identifier || !password) {
     return res.status(400).json({ message: 'Identifier (email / mobile / userName) and password are required.' });
   }
 
   try {
-    // Find partner by email OR mobileNumber OR fullName
+    
     const partner = await Partner.findOne({
       where: {
         [Op.or]: [
@@ -253,12 +263,12 @@ export const login = async (req, res) => {
       }
     });
 
-    //  Credentials check
+  
     if (!partner || !(await bcrypt.compare(password, partner.password))) {
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
-    //  Email not verified
+    
     if (partner.isEmailVerified !== true) {
       const otp = generateOTP();
       await partner.update({
@@ -273,7 +283,7 @@ export const login = async (req, res) => {
       });
     }
 
-    //  Mobile not verified
+    
     if (partner.isMobileVerified !== true) {
       const mobOtp = '123456'
       await partner.update({
@@ -288,7 +298,7 @@ export const login = async (req, res) => {
       });
     }
 
-    //  Both verified
+    
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -793,11 +803,6 @@ export const generateReferral = async (req, res) => {
 
      
         let referralCode = partner.referralCode;
-        if (!referralCode) {
-            referralCode = short().new().slice(0, 8).toUpperCase();
-            partner.referralCode = referralCode;
-            await partner.save();
-        }
 
        
         const uniquePlaceholder = `_INVITED_${short.generate()}`;

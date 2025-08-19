@@ -46,9 +46,22 @@ export const updateClientSchema = Joi.object({
   addressState: Joi.string().optional().allow('', null),
   addressPincode: Joi.string().optional().allow('', null),
   isVerified: Joi.boolean().optional(), 
-  registrationStatus: Joi.string().valid('Invited', 'Completed').optional()
-}).min(1);
+  registrationStatus: Joi.string().valid('Invited', 'Completed').optional(),
+  
+  userType: Joi.string().valid('Single User', 'Multiple User').optional(),
+  
+  maxSubUser: Joi.number().integer().min(0).max(9).optional()
+    .when('userType', {
+      is: 'Multiple User',
+      then: Joi.number().integer().min(1).max(9).required()
+        .messages({
+          'any.required': 'Max Sub-Users is required for a Multiple User plan.',
+          'number.min': 'Max Sub-Users must be at least 1 for a Multiple User plan.'
+        }),
+      otherwise: Joi.optional()
+    })
 
+}).min(1);
 
 export const assignClientSchema = Joi.object({
     userID: Joi.number().integer().required(),

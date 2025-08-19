@@ -1,9 +1,9 @@
 import express from 'express';
 import * as partnerController from '../../controllers/admin/partner.managment.js';
-import { verifyAdminAccessToken, isSuperAdmin , checkPermission , protectPartner } from '../../middlewares/auth.middleware.js';
-import { validate , validateParams } from '../../middlewares/validate.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin , checkPermission  } from '../../middlewares/auth.middleware.js';
+import { validate  } from '../../middlewares/validate.middleware.js';
 import * as partnerValidator from '../../validators/admin.partner.validator.js';
-import * as couponValidator from '../../validators/admin.coupon.validator.js';
+
 const router = express.Router();
 
 
@@ -49,7 +49,7 @@ router.patch(
   partnerController.updatePartnerStatus
 );
 
-
+// Yaha par uploaed Folder Aayenga File Deni Hai Dono 
 router.patch(
   '/partners/update/:id',
   verifyAdminAccessToken,
@@ -65,29 +65,10 @@ router.delete(
    checkPermission('Partner', 'delete'),
   partnerController.deletePartnerByAdmin
 );
-// Coupons
-router.post(
-  '/coupons/create',
-   protectPartner,
-  validate(couponValidator.partnerCreateCouponSchema),
-  partnerController.createCoupon
-);
-
-
-router.get(
-  '/coupons',
- protectPartner,
-  partnerController.getMyCoupons
-);
 
 
 
-router.delete(
-  '/coupons/:id',
- protectPartner,
-  validateParams(couponValidator.couponIdParamSchema),
-  partnerController.deleteMyCoupon
-);
+
 
 
 export default router;

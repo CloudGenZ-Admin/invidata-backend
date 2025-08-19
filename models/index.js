@@ -19,9 +19,6 @@ for (const file of files) {
   db[model.name] = model;
 }
 
-db.Admin.hasMany(db.AdminPermission, { foreignKey: 'adminID', as: 'Permissions' });
-db.AdminPermission.belongsTo(db.Admin, { foreignKey: 'adminID', as: 'Admin' });
-
 // Associations
 Object.keys(db).forEach(name => {
   if (db[name].associate) {

@@ -1,9 +1,9 @@
 import express from 'express';
 import * as partnerAuth from '../../controllers/partner-dash/subdash.controller.js';
-import { validate } from '../../middlewares/validate.middleware.js';
+import { validate , validateParams } from '../../middlewares/validate.middleware.js';
 import { protectPartner } from '../../middlewares/auth.middleware.js';
 import * as partnerValidator from '../../validators/partnerdash.validator.js';
-
+import * as couponValidator from '../../validators/admin.coupon.validator.js';
 const router = express.Router();
 
 
@@ -47,4 +47,28 @@ router.get(
     partnerAuth.getDashboardData
 );
 
+
+// Coupons
+router.post(
+  '/coupons/create',
+   protectPartner,
+  validate(couponValidator.partnerCreateCouponSchema),
+   partnerAuth.createCoupon
+);
+
+
+router.get(
+  '/coupons',
+ protectPartner,
+   partnerAuth.getMyCoupons
+);
+
+
+
+router.delete(
+  '/coupons/:id',
+ protectPartner,
+  validateParams(couponValidator.couponIdParamSchema),
+   partnerAuth.deleteMyCoupon
+);
 export default router;

@@ -148,7 +148,7 @@ export const sendPartnerStatusEmail = async (toEmail, partnerName, status, rejec
     let htmlBody = '';
 
    
-    const partnerLoginUrl = `${env.FRONTEND_URL}/partner/login`;
+    const partnerLoginUrl = `${env.FRONTEND_URL}/partner/signin`;
 
     if (status === 'Approved') {
         subject = 'Congratulations! Your Partner Account has been Approved';
@@ -197,7 +197,7 @@ export const sendPartnerCreatedByAdminEmail = async (toEmail, partnerName) => {
       <p>Your partner account has been successfully created by our admin team.</p>
       <p>Please verify your email address to start using your account.</p>
       <p style="text-align: center; margin: 20px 0;">
-        <a href="${env.FRONTEND_URL}/partner/verify-email" 
+        <a href="${env.FRONTEND_URL}/partner/signin" 
            style="display: inline-block; background-color: #007bff; color: white; 
                   padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
           Verify Email
@@ -221,7 +221,7 @@ export const sendClientAssignedToPartnerEmail = async (clientEmail, clientName, 
       <p>Your partner will be able to assist you with your account, provide guidance, and offer support whenever you need it.</p>
       <p>You can log in to your account using the link below:</p>
       <p style="text-align: center; margin: 20px 0;">
-        <a href="${env.FRONTEND_URL}/login"
+        <a href="${env.FRONTEND_URL}/signin"
            style="display: inline-block; background-color: #007bff; color: white; 
                   padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
           Go to My Account

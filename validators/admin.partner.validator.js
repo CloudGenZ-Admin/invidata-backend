@@ -19,9 +19,38 @@ export const updatePartnerStatusSchema = Joi.object({
 });
 
 export const updatePartnerSchema = Joi.object({
+  
   userName: Joi.string().min(3).max(50).optional(),
   email: Joi.string().email().optional(),
   mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).optional(),
-  fullName: Joi.string().min(3).max(100).optional(),
-  companyName: Joi.string().max(100).optional(),
-});
+
+  
+  fullName: Joi.string().optional().messages({
+    'string.base': 'Full name must be a string',
+  }),
+  altEmail: Joi.string().email().allow('', null).optional().messages({
+    'string.email': 'Alternate email must be a valid email address',
+  }),
+  whatsappNumber: Joi.string().pattern(/^\d{10,15}$/).allow('', null).optional().messages({
+    'string.pattern.base': 'WhatsApp number must be a valid number',
+  }),
+  companyName: Joi.string().optional().messages({
+    'string.base': 'Company name must be a string',
+  }),
+  businessType: Joi.string()
+    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+    .optional()
+    .messages({
+      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
+    }),
+  gstNumber: Joi.string().allow('', null).optional(),
+  panNumber: Joi.string().optional(),
+  companyWebsite: Joi.string().uri().allow('', null).optional().messages({
+    'string.uri': 'Company website must be a valid URL',
+  }),
+  addressStreet: Joi.string().optional(),
+  addressCity: Joi.string().optional(),
+  addressState: Joi.string().optional(),
+  addressPincode: Joi.string().optional(),
+  tier: Joi.string().valid('Silver', 'Gold', 'Platinum').optional(),
+}).options({ abortEarly: false });

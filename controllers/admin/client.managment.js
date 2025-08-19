@@ -53,6 +53,9 @@ export const getClientById = async (req, res) => {
   }
 };
 
+//  modify 
+//  agar usertype mutple plan hai toh fir aapko maximum user kitne add kar sakta hai woh dikhna hai
+
 export const createClientByAdmin = async (req, res) => {
   try {
     const { userName, userEmail, userMobile, userPassword, street, city, state, country, ...rest } = req.body;

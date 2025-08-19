@@ -5,6 +5,9 @@ import logger from '../../utils/logger.js';
 import fs from 'fs/promises';
 
 import { sendPartnerStatusEmail , sendPartnerCreatedByAdminEmail } from '../../utils/sendEmail.js';
+import { checkDiskSpace } from '../../storage/diskMonitor.js';
+import { saveFileFromMemory } from '../../storage/fileUtils.js'; 
+import { validateMagicBytes } from '../../storage/fileScanner.js'; 
 
 const Partner = db.Partner;
 const PartnerDocument = db.PartnerDocument;
@@ -124,17 +127,96 @@ export const updatePartnerStatus = async (req, res) => {
 };
 
 export const updatePartnerByAdmin = async (req, res) => {
+   
+    const { id: partnerId } = req.params; 
+    let newPanPath = null;
+    let newIncPath = null;
+    const t = await db.sequelize.transaction();
+
     try {
-        const { id } = req.params;
-        const partner = await Partner.findByPk(id);
-        if (!partner) return res.status(404).json({ message: 'Partner not found.' });
-        const { password, ...updateData } = req.body;
-        await partner.update(updateData);
-        logger.info(`Admin updated details for partner ID ${id}`);
-        res.status(200).json({ message: 'Partner details updated successfully.' });
-    } catch (error) {
-        logger.error(`Error updating partner ID ${req.params.id}:`, error);
-        res.status(500).json({ message: 'Failed to update partner details.' });
+        const partner = await Partner.findByPk(partnerId, { transaction: t });
+        if (!partner) {
+            await t.rollback();
+            return res.status(404).json({ message: 'Partner not found.' });
+        }
+
+        const {
+            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
+           
+            ...otherUpdateData
+        } = req.body;
+        
+       
+        await partner.update({
+            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
+            ...otherUpdateData 
+        }, { transaction: t });
+
+      
+        if (req.files && (req.files.panFile || req.files.incorporationFile)) {
+            try {
+                await checkDiskSpace();
+            } catch (diskErr) {
+                logger.error('Disk space check failed during admin partner update', diskErr);
+                await t.rollback();
+                return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
+            }
+        }
+
+      
+        if (req.files && req.files.panFile) {
+            const panFileBuffer = req.files.panFile[0];
+            newPanPath = await saveFileFromMemory(panFileBuffer, partnerId);
+            await validateMagicBytes(newPanPath);
+
+            const panPrev = await PartnerDocument.findOne({ where: { partnerID: partnerId, documentType: 'PAN' }, transaction: t });
+            if (panPrev) {
+                await fs.unlink(panPrev.filePath).catch(err => logger.warn(`Failed to delete old PAN file for Partner ${partnerId}`, err));
+                await panPrev.destroy({ transaction: t });
+            }
+            await PartnerDocument.create({
+                partnerID: partnerId, documentType: 'PAN', filePath: newPanPath,
+                fileOriginalName: panFileBuffer.originalname, fileMimeType: panFileBuffer.mimetype,
+            }, { transaction: t });
+        }
+
+    
+        if (req.files && req.files.incorporationFile) {
+            const incFileBuffer = req.files.incorporationFile[0];
+            newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
+            await validateMagicBytes(newIncPath);
+
+            const incPrev = await PartnerDocument.findOne({ where: { partnerID: partnerId, documentType: 'INCORPORATION' }, transaction: t });
+            if (incPrev) {
+                await fs.unlink(incPrev.filePath).catch(err => logger.warn(`Failed to delete old INCORPORATION file for Partner ${partnerId}`, err));
+                await incPrev.destroy({ transaction: t });
+            }
+            await PartnerDocument.create({
+                partnerID: partnerId, documentType: 'INCORPORATION', filePath: newIncPath,
+                fileOriginalName: incFileBuffer.originalname, fileMimeType: incFileBuffer.mimetype,
+            }, { transaction: t });
+        }
+        
+       
+        await t.commit();
+        logger.info(`Admin updated details for partner ID ${partnerId}`);
+        res.status(200).json({ message: 'Partner details updated successfully by admin.' });
+
+    } catch (err) {
+        await t.rollback();
+        logger.error(`Error updating partner ID ${partnerId} by admin:`, err);
+
+       
+        if (newPanPath) await fs.unlink(newPanPath).catch(() => {});
+        if (newIncPath) await fs.unlink(newIncPath).catch(() => {});
+        
+        if (err.message.includes('malicious file')) {
+            return res.status(400).json({ message: 'Invalid or malicious file detected.' });
+        }
+        
+        return res.status(500).json({ message: 'Failed to update partner details.' });
     }
 };
 
@@ -164,3 +246,6 @@ export const deletePartnerByAdmin = async (req, res) => {
         res.status(500).json({ message: 'Failed to delete the partner.' });
     }
 };
+
+
+//  DiscountCoupn CRUD 

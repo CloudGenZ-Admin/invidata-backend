@@ -67,5 +67,8 @@ router.get(
 );
 
 
+router.get('/dashboard-stats', verifyAdminAccessToken, adminController.getAdminDashboardStats);
+
+
 
 export default router;

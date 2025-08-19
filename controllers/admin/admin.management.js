@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import env from '../../config/env.js';
 import db from '../../models/index.js';
+import logger from '../../utils/logger.js'
 const Admin = db.Admin;
 
 const AdminPermission = db.AdminPermission;
@@ -162,8 +163,6 @@ export const getAllAdmins = async (req, res) => {
   }
 };
 
-
-
 export const deleteAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
@@ -186,7 +185,6 @@ export const deleteAdmin = async (req, res) => {
 };
 
 //  Permition Controllers 
-
 
 export const upsertPermissions = async (req, res) => {
   const t = await db.sequelize.transaction();
@@ -244,3 +242,43 @@ export const getAllPermissions = async (req, res) => {
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
+
+// Admin Dashboard
+
+
+export const getAdminDashboardStats = async (req, res) => {
+  try {
+  
+    const [totalPartners, totalClients] = await Promise.all([
+      Partner.count(),
+      User.count(),
+    ]);
+
+  
+    const totalRevenue = "150000.00";
+    const totalCommissionPaid = "15000.00";
+
+   
+    res.status(200).json({
+      success: true,
+      message: "Dashboard statistics fetched successfully.",
+      data: {
+        totalPartners,
+        totalClients,
+        totalRevenue,
+        totalCommissionPaid,
+      },
+    });
+  } catch (error) {
+   
+    logger.error('Error fetching admin dashboard stats:', error);
+
+    res.status(500).json({ 
+        success: false, 
+        message: 'An error occurred while fetching dashboard statistics.'
+    });
+  }
+};
+
+
+// Admin DiscountCoupon 

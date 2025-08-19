@@ -420,12 +420,14 @@ export const listSubDistributorsWithSales = async (req, res) => {
 export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
-  
+ 
+    const validatedData = req.body;
     const { partnerID } = req.partner;
 
+   
     const newCoupon = await DiscountCoupon.create({
-      ...req.body,
-      applicableTo: 'Client', 
+      ...validatedData,
+      applicableTo: 'Client',
       creatorID: partnerID,
       creatorType: 'Partner',
     }, { transaction: t });
@@ -461,7 +463,6 @@ export const getMyCoupons = async (req, res) => {
     res.status(500).json({ message: 'An internal server error occurred while fetching your coupons.' });
   }
 };
-
 
 export const deleteMyCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();

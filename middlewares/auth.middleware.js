@@ -94,7 +94,7 @@ export const verifyAdminAccessToken = async (req, res, next) => {
       return res.status(401).json({ message: 'Unauthorized: Admin not found' });
     }
 
-    // After fetching the admin, fetch global permissions
+    
     const templatePermissions = await AdminPermission.findAll();
     admin.Permissions = templatePermissions;
     req.admin = admin;

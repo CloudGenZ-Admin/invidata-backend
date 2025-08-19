@@ -33,6 +33,14 @@ router.get(
 );
 
 router.patch(
+  '/admins/permissions',
+  verifyAdminAccessToken,
+  isSuperAdmin,
+  validate(adminValidator.bulkPermissionsUpdateSchema),
+  adminController.updateAllAdminsPermissions
+);
+
+router.patch(
   '/admins/:id',
   verifyAdminAccessToken,
   isSuperAdmin,
@@ -47,11 +55,5 @@ router.delete(
   adminController.deleteAdmin
 );
 
-router.patch(
-  '/admins/permissions',
-  verifyAdminAccessToken,
-  isSuperAdmin,
-  validate(adminValidator.bulkPermissionsUpdateSchema),
-  adminController.updateAllAdminsPermissions
-);
+
 export default router;

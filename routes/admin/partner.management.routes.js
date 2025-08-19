@@ -1,6 +1,6 @@
 import express from 'express';
 import * as partnerController from '../../controllers/admin/partner.managment.js';
-import { verifyAdminAccessToken, isSuperAdmin } from '../../middlewares/auth.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin , checkPermission } from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import * as partnerValidator from '../../validators/admin.partner.validator.js';
 
@@ -9,6 +9,7 @@ const router = express.Router();
 
 router.get(
   '/partners/dashboard-stats',
+  isSuperAdmin,
   verifyAdminAccessToken,
   partnerController.getPartnerDashboardStats
 );
@@ -17,29 +18,33 @@ router.get(
 router.get(
   '/partners/getAll',
   verifyAdminAccessToken,
+  isSuperAdmin,
   validate(partnerValidator.getAllPartnersSchema),
   partnerController.getAllPartners
 );
 
 router.get(
   '/partners/getByid/:id',
+  isSuperAdmin,
   verifyAdminAccessToken,
   partnerController.getPartnerById
 );
 
-
+// Done
 router.post(
   '/partners/createByAdmin',
   verifyAdminAccessToken,
-  isSuperAdmin,
+  checkPermission('Partner', 'create'),
   validate(partnerValidator.createPartnerSchema),
   partnerController.createPartnerByAdmin
 );
 
 
+// Done
 router.patch(
   '/partners/Status/:id/status',
   verifyAdminAccessToken,
+   checkPermission('Partner', 'create'),
   validate(partnerValidator.updatePartnerStatusSchema),
   partnerController.updatePartnerStatus
 );
@@ -48,7 +53,7 @@ router.patch(
 router.patch(
   '/partners/update/:id',
   verifyAdminAccessToken,
-  isSuperAdmin,
+ checkPermission('Partner', 'update'),
   validate(partnerValidator.updatePartnerSchema),
   partnerController.updatePartnerByAdmin
 );
@@ -57,7 +62,7 @@ router.patch(
 router.delete(
   '/partners/delete/:id',
   verifyAdminAccessToken,
-  isSuperAdmin,
+   checkPermission('Partner', 'delete'),
   partnerController.deletePartnerByAdmin
 );
 

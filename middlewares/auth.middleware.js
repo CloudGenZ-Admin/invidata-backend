@@ -4,6 +4,7 @@ import db from '../models/index.js';
 import logger from '../utils/logger.js';
 
 const { User, Partner, Admin } = db;
+const AdminPermission = db.AdminPermission;
 
 const decodeAuthToken = (authHeader) => {
   if (!authHeader?.startsWith('Bearer ')) {
@@ -84,15 +85,20 @@ export const verifyAdminAccessToken = async (req, res, next) => {
   try {
     const decoded = decodeAuthToken(req.headers.authorization);
 
+    
     const admin = await Admin.findByPk(decoded.userID, {
-      attributes: { exclude: ['userPassword'] }
+      attributes: { exclude: ['userPassword'] },
+      include: [{
+        model: AdminPermission,
+        as: 'Permissions'
+      }]
     });
 
     if (!admin) {
       return res.status(401).json({ message: 'Unauthorized: Admin not found' });
     }
 
-    req.admin = admin;
+    req.admin = admin; 
     next();
   } catch (err) {
     logger.error(`Admin token verification failed: ${err.message}`);
@@ -105,7 +111,7 @@ export const verifyAdminAccessToken = async (req, res, next) => {
 
 export const isSuperAdmin = (req, res, next) => {
   if (req.admin?.userType === 'SuperAdmin') return next();
-  return res.status(403).json({ message: 'Only SuperAdmin can perform this action' });
+  return res.status(403).json({ message: ' Only SuperAdmin can perform this action' });
 };
 
 export const isAdmin = (req, res, next) => {
@@ -113,12 +119,29 @@ export const isAdmin = (req, res, next) => {
   return res.status(403).json({ message: 'Only Admins can perform this action' });
 };
 
-export const canManageClients = (req, res, next) => {
-  const allowedRoles = ['SuperAdmin', 'Admin'];
-  if (req.admin && allowedRoles.includes(req.admin.userType)) {
-    return next();
-  }
-  return res.status(403).json({ message: ' You do not have permission to manage clients.' });
+export const checkPermission = (entityType, action) => {
+  return (req, res, next) => {
+    const admin = req.admin;
+
+   
+    if (admin.userType === 'SuperAdmin') {
+      return next();
+    }
+    
+    
+    if (admin.userType === 'Admin') {
+      const permissions = admin.Permissions || [];
+      const entityPermission = permissions.find(p => p.entityType === entityType);
+
+      if (entityPermission) {
+        const actionKey = `can${action.charAt(0).toUpperCase() + action.slice(1)}`; 
+        if (entityPermission[actionKey] === true) {
+          return next(); 
+        }
+      }
+    }
+
+   
+    return res.status(403).json({ message: `Forbidden: You do not have permission to ${action} ${entityType}s.` });
+  };
 };
-
-

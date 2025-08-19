@@ -184,13 +184,13 @@ export const addSubUser = async (req, res) => {
     const owner = req.user;
     const { userFullname, userName, userEmail, userMobile, userPassword } = req.body;
 
-    // Edge Case: Check sub-user limit
+    
     const currentSubUsers = await User.count({ where: { parentUserID: owner.userID } });
     if (currentSubUsers >= owner.maxSubUser) {
       return res.status(403).json({ message: `Cannot add more sub-users. Limit of ${owner.maxSubUser} reached.` });
     }
 
-    // Edge Case: Check for uniqueness
+   
     const existingUser = await User.findOne({
       where: { [Op.or]: [{ userName }, { userEmail }, { userMobile }] }
     });
@@ -198,7 +198,7 @@ export const addSubUser = async (req, res) => {
       return res.status(409).json({ message: 'Username, email, or mobile already in use.' });
     }
     
-    // Edge Case: A Multi-User cannot create a sub-user of themselves.
+   
     if (owner.userEmail === userEmail || owner.userName === userName) {
         return res.status(400).json({ message: "You cannot create a sub-user with your own credentials." });
     }

@@ -235,8 +235,6 @@ export const listSubDistributors = async (req, res) => {
 };
 
 
-
-
 export const getDashboardData = async (req, res) => {
     const partnerId = req.partner.partnerID;
     const partnerTier = req.partner.tierID;

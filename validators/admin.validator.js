@@ -1,4 +1,14 @@
 import Joi from 'joi';
+
+export const permissionSchema = Joi.object({
+  entityType: Joi.string().valid('Client', 'Partner').required(),
+  canCreate: Joi.boolean().default(false),
+  canUpdate: Joi.boolean().default(false),
+  canDelete: Joi.boolean().default(false),
+});
+
+
+
 export const loginSchema = Joi.object({
   userEmail: Joi.string().email().required(), 
   password: Joi.string().required(),
@@ -23,9 +33,3 @@ export const updateAdminSchema = Joi.object({
 });
 
 
-export const bulkPermissionsUpdateSchema = Joi.object({
-  canCreate: Joi.boolean().required(),
-  canRead: Joi.boolean().required(),
-  canUpdate: Joi.boolean().required(),
-  canDelete: Joi.boolean().required(),
-});

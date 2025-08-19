@@ -1,6 +1,6 @@
 import express from 'express';
 import * as clientMgmtController from '../../controllers/admin/client.managment.js';
-import { verifyAdminAccessToken, canManageClients } from '../../middlewares/auth.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin ,checkPermission  ,  isAdmin} from '../../middlewares/auth.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import * as clientValidator from '../../validators/admin.clientManagement.validator.js';
 
@@ -10,7 +10,7 @@ const router = express.Router();
 router.get(
   '/clients/dashboard-stats',
   verifyAdminAccessToken,
-  canManageClients,
+   isSuperAdmin,
   clientMgmtController.getClientDashboardStats
 );
 
@@ -18,7 +18,7 @@ router.get(
 router.post(
   '/clients/assign',
   verifyAdminAccessToken,
-  canManageClients,
+    isSuperAdmin,
   validate(clientValidator.assignClientSchema),
   clientMgmtController.assignClientToPartner
 );
@@ -27,7 +27,7 @@ router.post(
 router.get(
   '/clients/getAllClients',
   verifyAdminAccessToken,
-  canManageClients,
+    isAdmin,
   clientMgmtController.getAllClients
 );
 
@@ -35,7 +35,7 @@ router.get(
 router.post(
   '/clients/createClients',
   verifyAdminAccessToken,
-  canManageClients,
+  checkPermission('Client', 'create'),
   validate(clientValidator.createClientSchema),
   clientMgmtController.createClientByAdmin
 );
@@ -44,7 +44,7 @@ router.post(
 router.get(
   '/clients/getByid/:id',
   verifyAdminAccessToken,
-  canManageClients,
+   isAdmin,
   clientMgmtController.getClientById
 );
 
@@ -52,7 +52,7 @@ router.get(
 router.put(
   '/clients/update/:id',
   verifyAdminAccessToken,
-  canManageClients,
+  checkPermission('Client', 'update'),
   validate(clientValidator.updateClientSchema),
   clientMgmtController.updateClientByAdmin
 );
@@ -61,7 +61,7 @@ router.put(
 router.delete(
   '/clients/delete/:id',
   verifyAdminAccessToken,
-  canManageClients,
+  checkPermission('Client', 'delete'),
   clientMgmtController.deleteClientByAdmin
 );
 
@@ -69,7 +69,7 @@ router.delete(
 router.post(
   '/clients/:clientId/unassign',
   verifyAdminAccessToken,
-  canManageClients,
+ isSuperAdmin,
   clientMgmtController.unassignClientFromPartner
 );
 

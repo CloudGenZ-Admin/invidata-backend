@@ -451,7 +451,6 @@ export const logout = async (req, res) => {
 };
 
 
-
 export const completeProfile = async (req, res) => {
   const partnerId = req.partner.partnerID;
 

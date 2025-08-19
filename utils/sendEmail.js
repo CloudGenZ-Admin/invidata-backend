@@ -51,7 +51,7 @@ export const sendEmail = async (to, subject, html) => {
 export const sendVerificationEmail = async (email, otp) => {
     const subject = 'Verify Your Email Address';
     const htmlBody = `
-        <h1>Welcome to the Partner Program!</h1>
+        <h1>Welcome to the Invidata Program!</h1>
         <p>Thank you for signing up. Please use the following OTP to verify your email address:</p>
         <h2 style="color: #333; font-size: 28px; letter-spacing: 2px;"><strong>${otp}</strong></h2>
         <p>This OTP is valid for 10 minutes.</p>

@@ -92,24 +92,37 @@ export const createAdmin = async (req, res) => {
   try {
     const { userFullname, userName, userEmail, userMobile, password, permissions } = req.body;
 
+  
     const hashedPassword = await bcrypt.hash(password, 10);
 
+   
     const admin = await Admin.create({
-      userFullname, userName, userEmail, userMobile,
+      userFullname, 
+      userName, 
+      userEmail, 
+      userMobile,
       userPassword: hashedPassword,
-      userType: 'Admin', 
+      userType: 'Admin'
     }, { transaction: t });
 
+   
     if (permissions && permissions.length > 0) {
-      const permissionRecords = permissions.map(p => ({
-        ...p,
-        adminID: admin.userID
-      }));
-      await AdminPermission.bulkCreate(permissionRecords, { transaction: t });
+      for (const perm of permissions) {
+        await AdminPermission.upsert({
+          entityType: perm.entityType,
+          canCreate: perm.canCreate ?? false,
+          canUpdate: perm.canUpdate ?? false,
+          canDelete: perm.canDelete ?? false
+        }, { transaction: t });
+      }
     }
 
     await t.commit();
-    res.status(201).json({ message: 'Admin created successfully', admin });
+
+    res.status(201).json({ 
+      message: 'Admin created successfully with permissions', 
+      admin 
+    });
   } catch (err) {
     await t.rollback();
     res.status(500).json({ message: 'Server error', error: err.message });
@@ -128,73 +141,76 @@ export const updateAdmin = async (req, res) => {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
+   
     await admin.update(adminData, { transaction: t });
-    
-    
+
+   
     if (permissions && Array.isArray(permissions)) {
       for (const perm of permissions) {
-        await AdminPermission.upsert(
-          {
-            adminID: adminId,
-            entityType: perm.entityType,
-            canCreate: perm.canCreate,
-            canUpdate: perm.canUpdate,
-            canDelete: perm.canDelete,
-          },
-          { transaction: t }
-        );
+        await AdminPermission.upsert({
+          entityType: perm.entityType,
+          canCreate: perm.canCreate ?? false,
+          canUpdate: perm.canUpdate ?? false,
+          canDelete: perm.canDelete ?? false,
+        }, { transaction: t });
       }
     }
-    
+
     await t.commit();
-    
-    const updatedAdmin = await Admin.findByPk(adminId, { 
-      include: ['Permissions'],
+
+ 
+    const updatedAdmin = await Admin.findByPk(adminId, {
       attributes: { exclude: ['userPassword'] }
     });
 
-    res.json({ message: 'Admin updated successfully', admin: updatedAdmin });
+    const allPermissions = await AdminPermission.findAll();
+
+    res.json({ 
+      message: 'Admin updated successfully', 
+      admin: updatedAdmin,
+      permissions: allPermissions
+    });
   } catch (err) {
     await t.rollback();
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
 
+
 export const getAllAdmins = async (req, res) => {
   try {
     const admins = await Admin.findAll({
-        where: { userType: 'Admin' },
-        attributes: { exclude: ['userPassword'] },
-        include: [{
-            model: AdminPermission,
-            as: 'Permissions'
-        }],
-        order: [['createdAt', 'DESC']]
+      where: { userType: 'Admin' },
+      attributes: { exclude: ['userPassword'] },
+      order: [['createdAt', 'DESC']]
     });
-    res.json(admins);
+
+  
+    const permissions = await AdminPermission.findAll();
+
+    res.json({ admins, permissions });
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
 };
+
 
 export const deleteAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
     const adminId = req.params.id;
     const admin = await Admin.findByPk(adminId);
+
     if (!admin) {
       await t.rollback();
       return res.status(404).json({ message: 'Admin not found' });
     }
 
-   
-    await AdminPermission.destroy({ where: { adminID: adminId }, transaction: t });
-
-   
+  
     await admin.destroy({ transaction: t });
 
     await t.commit();
-    res.json({ message: 'Admin and associated permissions deleted successfully' });
+    res.json({ message: 'Admin deleted successfully (permissions remain centralized)' });
   } catch (err) {
     await t.rollback();
     res.status(500).json({ message: 'Server error', error: err.message });

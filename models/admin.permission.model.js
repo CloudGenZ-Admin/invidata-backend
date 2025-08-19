@@ -7,14 +7,6 @@ export default (sequelize) => {
       primaryKey: true,
       autoIncrement: true
     },
-    adminID: {
-      type: DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: 'admin',
-        key: 'userID'
-      }
-    },
     entityType: {
       type: DataTypes.ENUM('Client', 'Partner'),
       allowNull: false

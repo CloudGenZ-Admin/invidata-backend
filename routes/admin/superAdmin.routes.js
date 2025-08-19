@@ -32,13 +32,6 @@ router.get(
   adminController.getAllAdmins
 );
 
-router.patch(
-  '/admins/permissions',
-  verifyAdminAccessToken,
-  isSuperAdmin,
-  validate(adminValidator.permissionSchema ),
-  adminController.createAdmin
-);
 
 router.patch(
   '/admins/:id',

@@ -1,10 +1,10 @@
 import express from 'express';
 import * as adminController from '../../controllers/admin/admin.management.js';
-import { verifyAdminAccessToken, isSuperAdmin } from '../../middlewares/auth.middleware.js';
-import { validate } from '../../middlewares/validate.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin  } from '../../middlewares/auth.middleware.js';
+import { validate , validateParams} from '../../middlewares/validate.middleware.js';
 import * as adminValidator from '../../validators/admin.validator.js';
 import * as permissionValidator from '../../validators/admin.permission.validator.js';
-
+import * as couponValidator from '../../validators/admin.coupon.validator.js';
 const router = express.Router();
 
 // Login Admin / Superadmin
@@ -65,6 +65,33 @@ router.get(
   isSuperAdmin,
   adminController.getAllPermissions
 );
+
+// CouponCode
+
+router.post(
+  '/coupons/create',
+  verifyAdminAccessToken,
+  validate(couponValidator.adminCreateCouponSchema),
+  adminController.createCoupon
+);
+
+
+router.get(
+  '/coupons/all',
+  verifyAdminAccessToken,
+  adminController.getAllCoupons
+);
+
+
+
+router.delete(
+  '/coupons/delete/:id',
+  verifyAdminAccessToken,
+  validateParams(couponValidator.couponIdParamSchema),
+  adminController.deleteCoupon
+);
+
+
 
 
 router.get('/dashboard-stats', verifyAdminAccessToken, adminController.getAdminDashboardStats);

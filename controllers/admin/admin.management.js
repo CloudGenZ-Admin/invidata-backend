@@ -6,6 +6,7 @@ import logger from '../../utils/logger.js'
 const Admin = db.Admin;
 
 const AdminPermission = db.AdminPermission;
+const DiscountCoupon = db.DiscountCoupon;
 
 const generateAdminTokens = (userID, userType) => {
   const adminAccessToken = jwt.sign(
@@ -281,4 +282,69 @@ export const getAdminDashboardStats = async (req, res) => {
 };
 
 
-// Admin DiscountCoupon 
+
+export const createCoupon = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+   
+    const { userID, userType } = req.user;
+
+    const newCoupon = await DiscountCoupon.create({
+      ...req.body,
+      creatorID: userID,
+      creatorType: userType, 
+    }, { transaction: t });
+
+    await t.commit();
+    logger.info(`Coupon '${newCoupon.couponCode}' created by ${userType} (ID: ${userID})`);
+    res.status(201).json({ message: `Coupon created by ${userType} successfully.`, coupon: newCoupon });
+  } catch (error) {
+    await t.rollback();
+    
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ message: 'This coupon code already exists.' });
+    }
+    logger.error(`Error creating coupon by ${req.user?.userType} (ID: ${req.user?.userID}):`, error);
+    res.status(500).json({ message: 'An internal server error occurred while creating the coupon.' });
+  }
+};
+
+
+export const getAllCoupons = async (req, res) => {
+  try {
+    const coupons = await DiscountCoupon.findAll({
+      order: [['createdAt', 'DESC']],
+    });
+    res.status(200).json(coupons);
+  } catch (error) {
+    logger.error('Error fetching all coupons for admin:', error);
+    res.status(500).json({ message: 'An internal server error occurred while fetching coupons.' });
+  }
+};
+
+
+
+
+export const deleteCoupon = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+    const { id } = req.params;
+    const result = await DiscountCoupon.destroy({
+      where: { couponID: id },
+      transaction: t,
+    });
+
+    if (result === 0) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Coupon not found.' });
+    }
+
+    await t.commit();
+    logger.info(`Coupon ID ${id} deleted by ${req.user.userType} (ID: ${req.user.userID})`);
+    res.status(200).json({ message: 'Coupon deleted successfully.' });
+  } catch (error) {
+    await t.rollback();
+    logger.error(`Error deleting coupon ID ${req.params.id}:`, error);
+    res.status(500).json({ message: 'An internal server error occurred while deleting the coupon.' });
+  }
+};

@@ -13,6 +13,7 @@ const Partner = db.Partner;
 const PartnerDocument = db.PartnerDocument;
 const User = db.User;
 const PartnerRefreshToken = db.PartnerRefreshToken;
+const DiscountCoupon = db.DiscountCoupon;
 
 export const getPartnerDashboardStats = async (req, res) => {
     try {
@@ -248,4 +249,83 @@ export const deletePartnerByAdmin = async (req, res) => {
 };
 
 
-//  DiscountCoupn CRUD 
+
+
+export const createCoupon = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+    
+    const { partnerID } = req.partner;
+
+    const newCoupon = await DiscountCoupon.create({
+      ...req.body,
+      applicableTo: 'Client', 
+      creatorID: partnerID,
+      creatorType: 'Partner',
+    }, { transaction: t });
+
+    await t.commit();
+    logger.info(`Coupon '${newCoupon.couponCode}' created by Partner (ID: ${partnerID})`);
+    res.status(201).json({ message: 'Coupon for your clients created successfully.', coupon: newCoupon });
+  } catch (error) {
+    await t.rollback();
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      return res.status(409).json({ message: 'This coupon code already exists.' });
+    }
+    logger.error(`Error creating coupon by Partner (ID: ${req.partner?.partnerID}):`, error);
+    res.status(500).json({ message: 'An internal server error occurred while creating the coupon.' });
+  }
+};
+
+
+export const getMyCoupons = async (req, res) => {
+  try {
+    const { partnerID } = req.partner;
+    const coupons = await DiscountCoupon.findAll({
+      where: {
+        creatorID: partnerID,
+        creatorType: 'Partner',
+      },
+      order: [['createdAt', 'DESC']],
+    });
+    res.status(200).json(coupons);
+  } catch (error) {
+    logger.error(`Error fetching coupons for Partner (ID: ${req.partner?.partnerID}):`, error);
+    res.status(500).json({ message: 'An internal server error occurred while fetching your coupons.' });
+  }
+};
+
+
+
+
+
+export const deleteMyCoupon = async (req, res) => {
+  const t = await db.sequelize.transaction();
+  try {
+    const { id } = req.params;
+    const { partnerID } = req.partner;
+
+   
+    const result = await DiscountCoupon.destroy({
+      where: {
+        couponID: id,
+        creatorID: partnerID,
+        creatorType: 'Partner',
+      },
+      transaction: t,
+    });
+
+    if (result === 0) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Coupon not found or you do not have permission to delete it.' });
+    }
+
+    await t.commit();
+    logger.info(`Coupon ID ${id} deleted by Partner (ID: ${partnerID})`);
+    res.status(200).json({ message: 'Coupon deleted successfully.' });
+  } catch (error) {
+    await t.rollback();
+    logger.error(`Error deleting coupon ${id} by partner ${req.partner.partnerID}:`, error);
+    res.status(500).json({ message: 'An internal server error occurred while deleting the coupon.' });
+  }
+};

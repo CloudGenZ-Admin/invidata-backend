@@ -60,8 +60,9 @@ export const refreshAdminToken = async (req, res) => {
   }
 };
 
-export const adminLogin = async (req, res) => {
-  try {
+
+export const adminLogin = async (req, res) => { 
+   try {
    
     const { userEmail, userName, password } = req.body;
 

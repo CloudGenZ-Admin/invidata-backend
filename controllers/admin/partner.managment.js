@@ -48,10 +48,22 @@ export const getAllPartners = async (req, res) => {
             where: whereClause,
             attributes: {
                 include: [
-                    [db.sequelize.literal(`(SELECT COUNT(*) FROM users WHERE users.partnerID = Partner.partnerID)`), 'clientCount']
+                    [
+                        db.sequelize.literal(
+                            `(SELECT COUNT(*) FROM Users WHERE Users.partnerID = Partner.partnerID)`
+                        ),
+                        'clientCount'
+                    ]
                 ],
-                exclude: ['password', 'mobileOtp', 'emailOtp', 'otpExpiresAt', 'partnerEmailOtp', 'partnerMobileOtp', 'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt']
+                exclude: [
+                    'password', 'mobileOtp', 'emailOtp', 'otpExpiresAt',
+                    'partnerEmailOtp', 'partnerMobileOtp',
+                    'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt'
+                ]
             },
+
+
+
             limit: parseInt(limit),
             offset: parseInt(offset),
             order: [['createdAt', 'DESC']],

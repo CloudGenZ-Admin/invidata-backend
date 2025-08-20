@@ -33,6 +33,7 @@ export default (sequelize) => {
         },
       },
     },
+    
 
     
     maxDiscountPercentage: { type: DataTypes.INTEGER, defaultValue: 0 },

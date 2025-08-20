@@ -1,7 +1,7 @@
 import express from "express";
 const router = express.Router();
 
-import { getSystemConfigs, createOrUpdateSystemConfig } from "../../controllers/admin/systemconfig.controller.js";
+import { getSystemConfigs, createOrUpdateSystemConfig } from "../../controllers/admin/systemconfig.controller.js.js";
 import { validate } from "../../middlewares/validate.middleware.js";
 import { createOrUpdateSystemConfigSchema } from "../../validators/systemConfig.validator.js";
 import { verifyAdminAccessToken, isSuperAdmin, checkPermission } from "../../middlewares/auth.middleware.js";
@@ -11,8 +11,6 @@ import { verifyAdminAccessToken, isSuperAdmin, checkPermission } from "../../mid
 
 router.get(
   "/system/configurations",
-  verifyAdminAccessToken,
-  isSuperAdmin, 
   getSystemConfigs
 );
 

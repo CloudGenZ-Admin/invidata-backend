@@ -8,7 +8,14 @@ export default (sequelize) => {
       autoIncrement: true
     },
     entityType: {
-      type: DataTypes.ENUM('Client', 'Partner'),
+    
+      type: DataTypes.ENUM(
+        'Client',
+        'Partner',
+        'Coupon',
+        'SystemConfiguration',
+        'Admin'
+      ),
       allowNull: false,
       unique: true
     },
@@ -28,7 +35,6 @@ export default (sequelize) => {
     tableName: 'admin_permissions',
     timestamps: true
   });
-
+  
   return AdminPermission;
 };
-

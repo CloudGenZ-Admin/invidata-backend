@@ -186,6 +186,7 @@ export const getAllAdmins = async (req, res) => {
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
+
 };
 
 export const deleteAdmin = async (req, res) => {
@@ -209,33 +210,55 @@ export const deleteAdmin = async (req, res) => {
   }
 };
 
-//  Permition Controllers 
+
 
 export const upsertPermissions = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
-    const { permissions } = req.body;
+    const { permissions: incomingPermissions } = req.body;
 
-    if (!permissions || !Array.isArray(permissions)) {
+    if (!incomingPermissions || !Array.isArray(incomingPermissions)) {
       await t.rollback();
       return res.status(400).json({ message: "Permissions array is required" });
     }
 
    
-    for (const perm of permissions) {
-      if (!["Client", "Partner"].includes(perm.entityType)) {
-        await t.rollback();
-        return res.status(400).json({ message: "Invalid entityType found" });
-      }
+    const allPossibleEntityTypes = [
+      'Client',
+      'Partner',
+      'Coupon',
+      'SystemConfiguration',
+      'Admin'
+    ];
 
-      await AdminPermission.upsert(
+   
+    const permissionsMap = new Map();
+    for (const perm of incomingPermissions) {
+        if (!allPossibleEntityTypes.includes(perm.entityType)) {
+            await t.rollback();
+            return res.status(400).json({ message: `Invalid entityType found: ${perm.entityType}` });
+        }
+        permissionsMap.set(perm.entityType, perm);
+    }
+    
+   
+    for (const entity of allPossibleEntityTypes) {
+       
+        const permData = permissionsMap.get(entity);
+
+        await AdminPermission.upsert(
         {
-          entityType: perm.entityType,
-          canCreate: perm.canCreate ?? false,
-          canUpdate: perm.canUpdate ?? false,
-          canDelete: perm.canDelete ?? false,
+          entityType: entity,
+          
+          canCreate: permData ? (permData.canCreate ?? false) : false,
+          canUpdate: permData ? (permData.canUpdate ?? false) : false,
+          canDelete: permData ? (permData.canDelete ?? false) : false,
         },
-        { transaction: t }
+        { 
+
+            conflictFields: ['entityType'],
+            transaction: t 
+        }
       );
     }
 
@@ -254,6 +277,7 @@ export const upsertPermissions = async (req, res) => {
     res.status(500).json({ message: "Server error", error: err.message });
   }
 };
+
 
 
 export const getAllPermissions = async (req, res) => {
@@ -304,8 +328,7 @@ export const getAdminDashboardStats = async (req, res) => {
   }
 };
 
-
-
+// Coupon Management
 export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
@@ -332,7 +355,6 @@ export const createCoupon = async (req, res) => {
   }
 };
 
-
 export const getAllCoupons = async (req, res) => {
   try {
     const coupons = await DiscountCoupon.findAll({
@@ -344,8 +366,6 @@ export const getAllCoupons = async (req, res) => {
     res.status(500).json({ message: 'An internal server error occurred while fetching coupons.' });
   }
 };
-
-
 
 
 export const deleteCoupon = async (req, res) => {

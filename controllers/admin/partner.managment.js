@@ -1,4 +1,3 @@
-
 import db from '../../models/index.js';
 import { Op } from 'sequelize';
 import bcrypt from 'bcrypt';

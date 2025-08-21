@@ -245,7 +245,7 @@ export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => 
       <p>We’re excited to let you know that your account has been successfully created by our admin team.</p>
       <p>Please verify your email to activate your account and start using our services.</p>
       <p style="text-align: center; margin: 20px 0;">
-        <a href="${env.FRONTEND_URL}/verify-email" 
+        <a href="${env.FRONTEND_URL}/signin" 
            style="display: inline-block; background-color: #28a745; color: white; 
                   padding: 12px 25px; text-decoration: none; border-radius: 5px; font-weight: bold;">
           Verify Email

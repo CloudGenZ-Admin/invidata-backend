@@ -44,6 +44,10 @@ export const inviteSubDistributor = async (req, res) => {
       return res.status(200).json({ message: `An invitation has already been sent to ${email}.` });
     }
 
+    if (existingPartner && existingPartner.status === 'Independent') {
+      return res.status(200).json({ message: `Now SubDistributer Is Independent ${email}.` });
+    }
+
   
     let referralCode = parentPartner.referralCode;
     if (!referralCode) {

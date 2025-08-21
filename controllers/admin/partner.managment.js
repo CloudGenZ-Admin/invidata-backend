@@ -47,6 +47,7 @@ export const getAllPartners = async (req, res) => {
         const { count, rows } = await Partner.findAndCountAll({
             where: whereClause,
             attributes: {
+
                 include: [
                     [
                         db.sequelize.literal(
@@ -55,14 +56,14 @@ export const getAllPartners = async (req, res) => {
                         'clientCount'
                     ]
                 ],
+
                 exclude: [
                     'password', 'mobileOtp', 'emailOtp', 'otpExpiresAt',
                     'partnerEmailOtp', 'partnerMobileOtp',
                     'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt'
                 ]
+                
             },
-
-
 
             limit: parseInt(limit),
             offset: parseInt(offset),

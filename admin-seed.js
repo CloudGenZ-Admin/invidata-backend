@@ -1,4 +1,3 @@
-// seed-admin.js
 import 'dotenv/config';
 import bcrypt from 'bcrypt';
 import db from './models/index.js'; 
@@ -18,7 +17,7 @@ const { sequelize, Admin } = db;
 
    const admin = await Admin.create({
   userFullname: 'Super Admin',
-  userName: 'Super Admin', // must be unique
+  userName: 'SuperAdmin', // must be unique
   userEmail: 'admin@admin.com',
   userMobile: '9999999999',  // or any valid number
   userPassword: hash,

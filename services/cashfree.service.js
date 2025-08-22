@@ -1,6 +1,7 @@
 import axios from 'axios';
 import crypto from 'crypto';
 import env from '../config/env.js';
+import logger from '../utils/logger.js';
 
 const CASHFREE_API_URL = env.CASHFREE_API_URL || 'https://sandbox.cashfree.com/pg';
 const CASHFREE_CLIENT_ID = env.CASHFREE_CLIENT_ID;

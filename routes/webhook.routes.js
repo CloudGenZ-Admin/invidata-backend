@@ -14,6 +14,6 @@ router.use(cors());
 router.post('/cashfree', handleCashfreeWebhook);
 
 
-router.post('/cashfree/return', express.json(), handleCashfreeReturn);
+router.post('/cashfree/return', express.urlencoded({ extended: true }), handleCashfreeReturn);
 
 export default router;

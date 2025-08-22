@@ -29,11 +29,16 @@ const envSchema = Joi.object({
 
 
   FRONTEND_URL: Joi.string().uri().required(),
+  BACKEND_URL: Joi.string().uri().required(),
 
+  
+  CASHFREE_API_URL: Joi.string().uri().default('https://sandbox.cashfree.com/pg'),
+  CASHFREE_CLIENT_ID: Joi.string().required(),
+  CASHFREE_CLIENT_SECRET: Joi.string().required(),
+  CASHFREE_WEBHOOK_SECRET: Joi.string().required(),
 
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),
- 
   DB_PASS: Joi.string().required(),
   DB_NAME: Joi.string().required(),
   DB_DIALECT: Joi.string().valid('mysql', 'postgres', 'mssql').required()
@@ -41,8 +46,8 @@ const envSchema = Joi.object({
 
 const { error, value: env } = envSchema.validate(process.env, { abortEarly: false });
 if (error) {
-  console.error('❌ Env validation failed:', error.message);
+  console.error(' Env validation failed:', error.message);
   process.exit(1);
 }
 
-export default env;
+export default env ;

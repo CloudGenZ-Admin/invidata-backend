@@ -24,23 +24,34 @@ import clientManagementRoutes from './routes/admin/client.management.routes.js'
 
 import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
 
+import webhookRoutes from './routes/webhook.routes.js';
 
 const app = express();
-
 
 app.use(helmet());
 
 
+app.use('/api/webhooks', cors({
+  origin: '*', // Allow all origins for webhooks
+  credentials: false
+}));
+
+
+app.use('/api/webhooks', webhookRoutes);
+
 const allowedOrigins = [
   'http://localhost:5173', // React dev environment
   'http://31.97.207.35',
-  'https://dev1.invidata.tech'
+  'https://dev1.invidata.tech',
+  'https://sandbox.cashfree.com', // Cashfree sandbox
+  'https://api.cashfree.com', // Cashfree production
+  'https://payments.cashfree.com', // Cashfree payments
   // 'https://your-production-domain.com' // Add your production frontend domain here
 ];
 
 const corsOptions = {
   origin: (origin, callback) => {
-   
+    // Allow requests with no origin (like server-to-server calls, webhooks)
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -52,7 +63,13 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({
+  verify: (req, res, buf) => {
+    req.rawBody = buf.toString();
+  },
+  limit: '10kb'
+}));
+
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 app.get('/api', (req, res) => {
@@ -85,12 +102,6 @@ app.use('/api/client-management', clientManagementRoutes);
 app.use('/api/system-config', systemConfigRoutes);
 
 
-
-
-
-
-
-
 app.use((req, res, next) => {
   const error = new Error(`Route Not Found - ${req.method} ${req.originalUrl}`);
   error.statusCode = 404;
@@ -101,12 +112,10 @@ app.use((req, res, next) => {
 app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   
-  
   const message = (process.env.NODE_ENV === 'production' && statusCode === 500)
     ? 'An unexpected error occurred on the server.'
     : err.message;
   
- 
   logger.error(err.stack);
   
   res.status(statusCode).json({
@@ -115,7 +124,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-
 app.get('/', (req, res) => {
   res.status(200).json({
     status: 'success',
@@ -123,15 +131,12 @@ app.get('/', (req, res) => {
   });
 });
 
-
-
 const startServer = async () => {
   try {
     logger.info("Attempting to authenticate database connection...");
     await db.sequelize.authenticate();
     logger.info("Database connection has been established successfully.");
 
-   
     await db.sequelize.sync({ alter: true });
     logger.info("Database schema synced (tables altered to match models).");
 

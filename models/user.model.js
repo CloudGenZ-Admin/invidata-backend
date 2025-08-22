@@ -65,6 +65,12 @@ export default (sequelize, DataTypes) => {
       comment: 'Subscription expiry date from Cashfree'
     },
 
+     subscriptionStatus: {
+      type: DataTypes.ENUM('NotSubscribed', 'Active', 'Failed', 'Cancelled'),
+      defaultValue: 'NotSubscribed',
+      allowNull: false,
+    },
+
     userType: {
       type: DataTypes.ENUM(
         'Single User', 
@@ -74,7 +80,8 @@ export default (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: 'Single User'
     },
-
+     
+    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, 
 
     planName: {
       type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),

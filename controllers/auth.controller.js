@@ -1,3 +1,4 @@
+import env from '../config/env.js';
 import db from '../models/index.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -6,7 +7,7 @@ import { generateOTP, hashOTP } from '../utils/otp.js';
 import { sendOTPSMS } from '../utils/sms.js';
 import { sendVerificationEmail , sendPartnerReferralSuccessEmail } from '../utils/sendEmail.js';
 import logger from '../utils/logger.js';
-import env from '../config/env.js';
+
 
 const User = db.User;
 const RefreshToken = db.RefreshToken;

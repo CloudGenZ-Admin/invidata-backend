@@ -44,6 +44,7 @@ const getDiscountDetails = async (basePrice, discountCode) => {
 };
 
 const calculatePrice = async (userCount, discountCode) => {
+  // Dont Use Hardcore Price Use DB 
   const renewalPrice = userCount === 1 ? 12000 : 900 * 12 * userCount;
   const discountInfo = await getDiscountDetails(renewalPrice, discountCode);
   return { authPrice: discountInfo.finalPrice, renewalPrice, discountInfo };

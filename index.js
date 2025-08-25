@@ -26,6 +26,8 @@ import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
 
 import webhookRoutes from './routes/webhook.routes.js';
 
+import authRoutes from './routes/auth.routes.js';
+
 const app = express();
 
 app.use(helmet());
@@ -100,6 +102,10 @@ app.use('/api/client-management', clientManagementRoutes);
 
 // API Routes for System Configuration in Admin Panel
 app.use('/api/system-config', systemConfigRoutes);
+
+// API Routes for Software Products
+// API Routes for Authentication
+app.use('/api/Productauth', authRoutes);
 
 
 app.use((req, res, next) => {

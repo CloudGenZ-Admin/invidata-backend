@@ -71,9 +71,10 @@ export default (sequelize, DataTypes) => {
 
     userType: {
       type: DataTypes.ENUM(
-        'Single User',
-        'Multiple User',
-        'Sub User'
+         'Free User', 
+         'Single User',
+         'Multiple User',
+         'Sub User'
       ),
       allowNull: false,
       defaultValue: 'Single User'

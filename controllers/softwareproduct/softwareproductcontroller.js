@@ -1,16 +1,22 @@
 import db from '../../models/index.js';
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
+import logger from '../../utils/logger.js';
 
 const User = db.User;
 const ProductVersion = db.ProductVersion;
+
+
+const isPaidUser = (userType) => {
+  return userType === 'Single User' || userType === 'Multiple User';
+};
 
 
 export const login = async (req, res) => {
   try {
     const { userEmail, userMobile, userName, password, userMachineAddress } = req.body;
 
-    if ((!userEmail && !userMobile && !userName) || !password || !userMachineAddress) {
+    if ((!userEmail || !userMobile || !userName) && !password && !userMachineAddress) {
       return res.status(400).json({
         message: 'Email/Mobile/Username, password, and machine address are required.'
       });
@@ -75,7 +81,6 @@ export const logout = async (req, res) => {
 };
 
 
-
 export const getProductVersion = async (req, res) => {
   try {
     const version = await ProductVersion.findOne({
@@ -94,32 +99,55 @@ export const getProductVersion = async (req, res) => {
   }
 };
 
+
+
 export const getUserCreditInfo = async (req, res) => {
   try {
+
     const { userID } = req.body; 
 
-    if (!userID) return res.status(400).json({ message: 'userID is required.' });
+    if (!userID) {
+      return res.status(400).json({ message: 'userID is required.' });
+    }
 
-    let user = await User.findByPk(userID);
-
-    if (!user) return res.status(404).json({ message: 'User not found.' });
+    const user = await User.findByPk(userID);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
 
    
-    if (user.userType === 'Sub User') {
-      user = await User.findByPk(user.parentUserID);
-      if (!user) return res.status(404).json({ message: 'Parent account not found.' });
+    if (user.userType === 'Free User') {
+      return res.status(200).json({ 
+        userType: 'Free',
+        message: 'This is a Free User. No credits available.' 
+      });
     }
-
     
-    if (user.planName === 'Single UserPlan' && (!user.shareCredit || user.shareCredit === 0)) {
-      return res.status(200).json({ message: 'Free User' });
+    let creditHolder = user;
+
+  
+    if (user.userType === 'Sub User') {
+      if (!user.parentUserID) {
+         return res.status(404).json({ message: 'Sub User does not have a parent assigned.' });
+      }
+      creditHolder = await User.findByPk(user.parentUserID);
+      if (!creditHolder) {
+        return res.status(404).json({ message: 'Parent account not found for this Sub User.' });
+      }
     }
+    
+   
+    if (isPaidUser(creditHolder.userType)) {
+        const remainingCredits = (creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0);
 
-    const remainingCredits = (user.shareCredit || 0) - (user.usedCredit || 0);
-
-    res.status(200).json({
-      remainingCredits
-    });
+        return res.status(200).json({ 
+          remainingCredits: remainingCredits < 0 ? 0 : remainingCredits
+        });
+    } else {
+       
+        logger.warn(`Attempt to get credits for a non-paid parent. Parent ID: ${creditHolder.userID}`);
+        return res.status(400).json({ message: 'The account holding the credits is not a paid account.' });
+    }
 
   } catch (err) {
     logger.error('getUserCreditInfo error:', err);
@@ -132,28 +160,64 @@ export const deductUserCredits = async (req, res) => {
   try {
     const { userID, amount } = req.body;
 
-    if (!userID || !amount || amount <= 0)
-      return res.status(400).json({ message: 'userID and valid amount are required.' });
-
-    let user = await User.findByPk(userID);
-    if (!user) return res.status(404).json({ message: 'User not found.' });
-
-   
-    if (user.userType === 'Sub User') {
-      user = await User.findByPk(user.parentUserID);
-      if (!user) return res.status(404).json({ message: 'Parent account not found.' });
+    if (!userID || !amount || isNaN(amount) || Number(amount) <= 0) {
+      return res.status(400).json({ message: 'Valid userID and a positive amount are required.' });
     }
 
-    const remainingCredits = (user.shareCredit || 0) - (user.usedCredit || 0);
-    if (amount > remainingCredits) {
+    const requestedAmount = Number(amount);
+    const user = await User.findByPk(userID);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+   
+    if (user.userType === 'Free User') {
+      return res.status(403).json({
+        userType: 'Free',
+        message: 'Cannot deduct credits from a Free User account.'
+       });
+    }
+    
+    let creditHolder = user; 
+
+
+    if (user.userType === 'Sub User') {
+      if (!user.parentUserID) {
+         return res.status(404).json({ message: 'Sub User does not have a parent assigned.' });
+      }
+      creditHolder = await User.findByPk(user.parentUserID);
+      if (!creditHolder) {
+        return res.status(404).json({ message: 'Parent account not found for this Sub User.' });
+      }
+        if(creditHolder){
+        return res.status(403).json({
+          message: 'Credits can only be deducted from the parent account, not a Sub User.'
+         });
+      }
+    }
+
+   
+    if (!isPaidUser(creditHolder.userType)) {
+        logger.warn(`Attempt to deduct credits from a non-paid account. Account ID: ${creditHolder.userID}`);
+        return res.status(403).json({ message: 'Credits can only be deducted from a Paid account (Single or Multiple User).' });
+    }
+
+   
+    const remainingCredits = (creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0);
+    if (requestedAmount > remainingCredits) {
       return res.status(400).json({ message: 'Insufficient credits.' });
     }
 
-    user.usedCredit += amount;
-    await user.save();
+  
+    creditHolder.usedCredit = (creditHolder.usedCredit || 0) + requestedAmount;
+    await creditHolder.save();
+
+    
+    const newBalance = (creditHolder.shareCredit || 0) - creditHolder.usedCredit;
 
     res.status(200).json({
-      newBalance: (user.shareCredit || 0) - (user.usedCredit || 0)
+      message: 'Credits deducted successfully.',
+      newBalance: newBalance
     });
 
   } catch (err) {
@@ -161,3 +225,4 @@ export const deductUserCredits = async (req, res) => {
     res.status(500).json({ message: 'Internal server error.' });
   }
 };
+

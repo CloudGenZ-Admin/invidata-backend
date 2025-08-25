@@ -61,14 +61,15 @@ export const register = async (req, res) => {
   try {
     const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
 
-    if (!userFullname || !userName || !userEmail || !userMobile || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode ) {
-      return res.status(400).json({ message: 'Full name, username, email, mobile, password, and address are required.' });
+    if (!userFullname || !userName || !userEmail || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode ) {
+      return res.status(400).json({ message: 'Full name, username, email, password, and address are required.' });
     }
 
     if (await User.findOne({ where: { userEmail } })) {
       return res.status(409).json({ message: 'Email already exists.' });
     }
-    if (await User.findOne({ where: { userMobile } })) {
+    // Only check mobile uniqueness if mobile is provided
+    if (userMobile && await User.findOne({ where: { userMobile } })) {
       return res.status(409).json({ message: 'Mobile already exists.' });
     }
     if (await User.findOne({ where: { userName } })) {
@@ -85,7 +86,7 @@ export const register = async (req, res) => {
       userFullname,
       userName,
       userEmail,
-      userMobile,
+      userMobile: userMobile || null, // Store null if no mobile provided
       userPassword: hashed,
       addressStreet,
       addressCity,
@@ -93,7 +94,7 @@ export const register = async (req, res) => {
       addressPincode,
       referral,
       userEmailOTPVerified: 'No',
-      userMobileOTPVerified: 'No',
+      userMobileOTPVerified: userMobile ? 'No' : 'Yes', // Skip mobile verification if no mobile
       isVerified: false,
       otp: hashedOTP,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -130,22 +131,37 @@ export const verifyEmailOTP = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-  
     await user.update({ userEmailOTPVerified: 'Yes', otp: null, otpExpiresAt: null });
 
-    
-    const mobOtp = '123456'
-    await user.update({
-      otp: hashOTP(mobOtp),
-      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    });
-    await sendOTPSMS(user.userMobile, mobOtp);
-    logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
+    // Check if user has mobile number
+    if (user.userMobile) {
+      // User has mobile, send mobile OTP for next step
+      const mobOtp = '123456'
+      await user.update({
+        otp: hashOTP(mobOtp),
+        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+      await sendOTPSMS(user.userMobile, mobOtp);
+      logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
 
-    return res.status(200).json({
-      message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
-      nextStep: 'MOBILE_VERIFICATION',
-    });
+      return res.status(200).json({
+        message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
+        nextStep: 'MOBILE_VERIFICATION',
+      });
+    } else {
+      // No mobile number, complete verification and return tokens
+      await user.update({ isVerified: true });
+      
+      const accessToken = generateAccessToken(user);
+      const refreshToken = await createRefreshToken(user.userID);
+
+      return res.status(200).json({
+        message: 'Email verified. Signup complete.',
+        accessToken,
+        refreshToken,
+        nextStep: 'COMPLETE',
+      });
+    }
   } catch (err) {
     logger.error('verifyEmailOTP error:', err);
     return res.status(500).json({ message: 'Internal server error.' });
@@ -215,8 +231,8 @@ export const login = async (req, res) => {
       });
     }
 
-   
-    if (user.userMobileOTPVerified !== 'Yes') {
+    // Only check mobile verification if user has a mobile number
+    if (user.userMobile && user.userMobileOTPVerified !== 'Yes') {
       const mobOtp = '123456'
       await user.update({
         otp: hashOTP(mobOtp),
@@ -265,6 +281,7 @@ export const resendMobileOTP = async (req, res) => {
     const { identifier } = req.body;
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
+    if (!user.userMobile) return res.status(400).json({ message: 'User has no mobile number registered.' });
     if (user.userMobileOTPVerified === 'Yes') return res.status(400).json({ message: 'Mobile already verified.' });
 
     const otp = generateOTP();
@@ -291,7 +308,11 @@ export const requestLoginOTP = async (req, res) => {
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
-    if (user.userEmailOTPVerified !== 'Yes' || user.userMobileOTPVerified !== 'Yes') {
+    // Check verification status - only require mobile verification if user has mobile
+    const emailVerified = user.userEmailOTPVerified === 'Yes';
+    const mobileVerified = user.userMobile ? user.userMobileOTPVerified === 'Yes' : true;
+
+    if (!emailVerified || !mobileVerified) {
       return res.status(403).json({ message: 'Account not verified. Please login with password' });
     }
 
@@ -425,19 +446,30 @@ export const requestResetOTP = async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
     const emailOtp = generateOTP();
-    const mobileOtp = '123456'
-
-    await user.update({
+    
+    // Only generate mobile OTP if user has mobile number
+    const updateData = {
       userEmailOtp: hashOTP(emailOtp),
-      userMobileOtp: hashOTP(mobileOtp),
-      userEmailOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
-    });
+      userEmailOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
+    };
 
+    let message = 'OTP sent to your email.';
+    
+    if (user.userMobile) {
+      const mobileOtp = '123456';
+      updateData.userMobileOtp = hashOTP(mobileOtp);
+      updateData.userMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      await sendOTPSMS(user.userMobile, mobileOtp);
+      message = 'OTP sent to email and mobile.';
+    }
+
+    await user.update(updateData);
     await sendVerificationEmail(user.userEmail, emailOtp);
-    await sendOTPSMS(user.userMobile, mobileOtp);
 
-    return res.status(200).json({ message: 'OTP sent to email and mobile.' });
+    return res.status(200).json({ 
+      message,
+      hasMobile: !!user.userMobile 
+    });
   } catch (err) {
     logger.error('requestResetOTP error:', err);
     return res.status(500).json({ message: 'Internal server error.' });
@@ -448,26 +480,38 @@ export const requestResetOTP = async (req, res) => {
 export const verifyResetOTPAndSetPassword = async (req, res) => {
   try {
     const { identifier, emailOtp, mobileOtp, newPassword } = req.body;
-    if (!identifier || !emailOtp || !mobileOtp || !newPassword)
-      return res.status(400).json({ message: 'All fields required.' });
+    if (!identifier || !emailOtp || !newPassword)
+      return res.status(400).json({ message: 'Identifier, email OTP, and new password are required.' });
 
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
     const now = new Date();
 
+    // Always validate email OTP
     const isEmailValid =
       user.userEmailOtp === hashOTP(emailOtp) &&
       user.userEmailOtpExpiresAt &&
       now <= user.userEmailOtpExpiresAt;
 
-    const isMobileValid =
-      user.userMobileOtp === hashOTP(mobileOtp) &&
-      user.userMobileOtpExpiresAt &&
-      now <= user.userMobileOtpExpiresAt;
+    if (!isEmailValid) {
+      return res.status(400).json({ message: 'Invalid or expired email OTP.' });
+    }
 
-    if (!isEmailValid || !isMobileValid) {
-      return res.status(400).json({ message: 'Invalid or expired OTPs.' });
+    // Only validate mobile OTP if user has mobile number
+    if (user.userMobile) {
+      if (!mobileOtp) {
+        return res.status(400).json({ message: 'Mobile OTP is required for this account.' });
+      }
+      
+      const isMobileValid =
+        user.userMobileOtp === hashOTP(mobileOtp) &&
+        user.userMobileOtpExpiresAt &&
+        now <= user.userMobileOtpExpiresAt;
+
+      if (!isMobileValid) {
+        return res.status(400).json({ message: 'Invalid or expired mobile OTP.' });
+      }
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
@@ -643,5 +687,3 @@ export const registerWithReferral = async (req, res) => {
         return res.status(500).json({ message: 'Could not complete registration.' });
     }
 };
-
-

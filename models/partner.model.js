@@ -19,8 +19,23 @@ export default (sequelize) => {
     },
     mobileNumber: {
       type: DataTypes.STRING,
-      allowNull: false,
-      unique: true
+      allowNull: true,
+      unique: false,
+      validate: {
+        isUnique: async function(value) {
+          if (value) {
+            const existingPartner = await this.constructor.findOne({
+              where: { 
+                mobileNumber: value,
+                partnerID: { [sequelize.Sequelize.Op.ne]: this.partnerID || 0 }
+              }
+            });
+            if (existingPartner) {
+              throw new Error('Mobile number already exists');
+            }
+          }
+        }
+      }
     },
     email: {
       type: DataTypes.STRING(150),
@@ -186,4 +201,4 @@ export default (sequelize) => {
 
 
   return Partner;
-}; 
+};

@@ -12,13 +12,29 @@ export default (sequelize, DataTypes) => {
 
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
 
-    userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
+    userMobile: { 
+      type: DataTypes.STRING, 
+      allowNull: true,
+      unique: {
+        name: 'unique_mobile',
+        msg: 'Mobile number already exists'
+      },
+      validate: {
+        isUnique: function(value) {
+          // Only validate uniqueness if value is not null/empty
+          if (value && value.trim()) {
+            return User.findOne({ where: { userMobile: value } })
+              .then(user => {
+                if (user && user.userID !== this.userID) {
+                  throw new Error('Mobile number already exists');
+                }
+              });
+          }
+        }
+      }
+    },
     userPassword: { type: DataTypes.STRING, allowNull: false },
 
-    userMachineAddress: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
 
 
     parentUserID: {
@@ -71,10 +87,10 @@ export default (sequelize, DataTypes) => {
 
     userType: {
       type: DataTypes.ENUM(
-         'Free User', 
-         'Single User',
-         'Multiple User',
-         'Sub User'
+        'Free User',
+        'Single User',
+        'Multiple User',
+        'Sub User'
       ),
       allowNull: false,
       defaultValue: 'Single User'

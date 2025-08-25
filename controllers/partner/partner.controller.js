@@ -52,15 +52,17 @@ export const register = async (req, res) => {
     const { userName, fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
     
-    if (!fullName || !mobileNumber || !email || !password || !userName) {
-      return res.status(400).json({ message: 'Full name, email, mobile and password are required.' });
+    if (!fullName || !email || !password || !userName) {
+      return res.status(400).json({ message: 'Full name, email, username and password are required.' });
     }
 
     
     if (await Partner.findOne({ where: { email } })) {
       return res.status(409).json({ message: 'Email already registered.' });
     }
-    if (await Partner.findOne({ where: { mobileNumber } })) {
+    
+    // Only check mobile uniqueness if mobile is provided
+    if (mobileNumber && await Partner.findOne({ where: { mobileNumber } })) {
       return res.status(409).json({ message: 'Mobile number already registered.' });
     }
 
@@ -82,14 +84,14 @@ export const register = async (req, res) => {
     newPartner = await Partner.create({
       userName,
       fullName,
-      mobileNumber,
+      mobileNumber: mobileNumber || null,
       email,
       altEmail,
       whatsappNumber,
       password: hashedPassword,
       referralCode: referralCode,
       isEmailVerified: false,
-      isMobileVerified: false,
+      isMobileVerified: mobileNumber ? false : true, // Auto-verify if no mobile
       emailOtp: emailOtpHashed,
       mobileOtp: null,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -133,20 +135,38 @@ export const verifyEmailOtp = async (req, res) => {
  
     await partner.update({ isEmailVerified: true, emailOtp: null });
 
-    
-    const mobileOtpRaw = '123456'
-    await partner.update({
-      mobileOtp: hashOTP(mobileOtpRaw),
-      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    });
-    await sendOTPSMS(partner.mobileNumber, mobileOtpRaw);
-    logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
+    // Check if partner has mobile number
+    if (partner.mobileNumber) {
+      // Partner has mobile, send mobile OTP
+      const mobileOtpRaw = '123456'
+      await partner.update({
+        mobileOtp: hashOTP(mobileOtpRaw),
+        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+      await sendOTPSMS(partner.mobileNumber, mobileOtpRaw);
+      logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
 
-    return res.status(200).json({
-      message: ' Email verified. Mobile OTP sent. Please verify your mobile.',
-      nextStep: 'MOBILE_VERIFICATION',
-      identifier: partner.mobileNumber
-    });
+      return res.status(200).json({
+        message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
+        nextStep: 'MOBILE_VERIFICATION',
+        identifier: partner.mobileNumber
+      });
+    } else {
+      // No mobile number, complete verification
+      const accessToken = generateAccessToken(partner);
+      const refreshToken = await createRefreshToken(partner.partnerID);
+
+      return res.status(200).json({
+        message: 'Email verified. Registration complete.',
+        accessToken,
+        refreshToken,
+        nextStep: 'COMPLETE',
+        partner: {
+          isProfileComplete: partner.isProfileComplete,
+          status: partner.status
+        }
+      });
+    }
   } catch (err) {
     logger.error('Verify Email OTP error:', err);
     res.status(500).json({ message: 'Verification failed.' });
@@ -185,6 +205,10 @@ export const verifyMobileOtp = async (req, res) => {
       message: 'Mobile verified. Signup complete.',
       accessToken,
       refreshToken,
+      partner: {
+        isProfileComplete: partner.isProfileComplete,
+        status: partner.status
+      }
     });
   } catch (err) {
     logger.error('Verify Mobile OTP error:', err);
@@ -225,6 +249,11 @@ export const resendMobileOtp = async (req, res) => {
   try {
     const partner = await Partner.findOne({ where: { mobileNumber } });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
+
+    // Check if partner actually has a mobile number
+    if (!partner.mobileNumber) {
+      return res.status(400).json({ message: 'This partner account does not have a mobile number.' });
+    }
 
     if (partner.isMobileVerified)
       return res.status(400).json({ message: 'Mobile already verified.' });
@@ -283,8 +312,8 @@ export const login = async (req, res) => {
       });
     }
 
-    
-    if (partner.isMobileVerified !== true) {
+    // Only check mobile verification if partner has mobile number
+    if (partner.mobileNumber && partner.isMobileVerified !== true) {
       const mobOtp = '123456'
       await partner.update({
         mobileOtp: hashOTP(mobOtp),
@@ -406,6 +435,10 @@ export const verifyLoginOtp = async (req, res) => {
       message: "Login successful via OTP.",
       accessToken,
       refreshToken,
+      partner: {
+        isProfileComplete: partner.isProfileComplete,
+        status: partner.status
+      }
     });
   } catch (err) {
     logger.error("verifyLoginOtp error:", err);
@@ -467,6 +500,9 @@ export const completeProfile = async (req, res) => {
   try {
     await checkDiskSpace();
 
+    console.log('Complete Profile req.body:', req.body);
+    console.log('Complete Profile req.files:', Object.keys(req.files || {}));
+
     if (!req.files?.panFile || !req.files?.incorporationFile) {
       return res
         .status(400)
@@ -499,6 +535,7 @@ export const completeProfile = async (req, res) => {
 
       const {
         fullName,
+        mobileNumber,
         altEmail,
         whatsappNumber,
         companyName,
@@ -513,58 +550,63 @@ export const completeProfile = async (req, res) => {
         tier, 
       } = req.body;
 
+      // Store original mobile BEFORE any updates
+      const originalMobile = partner.mobileNumber;
+      const isMobileAdded = mobileNumber && mobileNumber.trim() && !originalMobile;
+
+      console.log('Debug completeProfile:', {
+        receivedMobileNumber: mobileNumber,
+        originalMobile: originalMobile,
+        isMobileAdded
+      });
       
-      if (partner.status === "Invited") {
-        const parentPartner = await Partner.findByPk(partner.parentPartnerID, {
-          transaction: t,
-        });
-        if (!parentPartner) throw new Error("Parent partner not found.");
+      // Update partner profile
+      const updateData = {
+        fullName,
+        altEmail,
+        whatsappNumber,
+        companyName,
+        businessType,
+        gstNumber,
+        panNumber,
+        companyWebsite,
+        addressStreet,
+        addressCity,
+        addressState,
+        addressPincode,
+        tier,
+        isProfileComplete: true,
+        status: "Pending",
+      };
 
-        const TIER_RULES = {
-          Platinum: ["Platinum", "Gold", "Silver"],
-          Gold: ["Gold", "Silver"],
-          Silver: [],
-        };
-
-        const allowedTiers = TIER_RULES[parentPartner.tier] || [];
-
-        if (allowedTiers.length === 0) {
-          throw new Error(
-            `Your parent (${parentPartner.tier}) is not allowed to invite sub-distributors.`
-          );
-        }
-
-        if (!allowedTiers.includes(tier)) {
-          throw new Error(
-            `Invalid tier. Your parent (${
-              parentPartner.tier
-            }) can only allow: ${allowedTiers.join(", ")}`
-          );
-        }
+      // Add mobile number if provided
+      if (mobileNumber && mobileNumber.trim()) {
+        updateData.mobileNumber = mobileNumber.trim();
+        updateData.isMobileVerified = false; // Reset verification if mobile is added/changed
+        console.log('Adding mobile to updateData:', mobileNumber.trim());
       }
 
-      await partner.update(
-        {
-          fullName,
-          altEmail,
-          whatsappNumber,
-          companyName,
-          businessType,
-          gstNumber,
-          panNumber,
-          companyWebsite,
-          addressStreet,
-          addressCity,
-          addressState,
-          addressPincode,
-          tier,
-          isProfileComplete: true,
-          status: "Pending",
-        },
-        { transaction: t }
-      );
+      console.log('Final updateData:', updateData);
+      
+      await partner.update(updateData, { transaction: t });
+      
+      console.log('Debug completeProfile:', {
+        receivedMobileNumber: mobileNumber,
+        originalMobile: originalMobile,
+        isMobileAdded
+      });
 
-    
+      if (isMobileAdded) {
+        const mobileOtpRaw = '123456';
+        await partner.update({
+          mobileOtp: hashOTP(mobileOtpRaw),
+          otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        }, { transaction: t });
+        await sendOTPSMS(mobileNumber, mobileOtpRaw);
+        logger.info(`Signup Partner Mobile OTP for ${mobileNumber}: ${mobileOtpRaw}`);
+      }
+
+      // Update documents
       const panPrev = await db.PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: "PAN" },
         transaction: t,
@@ -584,7 +626,7 @@ export const completeProfile = async (req, res) => {
         { transaction: t }
       );
 
-     
+
       const incPrev = await db.PartnerDocument.findOne({
         where: { partnerID: partnerId, documentType: "INCORPORATION" },
         transaction: t,
@@ -606,9 +648,26 @@ export const completeProfile = async (req, res) => {
 
       await t.commit();
       logger.info(`Partner ${partnerId} profile completed successfully.`);
-      return res
-        .status(200)
-        .json({ message: "Profile completed successfully." });
+      
+      console.log('Final mobile addition check:', {
+        isMobileAdded,
+        originalMobile,
+        newMobile: mobileNumber
+      });
+      
+      // Check if mobile verification is needed
+      if (isMobileAdded) {
+        return res.status(200).json({
+          message: 'Profile completed successfully.',
+          nextStep: 'MOBILE_VERIFICATION',
+          identifier: mobileNumber.trim()
+        });
+      } else {
+        return res.status(200).json({
+          message: 'Profile completed successfully.',
+          nextStep: 'COMPLETE'
+        });
+      }
     } catch (err) {
       await t.rollback();
       await fs.unlink(panPath).catch(() => {});
@@ -699,21 +758,28 @@ export const requestPartnerResetOtp = async (req, res) => {
     }
 
     const emailOtp = generateOTP();
-    const mobileOtp = '123456';
-
     partner.partnerEmailOtp = await hashOTP(emailOtp);
-    partner.partnerMobileOtp = await hashOTP(mobileOtp);
     partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); 
-    partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    // Only generate mobile OTP if partner has mobile number
+    let message = 'OTP sent to your email.';
+    if (partner.mobileNumber) {
+      const mobileOtp = '123456';
+      partner.partnerMobileOtp = await hashOTP(mobileOtp);
+      partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      await sendOTPSMS(partner.mobileNumber, mobileOtp);
+      message = 'OTP sent to email and mobile.';
+    }
 
     await partner.save();
-
     await sendVerificationEmail(partner.email, emailOtp);
-    await sendOTPSMS(partner.mobileNumber, mobileOtp);
 
-    logger.info(`Reset OTPs sent to partner: ${partner.email}, ${partner.mobileNumber}`);
+    logger.info(`Reset OTPs sent to partner: ${partner.email}${partner.mobileNumber ? `, ${partner.mobileNumber}` : ''}`);
 
-    return res.status(200).json({ message: 'OTP sent to email and mobile.' });
+    return res.status(200).json({ 
+      message,
+      hasMobile: !!partner.mobileNumber 
+    });
   } catch (err) {
     logger.error('requestPartnerResetOtp error:', err);
     return res.status(500).json({ message: 'Internal server error.' });
@@ -726,8 +792,8 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
   try {
     const { identifier, emailOtp, mobileOtp, newPassword } = req.body;
 
-    if (!identifier || !emailOtp || !mobileOtp || !newPassword) {
-      return res.status(400).json({ message: 'All fields are required.' });
+    if (!identifier || !emailOtp || !newPassword) {
+      return res.status(400).json({ message: 'Identifier, email OTP, and new password are required.' });
     }
 
     let partner;
@@ -748,20 +814,32 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
 
     const now = new Date();
 
+    // Always validate email OTP
     const isEmailOtpValid =
       partner.partnerEmailOtp &&
       partner.partnerEmailOtpExpiresAt &&
       now <= partner.partnerEmailOtpExpiresAt &&
-      await hashOTP(emailOtp, partner.partnerEmailOtp);
+      partner.partnerEmailOtp === hashOTP(emailOtp);
 
-    const isMobileOtpValid =
-      partner.partnerMobileOtp &&
-      partner.partnerMobileOtpExpiresAt &&
-      now <= partner.partnerMobileOtpExpiresAt &&
-      await hashOTP(mobileOtp, partner.partnerMobileOtp);
+    if (!isEmailOtpValid) {
+      return res.status(400).json({ message: 'Invalid or expired email OTP.' });
+    }
 
-    if (!isEmailOtpValid || !isMobileOtpValid) {
-      return res.status(400).json({ message: 'Invalid or expired OTP(s).' });
+    // Only validate mobile OTP if partner has mobile number
+    if (partner.mobileNumber) {
+      if (!mobileOtp) {
+        return res.status(400).json({ message: 'Mobile OTP is required for this account.' });
+      }
+      
+      const isMobileOtpValid =
+        partner.partnerMobileOtp &&
+        partner.partnerMobileOtpExpiresAt &&
+        now <= partner.partnerMobileOtpExpiresAt &&
+        partner.partnerMobileOtp === hashOTP(mobileOtp);
+
+      if (!isMobileOtpValid) {
+        return res.status(400).json({ message: 'Invalid or expired mobile OTP.' });
+      }
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
@@ -1047,14 +1125,36 @@ export const updatePartnerProfile = async (req, res) => {
     }
 
     const {
-      fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
-      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode
+      fullName, 
+      mobileNumber, 
+      altEmail, 
+      whatsappNumber, 
+      companyName, 
+      businessType, 
+      gstNumber,
+      panNumber, 
+      companyWebsite, 
+      addressStreet, 
+      addressCity, 
+      addressState, 
+      addressPincode
     } = req.body;
 
    
     await partner.update({
-      fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
-      panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode, 
+      fullName, 
+      mobileNumber, 
+      altEmail, 
+      whatsappNumber, 
+      companyName, 
+      businessType, 
+      gstNumber,
+      panNumber, 
+      companyWebsite, 
+      addressStreet, 
+      addressCity, 
+      addressState, 
+      addressPincode, 
     }, { transaction: t });
     
  

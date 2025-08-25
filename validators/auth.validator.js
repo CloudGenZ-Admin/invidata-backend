@@ -4,7 +4,7 @@ export const registerSchema = Joi.object({
   userName: Joi.string().alphanum().min(3).max(30).required(),
   userFullname: Joi.string().min(3).required(),
   userEmail: Joi.string().email().required(),
-  userMobile: Joi.string().pattern(/^[0-9]{10}$/).required().messages({
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).allow(null, '').messages({
     'string.pattern.base': 'Mobile number must be 10 digits.'
   }),
   userPassword: Joi.string().min(8).required().messages({
@@ -64,7 +64,7 @@ export const resetOTPRequestSchema = Joi.object({
 export const resetOTPVerifySchema = Joi.object({
   identifier: Joi.string().required(),
   emailOtp: Joi.string().length(6).pattern(/^[0-9]+$/).required(),
-  mobileOtp: Joi.string().length(6).pattern(/^[0-9]+$/).required(),
+  mobileOtp: Joi.string().length(6).pattern(/^[0-9]+$/).allow(null, ''),
   newPassword: Joi.string().min(8).required()
 });
 
@@ -88,4 +88,3 @@ export const registerWithReferralSchema = Joi.object({
       'any.required': 'A valid referral code is required.'
   })
 });
-

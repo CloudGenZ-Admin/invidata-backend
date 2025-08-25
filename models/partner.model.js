@@ -22,10 +22,10 @@ export default (sequelize) => {
       allowNull: true,
       unique: false,
       validate: {
-        isUnique: async function(value) {
+        isUnique: async function (value) {
           if (value) {
             const existingPartner = await this.constructor.findOne({
-              where: { 
+              where: {
                 mobileNumber: value,
                 partnerID: { [sequelize.Sequelize.Op.ne]: this.partnerID || 0 }
               }
@@ -94,7 +94,7 @@ export default (sequelize) => {
     tier: {
       type: DataTypes.ENUM('Silver', 'Gold', 'Platinum'),
       allowNull: true,
-      defaultValue: null, 
+      defaultValue: null,
       comment: 'Tier of the partner (Silver, Gold, Platinum)'
     },
 
@@ -102,7 +102,7 @@ export default (sequelize) => {
       type: DataTypes.INTEGER,
       allowNull: true,
       references: {
-        model: 'partner_partners', 
+        model: 'partner_partners',
         key: 'partnerID'
       },
       comment: 'ID of the parent partner who created this partner as a sub-distributor.'
@@ -126,7 +126,7 @@ export default (sequelize) => {
     },
 
 
-   
+
     mobileOtp: {
       type: DataTypes.STRING,
     },
@@ -145,12 +145,12 @@ export default (sequelize) => {
       defaultValue: false
     },
 
-    isProfileComplete: { 
+    isProfileComplete: {
       type: DataTypes.BOOLEAN,
       defaultValue: false
     },
 
-   
+
     lastRequestIP: {
       type: DataTypes.STRING(45),
       allowNull: true
@@ -160,7 +160,7 @@ export default (sequelize) => {
       allowNull: true
     },
 
-  
+
     partnerEmailOtp: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -170,7 +170,7 @@ export default (sequelize) => {
       allowNull: true,
     },
 
-   
+
     partnerEmailOtpExpiresAt: {
       type: DataTypes.DATE,
       allowNull: true,
@@ -183,21 +183,29 @@ export default (sequelize) => {
       type: DataTypes.STRING(10),
       allowNull: true,
       unique: true,
-      comment: 'Unique 8-character alphanumeric referral code for the partner.'
+     
     },
+
+    isBlocked: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      allowNull: false,
+     
+    }
+
 
   }, {
     tableName: 'partner_partners',
-    timestamps: true, 
+    timestamps: true,
   });
 
   Partner.associate = (models) => {
-  Partner.hasMany(models.User, { foreignKey: 'partnerID', as: 'ReferredUsers' });
-  Partner.hasMany(models.PartnerDocument, { foreignKey: 'partnerID', as: 'Documents' });
-  Partner.hasMany(models.PartnerRefreshToken, { foreignKey: 'partnerId', as: 'RefreshTokens' });
-  Partner.belongsTo(Partner, { as: 'ParentPartner', foreignKey: 'parentPartnerID' });
-  Partner.hasMany(Partner, { as: 'SubDistributors', foreignKey: 'parentPartnerID' });
-};
+    Partner.hasMany(models.User, { foreignKey: 'partnerID', as: 'ReferredUsers' });
+    Partner.hasMany(models.PartnerDocument, { foreignKey: 'partnerID', as: 'Documents' });
+    Partner.hasMany(models.PartnerRefreshToken, { foreignKey: 'partnerId', as: 'RefreshTokens' });
+    Partner.belongsTo(Partner, { as: 'ParentPartner', foreignKey: 'parentPartnerID' });
+    Partner.hasMany(Partner, { as: 'SubDistributors', foreignKey: 'parentPartnerID' });
+  };
 
 
   return Partner;

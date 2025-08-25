@@ -12,15 +12,15 @@ export default (sequelize, DataTypes) => {
 
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
 
-    userMobile: { 
-      type: DataTypes.STRING, 
+    userMobile: {
+      type: DataTypes.STRING,
       allowNull: true,
       unique: {
         name: 'unique_mobile',
         msg: 'Mobile number already exists'
       },
       validate: {
-        isUnique: function(value) {
+        isUnique: function (value) {
           // Only validate uniqueness if value is not null/empty
           if (value && value.trim()) {
             return User.findOne({ where: { userMobile: value } })
@@ -174,6 +174,13 @@ export default (sequelize, DataTypes) => {
     userMobileOtp: { type: DataTypes.STRING },
     userEmailOtpExpiresAt: { type: DataTypes.DATE },
     userMobileOtpExpiresAt: { type: DataTypes.DATE },
+
+
+    isBlocked: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      allowNull: false,
+    }
 
   }, {
     tableName: 'Users'

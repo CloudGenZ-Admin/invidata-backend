@@ -13,7 +13,7 @@ import db from '../../models/index.js';
 
 
 import { generateOTP, hashOTP } from '../../utils/otp.js';
-import { sendVerificationEmail , sendReferralInvitationEmail } from '../../utils/sendEmail.js';
+import { sendVerificationEmail, sendReferralInvitationEmail } from '../../utils/sendEmail.js';
 
 import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
@@ -51,16 +51,16 @@ export const register = async (req, res) => {
   try {
     const { userName, fullName, mobileNumber, email, password, altEmail, whatsappNumber } = req.body;
 
-    
+
     if (!fullName || !email || !password || !userName) {
       return res.status(400).json({ message: 'Full name, email, username and password are required.' });
     }
 
-    
+
     if (await Partner.findOne({ where: { email } })) {
       return res.status(409).json({ message: 'Email already registered.' });
     }
-    
+
     // Only check mobile uniqueness if mobile is provided
     if (mobileNumber && await Partner.findOne({ where: { mobileNumber } })) {
       return res.status(409).json({ message: 'Mobile number already registered.' });
@@ -73,11 +73,11 @@ export const register = async (req, res) => {
     let referralCode;
     let isCodeUnique = false;
     while (!isCodeUnique) {
-        referralCode = short().new().slice(0, 8).toUpperCase();
-        const existingPartnerWithCode = await Partner.findOne({ where: { referralCode } });
-        if (!existingPartnerWithCode) {
-            isCodeUnique = true;
-        }
+      referralCode = short().new().slice(0, 8).toUpperCase();
+      const existingPartnerWithCode = await Partner.findOne({ where: { referralCode } });
+      if (!existingPartnerWithCode) {
+        isCodeUnique = true;
+      }
     }
     logger.info(`Generated unique referral code for new partner ${email}: ${referralCode}`);
 
@@ -97,7 +97,7 @@ export const register = async (req, res) => {
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
-   
+
     await sendVerificationEmail(email, emailOtpRaw);
     logger.info(`Signup Partner Email OTP for ${email}: ${emailOtpRaw}`);
 
@@ -109,7 +109,7 @@ export const register = async (req, res) => {
   } catch (err) {
     logger.error('Partner register error:', err);
     if (newPartner) {
-   
+
       await Partner.destroy({ where: { partnerID: newPartner.partnerID } });
     }
     res.status(500).json({ message: 'Registration failed.' });
@@ -132,7 +132,7 @@ export const verifyEmailOtp = async (req, res) => {
 
     if (partner.emailOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
 
- 
+
     await partner.update({ isEmailVerified: true, emailOtp: null });
 
     // Check if partner has mobile number
@@ -187,7 +187,7 @@ export const verifyMobileOtp = async (req, res) => {
 
     if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
 
-   
+
     if ((otp !== '123456' && partner.mobileOtp !== hashOTP(otp)) || new Date() > partner.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
@@ -275,13 +275,13 @@ export const resendMobileOtp = async (req, res) => {
 export const login = async (req, res) => {
   const { identifier, password } = req.body;
 
- 
+
   if (!identifier || !password) {
     return res.status(400).json({ message: 'Identifier (email / mobile / userName) and password are required.' });
   }
 
   try {
-    
+
     const partner = await Partner.findOne({
       where: {
         [Op.or]: [
@@ -292,12 +292,12 @@ export const login = async (req, res) => {
       }
     });
 
-  
+
     if (!partner || !(await bcrypt.compare(password, partner.password))) {
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
-    
+
     if (partner.isEmailVerified !== true) {
       const otp = generateOTP();
       await partner.update({
@@ -327,7 +327,12 @@ export const login = async (req, res) => {
       });
     }
 
-    
+    if (partner.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
+    }
+
+
+
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -368,7 +373,7 @@ export const requestLoginOtp = async (req, res) => {
       });
     }
 
-  
+
     const otpRaw = generateOTP();
     const hashedOtp = hashOTP(otpRaw);
 
@@ -379,7 +384,7 @@ export const requestLoginOtp = async (req, res) => {
       lastRequestUA: req.headers["user-agent"],
     });
 
-   
+
     await sendVerificationEmail(partner.email, otpRaw);
     logger.info(`Partner login OTP for ${partner.email}: ${otpRaw}`);
 
@@ -411,15 +416,15 @@ export const verifyLoginOtp = async (req, res) => {
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });
 
-   
+
     if (new Date() > partner.otpExpiresAt)
       return res.status(400).json({ message: "OTP expired." });
 
-  
+
     if (partner.emailOtp !== hashOTP(otp))
       return res.status(400).json({ message: "Invalid OTP." });
 
-  
+
     await partner.update({
       emailOtp: null,
       otpExpiresAt: null,
@@ -427,7 +432,7 @@ export const verifyLoginOtp = async (req, res) => {
       lastRequestUA: null,
     });
 
-  
+
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -471,8 +476,8 @@ export const refresh = async (req, res) => {
     const newAccessToken = generateAccessToken(partner);
     const newRefreshToken = await createRefreshToken(partner.partnerID);
 
-   res.status(200).json({ partnerAccessToken: newAccessToken, partnerRefreshToken: newRefreshToken });
-   
+    res.status(200).json({ partnerAccessToken: newAccessToken, partnerRefreshToken: newRefreshToken });
+
   } catch (err) {
     logger.error('Partner refresh error:', err);
     res.status(500).json({ message: 'Refresh failed.' });
@@ -519,8 +524,8 @@ export const completeProfile = async (req, res) => {
       await validateMagicBytes(panPath);
       await validateMagicBytes(incPath);
     } catch (scanErr) {
-      await fs.unlink(panPath).catch(() => {});
-      await fs.unlink(incPath).catch(() => {});
+      await fs.unlink(panPath).catch(() => { });
+      await fs.unlink(incPath).catch(() => { });
       return res
         .status(400)
         .json({ message: "Invalid or malicious file detected." });
@@ -547,7 +552,7 @@ export const completeProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
-        tier, 
+        tier,
       } = req.body;
 
       // Store original mobile BEFORE any updates
@@ -559,7 +564,7 @@ export const completeProfile = async (req, res) => {
         originalMobile: originalMobile,
         isMobileAdded
       });
-      
+
       // Update partner profile
       const updateData = {
         fullName,
@@ -587,9 +592,9 @@ export const completeProfile = async (req, res) => {
       }
 
       console.log('Final updateData:', updateData);
-      
+
       await partner.update(updateData, { transaction: t });
-      
+
       console.log('Debug completeProfile:', {
         receivedMobileNumber: mobileNumber,
         originalMobile: originalMobile,
@@ -612,7 +617,7 @@ export const completeProfile = async (req, res) => {
         transaction: t,
       });
       if (panPrev) {
-        await fs.unlink(panPrev.filePath).catch(() => {});
+        await fs.unlink(panPrev.filePath).catch(() => { });
         await panPrev.destroy({ transaction: t });
       }
       await db.PartnerDocument.create(
@@ -632,7 +637,7 @@ export const completeProfile = async (req, res) => {
         transaction: t,
       });
       if (incPrev) {
-        await fs.unlink(incPrev.filePath).catch(() => {});
+        await fs.unlink(incPrev.filePath).catch(() => { });
         await incPrev.destroy({ transaction: t });
       }
       await db.PartnerDocument.create(
@@ -648,13 +653,13 @@ export const completeProfile = async (req, res) => {
 
       await t.commit();
       logger.info(`Partner ${partnerId} profile completed successfully.`);
-      
+
       console.log('Final mobile addition check:', {
         isMobileAdded,
         originalMobile,
         newMobile: mobileNumber
       });
-      
+
       // Check if mobile verification is needed
       if (isMobileAdded) {
         return res.status(200).json({
@@ -670,8 +675,8 @@ export const completeProfile = async (req, res) => {
       }
     } catch (err) {
       await t.rollback();
-      await fs.unlink(panPath).catch(() => {});
-      await fs.unlink(incPath).catch(() => {});
+      await fs.unlink(panPath).catch(() => { });
+      await fs.unlink(incPath).catch(() => { });
       return res.status(500).json({ message: err.message });
     }
   } catch (outerErr) {
@@ -703,7 +708,7 @@ export const getMe = async (req, res) => {
       return res.status(404).json({ message: 'Partner not found.' });
     }
 
-  
+
     let parentTier = null;
 
     if (partner.parentPartnerID) {
@@ -714,7 +719,7 @@ export const getMe = async (req, res) => {
       parentTier = parentPartner?.tier || null;
     }
 
-  
+
     const response = {
       ...partner.dataValues,
       parentPartnerTier: parentTier
@@ -741,13 +746,13 @@ export const requestPartnerResetOtp = async (req, res) => {
     let partner;
 
     if (identifier.includes('@')) {
-     
+
       partner = await Partner.findOne({ where: { email: identifier } });
     } else if (/^\d{10}$/.test(identifier)) {
-     
+
       partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     } else {
-      
+
       partner = await Partner.findOne({ where: { userName: identifier } });
     }
 
@@ -759,7 +764,7 @@ export const requestPartnerResetOtp = async (req, res) => {
 
     const emailOtp = generateOTP();
     partner.partnerEmailOtp = await hashOTP(emailOtp);
-    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); 
+    partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     // Only generate mobile OTP if partner has mobile number
     let message = 'OTP sent to your email.';
@@ -776,9 +781,9 @@ export const requestPartnerResetOtp = async (req, res) => {
 
     logger.info(`Reset OTPs sent to partner: ${partner.email}${partner.mobileNumber ? `, ${partner.mobileNumber}` : ''}`);
 
-    return res.status(200).json({ 
+    return res.status(200).json({
       message,
-      hasMobile: !!partner.mobileNumber 
+      hasMobile: !!partner.mobileNumber
     });
   } catch (err) {
     logger.error('requestPartnerResetOtp error:', err);
@@ -799,13 +804,13 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
     let partner;
 
     if (identifier.includes('@')) {
-     
+
       partner = await Partner.findOne({ where: { email: identifier } });
     } else if (/^\d{10}$/.test(identifier)) {
-     
+
       partner = await Partner.findOne({ where: { mobileNumber: identifier } });
     } else {
-      
+
       partner = await Partner.findOne({ where: { userName: identifier } });
     }
 
@@ -830,7 +835,7 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       if (!mobileOtp) {
         return res.status(400).json({ message: 'Mobile OTP is required for this account.' });
       }
-      
+
       const isMobileOtpValid =
         partner.partnerMobileOtp &&
         partner.partnerMobileOtpExpiresAt &&
@@ -860,177 +865,177 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
 
 
 export const generateReferral = async (req, res) => {
-    try {
-        const partnerId = req.partner.partnerID;
-        const { clientEmail } = req.body;
+  try {
+    const partnerId = req.partner.partnerID;
+    const { clientEmail } = req.body;
 
-     
-        const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
-        if (existingUser && existingUser.registrationStatus === 'Completed') {
-            return res.status(409).json({ message: 'This email is already registered with a verified account.' });
-        }
-      
-        if (existingUser && existingUser.registrationStatus === 'Invited') {
-            return res.status(200).json({ message: `An invitation has already been sent to ${clientEmail}.` });
-        }
 
-        const partner = await Partner.findByPk(partnerId);
-        if (!partner || partner.status !== 'Approved') {
-            return res.status(403).json({ message: 'Your partner account is not approved to generate referrals.' });
-        }
-
-     
-        let referralCode = partner.referralCode;
-        
-       
-        const uniquePlaceholder = `_INVITED_${short.generate()}`;
-       
-        const placeholderPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
-
-        await User.create({
-            userEmail: clientEmail,
-            partnerID: partner.partnerID,
-            referral: referralCode,
-            registrationStatus: 'Invited', 
-
-          
-            userFullname: 'Invited User',
-            userName: uniquePlaceholder,
-            userMobile: uniquePlaceholder, 
-            userPassword: placeholderPassword,
-
-            
-            addressStreet: 'N/A',
-            addressCity: 'N/A',
-            addressState: 'N/A',
-            addressPincode: 'N/A',
-            userEmailOTPVerified: 'No',
-            userMobileOTPVerified: 'No',
-            isVerified: false,
-        });
-
-        logger.info(`Created preliminary 'Invited' user record for ${clientEmail} by Partner ID: ${partnerId}`);
-
-      
-        const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
-        await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
-
-        logger.info(`Referral invitation sent to ${clientEmail} by Partner ID: ${partnerId}`);
-
-        return res.status(200).json({
-            message: `A referral invitation and registration link has been sent to ${clientEmail}.`
-        });
-
-    } catch (error) {
-        if (error.name === 'SequelizeUniqueConstraintError') {
-            logger.error('Placeholder collision during invite generation:', error);
-            return res.status(500).json({ message: 'A temporary error occurred. Please try again.' });
-        }
-        logger.error('Error in generating referral invitation:', error);
-        return res.status(500).json({ message: 'An internal server error occurred.' });
+    const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
+    if (existingUser && existingUser.registrationStatus === 'Completed') {
+      return res.status(409).json({ message: 'This email is already registered with a verified account.' });
     }
+
+    if (existingUser && existingUser.registrationStatus === 'Invited') {
+      return res.status(200).json({ message: `An invitation has already been sent to ${clientEmail}.` });
+    }
+
+    const partner = await Partner.findByPk(partnerId);
+    if (!partner || partner.status !== 'Approved') {
+      return res.status(403).json({ message: 'Your partner account is not approved to generate referrals.' });
+    }
+
+
+    let referralCode = partner.referralCode;
+
+
+    const uniquePlaceholder = `_INVITED_${short.generate()}`;
+
+    const placeholderPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+
+    await User.create({
+      userEmail: clientEmail,
+      partnerID: partner.partnerID,
+      referral: referralCode,
+      registrationStatus: 'Invited',
+
+
+      userFullname: 'Invited User',
+      userName: uniquePlaceholder,
+      userMobile: uniquePlaceholder,
+      userPassword: placeholderPassword,
+
+
+      addressStreet: 'N/A',
+      addressCity: 'N/A',
+      addressState: 'N/A',
+      addressPincode: 'N/A',
+      userEmailOTPVerified: 'No',
+      userMobileOTPVerified: 'No',
+      isVerified: false,
+    });
+
+    logger.info(`Created preliminary 'Invited' user record for ${clientEmail} by Partner ID: ${partnerId}`);
+
+
+    const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+    await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+
+    logger.info(`Referral invitation sent to ${clientEmail} by Partner ID: ${partnerId}`);
+
+    return res.status(200).json({
+      message: `A referral invitation and registration link has been sent to ${clientEmail}.`
+    });
+
+  } catch (error) {
+    if (error.name === 'SequelizeUniqueConstraintError') {
+      logger.error('Placeholder collision during invite generation:', error);
+      return res.status(500).json({ message: 'A temporary error occurred. Please try again.' });
+    }
+    logger.error('Error in generating referral invitation:', error);
+    return res.status(500).json({ message: 'An internal server error occurred.' });
+  }
 };
 
 //  Shadow Delete Client
 export const unlinkClient = async (req, res) => {
-   
-    const t = await db.sequelize.transaction();
-    try {
-       
-        const partnerId = req.partner.partnerID;
-      
-        const { clientID } = req.body;
 
-      
-        if (!clientID) {
-            await t.rollback();
-            return res.status(400).json({ message: 'Client ID is required to unlink.' });
-        }
+  const t = await db.sequelize.transaction();
+  try {
 
-     
-        const clientToUnlink = await User.findByPk(clientID, { transaction: t });
+    const partnerId = req.partner.partnerID;
 
-       
-        if (!clientToUnlink) {
-            await t.rollback();
-            return res.status(404).json({ message: 'Client not found.' });
-        }
+    const { clientID } = req.body;
 
 
-        if (!clientToUnlink.partnerID) {
-            await t.rollback();
-            return res.status(409).json({ message: 'This client is already independent and not linked to any partner.' });
-        }
-
-        
-        if (clientToUnlink.partnerID !== partnerId) {
-            await t.rollback();
-            return res.status(403).json({ message: 'Forbidden. You do not have permission to unlink this client.' });
-        }
-
-        
-        await clientToUnlink.update({
-            partnerID: null,
-        }, { transaction: t });
-
-      
-        await t.commit();
-
-        logger.info(`Partner ID: ${partnerId} successfully unlinked Client ID: ${clientID}.`);
-
-        return res.status(200).json({
-            message: 'Client has been successfully unlinked and is now an independent user.'
-        });
-
-    } catch (error) {
-       
-        await t.rollback();
-        logger.error(`Error in unlinking client by Partner ID ${req.partner?.partnerID}:`, error);
-        return res.status(500).json({ message: 'An internal server error occurred while unlinking the client.' });
+    if (!clientID) {
+      await t.rollback();
+      return res.status(400).json({ message: 'Client ID is required to unlink.' });
     }
+
+
+    const clientToUnlink = await User.findByPk(clientID, { transaction: t });
+
+
+    if (!clientToUnlink) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Client not found.' });
+    }
+
+
+    if (!clientToUnlink.partnerID) {
+      await t.rollback();
+      return res.status(409).json({ message: 'This client is already independent and not linked to any partner.' });
+    }
+
+
+    if (clientToUnlink.partnerID !== partnerId) {
+      await t.rollback();
+      return res.status(403).json({ message: 'Forbidden. You do not have permission to unlink this client.' });
+    }
+
+
+    await clientToUnlink.update({
+      partnerID: null,
+    }, { transaction: t });
+
+
+    await t.commit();
+
+    logger.info(`Partner ID: ${partnerId} successfully unlinked Client ID: ${clientID}.`);
+
+    return res.status(200).json({
+      message: 'Client has been successfully unlinked and is now an independent user.'
+    });
+
+  } catch (error) {
+
+    await t.rollback();
+    logger.error(`Error in unlinking client by Partner ID ${req.partner?.partnerID}:`, error);
+    return res.status(500).json({ message: 'An internal server error occurred while unlinking the client.' });
+  }
 };
 
 
 
 export const getReferralHistory = async (req, res) => {
-    try {
-        const partnerId = req.partner.partnerID;
+  try {
+    const partnerId = req.partner.partnerID;
 
-        if (!partnerId) {
-            return res.status(401).json({ message: 'Unauthorized: Partner information not found.' });
-        }
-
-        const referredUsers = await User.findAll({
-            where: {
-                partnerID: partnerId
-            },
-          
-            attributes: [
-                'userID',
-                'userFullname',
-                'userName',
-                'userEmail',
-                'isVerified',
-                'registrationStatus', 
-                'subscriptionExpiryDate',
-                'createdAt',
-                'userType'
-            ],
-            order: [
-                ['createdAt', 'DESC']
-            ] 
-        });
-
-        return res.status(200).json({
-            message: 'Successfully retrieved referral history.',
-            count: referredUsers.length,
-            referrals: referredUsers
-        });
-
-    } catch (error) {
-        logger.error('Error fetching referral history:', error);
-        return res.status(500).json({ message: 'An internal server error occurred.' });
+    if (!partnerId) {
+      return res.status(401).json({ message: 'Unauthorized: Partner information not found.' });
     }
+
+    const referredUsers = await User.findAll({
+      where: {
+        partnerID: partnerId
+      },
+
+      attributes: [
+        'userID',
+        'userFullname',
+        'userName',
+        'userEmail',
+        'isVerified',
+        'registrationStatus',
+        'subscriptionExpiryDate',
+        'createdAt',
+        'userType'
+      ],
+      order: [
+        ['createdAt', 'DESC']
+      ]
+    });
+
+    return res.status(200).json({
+      message: 'Successfully retrieved referral history.',
+      count: referredUsers.length,
+      referrals: referredUsers
+    });
+
+  } catch (error) {
+    logger.error('Error fetching referral history:', error);
+    return res.status(500).json({ message: 'An internal server error occurred.' });
+  }
 };
 
 
@@ -1039,14 +1044,14 @@ export const getPartnerProfile = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
 
-    
+
     const partner = await Partner.findByPk(partnerId, {
       attributes: {
         exclude: ['password', 'mobileOtp', 'emailOtp',
-           'otpExpiresAt', 'partnerEmailOtp',
-            'partnerMobileOtp', 'partnerEmailOtpExpiresAt',
-             'partnerMobileOtpExpiresAt' 
-            ]
+          'otpExpiresAt', 'partnerEmailOtp',
+          'partnerMobileOtp', 'partnerEmailOtpExpiresAt',
+          'partnerMobileOtpExpiresAt'
+        ]
       }
     });
 
@@ -1054,13 +1059,13 @@ export const getPartnerProfile = async (req, res) => {
       return res.status(404).json({ message: 'Partner profile not found.' });
     }
 
-    
+
     const documents = await PartnerDocument.findAll({
       where: { partnerID: partnerId },
       attributes: ['docID', 'documentType', 'fileOriginalName', 'filePath', 'createdAt']
     });
 
-   
+
     const profileData = partner.toJSON();
     profileData.documents = documents;
 
@@ -1072,42 +1077,42 @@ export const getPartnerProfile = async (req, res) => {
 };
 
 export const resendReferralInvitation = async (req, res) => {
-    try {
-        const partnerId = req.partner.partnerID;
-        const { clientEmail } = req.body;
+  try {
+    const partnerId = req.partner.partnerID;
+    const { clientEmail } = req.body;
 
-        const partner = await Partner.findByPk(partnerId);
-        if (!partner || partner.status !== 'Approved') {
-            return res.status(403).json({ message: 'Your partner account is not approved to send invitations.' });
-        }
-
-        const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
-
-        if (!existingUser || existingUser.registrationStatus !== 'Invited') {
-            return res.status(404).json({ message: 'No invitation found for this email to resend.' });
-        }
-
-        let referralCode = partner.referralCode;
-        if (!referralCode) {
-            referralCode = short().new().slice(0, 8).toUpperCase();
-            partner.referralCode = referralCode;
-            await partner.save();
-        }
-
-        const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
-
-        await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
-
-        logger.info(`Resent referral invitation to ${clientEmail} by Partner ID: ${partnerId}`);
-
-        return res.status(200).json({
-            message: `Referral invitation email has been resent to ${clientEmail}.`
-        });
-
-    } catch (error) {
-        logger.error('Error in resending referral invitation:', error);
-        return res.status(500).json({ message: 'An internal server error occurred while resending invitation.' });
+    const partner = await Partner.findByPk(partnerId);
+    if (!partner || partner.status !== 'Approved') {
+      return res.status(403).json({ message: 'Your partner account is not approved to send invitations.' });
     }
+
+    const existingUser = await User.findOne({ where: { userEmail: clientEmail } });
+
+    if (!existingUser || existingUser.registrationStatus !== 'Invited') {
+      return res.status(404).json({ message: 'No invitation found for this email to resend.' });
+    }
+
+    let referralCode = partner.referralCode;
+    if (!referralCode) {
+      referralCode = short().new().slice(0, 8).toUpperCase();
+      partner.referralCode = referralCode;
+      await partner.save();
+    }
+
+    const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
+
+    await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+
+    logger.info(`Resent referral invitation to ${clientEmail} by Partner ID: ${partnerId}`);
+
+    return res.status(200).json({
+      message: `Referral invitation email has been resent to ${clientEmail}.`
+    });
+
+  } catch (error) {
+    logger.error('Error in resending referral invitation:', error);
+    return res.status(500).json({ message: 'An internal server error occurred while resending invitation.' });
+  }
 };
 
 
@@ -1120,59 +1125,59 @@ export const updatePartnerProfile = async (req, res) => {
   try {
     const partner = await Partner.findByPk(partnerId, { transaction: t });
     if (!partner) {
-        await t.rollback();
-        return res.status(404).json({ message: 'Partner not found.' });
+      await t.rollback();
+      return res.status(404).json({ message: 'Partner not found.' });
     }
 
     const {
-      fullName, 
-      mobileNumber, 
-      altEmail, 
-      whatsappNumber, 
-      companyName, 
-      businessType, 
+      fullName,
+      mobileNumber,
+      altEmail,
+      whatsappNumber,
+      companyName,
+      businessType,
       gstNumber,
-      panNumber, 
-      companyWebsite, 
-      addressStreet, 
-      addressCity, 
-      addressState, 
+      panNumber,
+      companyWebsite,
+      addressStreet,
+      addressCity,
+      addressState,
       addressPincode
     } = req.body;
 
-   
+
     await partner.update({
-      fullName, 
-      mobileNumber, 
-      altEmail, 
-      whatsappNumber, 
-      companyName, 
-      businessType, 
+      fullName,
+      mobileNumber,
+      altEmail,
+      whatsappNumber,
+      companyName,
+      businessType,
       gstNumber,
-      panNumber, 
-      companyWebsite, 
-      addressStreet, 
-      addressCity, 
-      addressState, 
-      addressPincode, 
+      panNumber,
+      companyWebsite,
+      addressStreet,
+      addressCity,
+      addressState,
+      addressPincode,
     }, { transaction: t });
-    
- 
+
+
     if (req.files && (req.files.panFile || req.files.incorporationFile)) {
-        try {
-            await checkDiskSpace();
-        } catch (diskErr) {
-            logger.error('Disk space check failed during profile update', diskErr);
-            await t.rollback();
-            return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
-        }
+      try {
+        await checkDiskSpace();
+      } catch (diskErr) {
+        logger.error('Disk space check failed during profile update', diskErr);
+        await t.rollback();
+        return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
+      }
     }
-    
-  
+
+
     if (req.files && req.files.panFile) {
       const panFileBuffer = req.files.panFile[0];
       newPanPath = await saveFileFromMemory(panFileBuffer, partnerId);
-      await validateMagicBytes(newPanPath); 
+      await validateMagicBytes(newPanPath);
 
       const panPrev = await PartnerDocument.findOne({ where: { partnerID: partnerId, documentType: 'PAN' }, transaction: t });
       if (panPrev) {
@@ -1185,8 +1190,8 @@ export const updatePartnerProfile = async (req, res) => {
       }, { transaction: t });
     }
 
-    
-    
+
+
     if (req.files && req.files.incorporationFile) {
       const incFileBuffer = req.files.incorporationFile[0];
       newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
@@ -1211,14 +1216,14 @@ export const updatePartnerProfile = async (req, res) => {
     await t.rollback();
     logger.error(`Profile update failed for Partner ${partnerId}`, err);
 
-    
-    if (newPanPath) await fs.unlink(newPanPath).catch(() => {});
-    if (newIncPath) await fs.unlink(newIncPath).catch(() => {});
-    
+
+    if (newPanPath) await fs.unlink(newPanPath).catch(() => { });
+    if (newIncPath) await fs.unlink(newIncPath).catch(() => { });
+
     if (err.message.includes('malicious file')) {
-        return res.status(400).json({ message: 'Invalid or malicious file detected.' });
+      return res.status(400).json({ message: 'Invalid or malicious file detected.' });
     }
-    
+
     return res.status(500).json({ message: 'Failed to update profile.' });
   }
 };

@@ -1,6 +1,6 @@
 import express from 'express';
 import * as adminController from '../../controllers/admin/admin.management.js';
-import { verifyAdminAccessToken, isSuperAdmin  } from '../../middlewares/auth.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin , isAdmin } from '../../middlewares/auth.middleware.js';
 import { validate , validateParams} from '../../middlewares/validate.middleware.js';
 import * as adminValidator from '../../validators/admin.validator.js';
 import * as permissionValidator from '../../validators/admin.permission.validator.js';
@@ -91,11 +91,25 @@ router.delete(
   adminController.deleteCoupon
 );
 
-
-
-
 router.get('/dashboard-stats', verifyAdminAccessToken, isSuperAdmin, adminController.getAdminDashboardStats);
 
 
+router.patch(
+  '/clients/:id/block',
+  verifyAdminAccessToken,
+  isAdmin,
+  validateParams(adminValidator.idParamSchema),
+  validate(adminValidator.blockUnblockSchema),
+  adminController.toggleBlockClient
+);
+
+router.patch(
+  '/partners/:id/block',
+  verifyAdminAccessToken,
+   isAdmin,
+  validateParams(adminValidator.idParamSchema),
+  validate(adminValidator.blockUnblockSchema),
+  adminController.toggleBlockPartner
+);
 
 export default router;

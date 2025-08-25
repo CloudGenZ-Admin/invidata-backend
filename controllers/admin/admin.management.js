@@ -65,16 +65,12 @@ export const adminLogin = async (req, res) => {
    try {
    
     const { userEmail, userName, password } = req.body;
-
-    
     const identifier = userEmail || userName;
 
-    
     if (!identifier || !password) {
       return res.status(400).json({ message: 'Email/Username and password are required' });
     }
 
-   
     const admin = await Admin.findOne({
       where: {
         [Op.or]: [
@@ -94,7 +90,6 @@ export const adminLogin = async (req, res) => {
     if (!isPasswordValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
-
   
     const { adminAccessToken, adminRefreshToken } = generateAdminTokens(admin.userID, admin.userType);
 
@@ -119,9 +114,7 @@ export const createAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
     const { userFullname, userName, userEmail, userMobile, password } = req.body;
-
     const hashedPassword = await bcrypt.hash(password, 10);
-
     const admin = await Admin.create({
       userFullname,
       userName,
@@ -368,7 +361,6 @@ export const getAllCoupons = async (req, res) => {
   }
 };
 
-
 export const deleteCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
@@ -390,5 +382,48 @@ export const deleteCoupon = async (req, res) => {
     await t.rollback();
     logger.error(`Error deleting coupon ID ${req.params.id}:`, error);
     res.status(500).json({ message: 'An internal server error occurred while deleting the coupon.' });
+  }
+};
+
+// Block Feature  For Client and Partner Also Unblock Feature
+
+
+export const toggleBlockClient = async (req, res) => {
+  try {
+    const { id } = req.params; 
+    const { action } = req.body;
+
+    const user = await User.findByPk(id);
+    if (!user) return res.status(404).json({ message: "Client not found" });
+
+    await user.update({ isBlocked: action === "block" });
+
+    res.status(200).json({
+      message: `Client has been ${action === "block" ? "blocked" : "unblocked"} successfully`,
+      user
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+
+
+export const toggleBlockPartner = async (req, res) => {
+  try {
+    const { id } = req.params; 
+    const { action } = req.body;
+
+    const partner = await Partner.findByPk(id);
+    if (!partner) return res.status(404).json({ message: "Partner not found" });
+
+    await partner.update({ isBlocked: action === "block" });
+
+    res.status(200).json({
+      message: `Partner has been ${action === "block" ? "blocked" : "unblocked"} successfully`,
+      partner
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
 };

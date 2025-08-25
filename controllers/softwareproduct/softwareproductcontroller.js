@@ -100,7 +100,6 @@ export const getProductVersion = async (req, res) => {
 };
 
 
-
 export const getUserCreditInfo = async (req, res) => {
   try {
 
@@ -189,11 +188,6 @@ export const deductUserCredits = async (req, res) => {
       if (!creditHolder) {
         return res.status(404).json({ message: 'Parent account not found for this Sub User.' });
       }
-        if(creditHolder){
-        return res.status(403).json({
-          message: 'Credits can only be deducted from the parent account, not a Sub User.'
-         });
-      }
     }
 
    
@@ -225,4 +219,3 @@ export const deductUserCredits = async (req, res) => {
     res.status(500).json({ message: 'Internal server error.' });
   }
 };
-

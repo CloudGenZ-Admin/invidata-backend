@@ -24,6 +24,9 @@ import clientManagementRoutes from './routes/admin/client.management.routes.js'
 
 import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
 
+import softwareProductRoutes from './routes/softwareproduct/softwareauth.routes.js'
+
+
 
 const app = express();
 
@@ -84,8 +87,8 @@ app.use('/api/client-management', clientManagementRoutes);
 // API Routes for System Configuration in Admin Panel
 app.use('/api/system-config', systemConfigRoutes);
 
-
-
+// API Routes for SoftwareProduct
+app.use('/api/software',softwareProductRoutes)
 
 
 

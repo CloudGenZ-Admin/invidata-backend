@@ -6,26 +6,26 @@ const User = db.User;
 const ProductVersion = db.ProductVersion;
 
 
-const findUserByIdentifier = async (identifier) => {
-  return await User.findOne({
-    where: {
-      [Op.or]: [
-        { userEmail: identifier },
-        { userMobile: identifier },
-        { userName: identifier },
-      ],
-    },
-  });
-};
-
 export const login = async (req, res) => {
   try {
-    const { identifier, password, userMachineAddress } = req.body;
+    const { userEmail, userMobile, userName, password, userMachineAddress } = req.body;
 
-    if (!identifier || !password || !userMachineAddress)
-      return res.status(400).json({ message: 'Identifier, password, and machine address are required.' });
+    if ((!userEmail && !userMobile && !userName) || !password || !userMachineAddress) {
+      return res.status(400).json({
+        message: 'Email/Mobile/Username, password, and machine address are required.'
+      });
+    }
 
-    const user = await findUserByIdentifier(identifier);
+  
+    const user = await User.findOne({
+      where: {
+        [Op.or]: [
+          { userEmail: userEmail || null },
+          { userMobile: userMobile || null },
+          { userName: userName || null }
+        ]
+      }
+    });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
       return res.status(401).json({ message: 'Invalid credentials.' });
@@ -35,12 +35,12 @@ export const login = async (req, res) => {
     if (user.userMachineAddress && user.userMachineAddress !== userMachineAddress) {
       return res.status(403).json({ message: 'User already logged in on another system.' });
     }
+    if (!user.userMachineAddress) {
+      user.userMachineAddress = userMachineAddress;
+    }
 
-   
-    user.userMachineAddress = userMachineAddress;
     await user.save();
 
-  
     return res.status(200).json({
       success: true,
       data: {
@@ -128,7 +128,6 @@ export const getUserCreditInfo = async (req, res) => {
 };
 
 
-
 export const deductUserCredits = async (req, res) => {
   try {
     const { userID, amount } = req.body;
@@ -146,7 +145,6 @@ export const deductUserCredits = async (req, res) => {
     }
 
     const remainingCredits = (user.shareCredit || 0) - (user.usedCredit || 0);
-
     if (amount > remainingCredits) {
       return res.status(400).json({ message: 'Insufficient credits.' });
     }

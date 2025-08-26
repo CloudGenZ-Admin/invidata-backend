@@ -305,29 +305,33 @@ export const updatePartnerByAdmin = async (req, res) => {
     }
 };
 
+// Soft Delete 
 export const deletePartnerByAdmin = async (req, res) => {
-    const { id } = req.params;
-    const t = await db.sequelize.transaction();
-    try {
-        const partner = await Partner.findByPk(id, { transaction: t });
-        if (!partner) {
-            await t.rollback();
-            return res.status(404).json({ message: 'Partner not found.' });
-        }
-        await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
-        const documents = await PartnerDocument.findAll({ where: { partnerID: id }, transaction: t });
-        for (const doc of documents) {
-            if (doc.filePath) await fs.unlink(doc.filePath).catch(err => logger.warn(`Failed to delete doc file ${doc.filePath}`, err));
-        }
-        await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
-        await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
-        await partner.destroy({ transaction: t });
-        await t.commit();
-        logger.info(`Admin successfully deleted partner ID ${id}`);
-        res.status(200).json({ message: 'Partner deleted successfully.' });
-    } catch (error) {
-        await t.rollback();
-        logger.error(`Error deleting partner ID ${req.params.id}:`, error);
-        res.status(500).json({ message: 'Failed to delete the partner.' });
+  const { id } = req.params;
+  const t = await db.sequelize.transaction();
+  try {
+    const partner = await Partner.findByPk(id, { transaction: t });
+    if (!partner) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Partner not found.' });
     }
+
+   
+    await partner.destroy({ transaction: t });
+
+   
+    await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
+
+    
+    await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
+    await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
+
+    await t.commit();
+    logger.info(`Admin soft deleted partner ID ${id}`);
+    res.status(200).json({ message: 'Partner soft deleted successfully.' });
+  } catch (error) {
+    await t.rollback();
+    logger.error(`Error soft deleting partner ID ${req.params.id}:`, error);
+    res.status(500).json({ message: 'Failed to soft delete the partner.' });
+  }
 };

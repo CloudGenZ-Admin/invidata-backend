@@ -322,6 +322,7 @@ export const upgradeUser = async (req, res) => {
 };
 
 
+// Block user from Master user to sub user
 export const toggleBlockSubUser = async (req, res) => {
   try {
     const owner = req.user;

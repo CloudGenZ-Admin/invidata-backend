@@ -191,6 +191,7 @@ export const getAllAdmins = async (req, res) => {
 
 };
 
+// Admin Soft Delete Done
 export const deleteAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {

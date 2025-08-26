@@ -197,6 +197,7 @@ export default (sequelize) => {
   }, {
     tableName: 'partner_partners',
     timestamps: true,
+     paranoid: true,  
   });
 
   Partner.associate = (models) => {

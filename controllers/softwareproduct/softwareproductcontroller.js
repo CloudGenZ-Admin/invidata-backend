@@ -14,53 +14,51 @@ const isPaidUser = (userType) => {
 
 export const login = async (req, res) => {
   try {
-    const { userEmail, userMobile, userName, password, userMachineAddress } = req.body;
+    const { userName, password, userMachineAddress } = req.body;
 
-    if ((!userEmail || !userMobile || !userName) && !password && !userMachineAddress) {
+    if (!userName || !password || !userMachineAddress) {
       return res.status(400).json({
-        message: 'Email/Mobile/Username, password, and machine address are required.'
+        message: "Username (can be email/mobile/username), password, and machine address are required."
       });
     }
 
-  
     const user = await User.findOne({
       where: {
         [Op.or]: [
-          { userEmail: userEmail || null },
-          { userMobile: userMobile || null },
-          { userName: userName || null }
+          { userEmail: userName },
+          { userMobile: userName },
+          { userName: userName }
         ]
       }
     });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
-      return res.status(401).json({ message: 'Invalid credentials.' });
+      return res.status(401).json({ message: "Invalid credentials." });
     }
 
    
     if (user.userMachineAddress && user.userMachineAddress !== userMachineAddress) {
-      return res.status(403).json({ message: 'User already logged in on another system.' });
-    }
-    if (!user.userMachineAddress) {
-      user.userMachineAddress = userMachineAddress;
+      return res.status(403).json({ message: "User already logged in on another system." });
     }
 
-    await user.save();
+    if (!user.userMachineAddress) {
+      user.userMachineAddress = userMachineAddress;
+      await user.save();
+    }
 
     return res.status(200).json({
       success: true,
       data: {
         userName: user.userName,
-        userType: user.subscriptionStatus === 'Active' ? 'Paid' : 'Free'
+        userType: user.subscriptionStatus === "Active" ? "Paid" : "Free"
       }
     });
 
   } catch (err) {
-    console.error('Login error:', err);
-    return res.status(500).json({ message: 'Internal server error.' });
+    console.error("Login error:", err);
+    return res.status(500).json({ message: "Internal server error." });
   }
 };
-
 
 export const logout = async (req, res) => {
   try {

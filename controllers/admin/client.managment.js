@@ -233,6 +233,8 @@ export const assignClientToPartner = async (req, res) => {
   }
 };
 
+
+
 export const unassignClientFromPartner = async (req, res) => {
   try {
     const { clientId } = req.params;
@@ -251,6 +253,8 @@ export const unassignClientFromPartner = async (req, res) => {
   }
 };
 
+
+// Client Softdelete Done
 export const deleteClientByAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {

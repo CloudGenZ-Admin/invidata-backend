@@ -49,3 +49,10 @@ export const changeSubUserPasswordSchema = Joi.object({
   oldPassword: Joi.string().required(),
   newPassword: Joi.string().min(6).required()
 });
+
+export const toggleBlockSubUserSchema = Joi.object({
+  action: Joi.string().valid("block", "unblock").required().messages({
+    "any.only": "Action must be either 'block' or 'unblock'.",
+    "any.required": "Action is required."
+  })
+});

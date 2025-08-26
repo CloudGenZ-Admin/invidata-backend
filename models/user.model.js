@@ -183,6 +183,8 @@ export default (sequelize, DataTypes) => {
     }
 
   }, {
+    paranoid: true,  
+    timestamps: true,
     tableName: 'Users'
   });
 

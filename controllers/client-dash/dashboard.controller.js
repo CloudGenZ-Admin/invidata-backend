@@ -320,3 +320,47 @@ export const upgradeUser = async (req, res) => {
     res.status(500).json({ message: 'Error upgrading user to multi-user plan.' });
   }
 };
+
+
+export const toggleBlockSubUser = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { id } = req.params;
+    const { action } = req.body;
+
+    if (!["block", "unblock"].includes(action)) {
+      return res.status(400).json({ message: "Invalid action. Use 'block' or 'unblock'." });
+    }
+
+   
+    const subUser = await User.findOne({
+      where: {
+        userID: id,
+        parentUserID: owner.userID,
+        userType: "Sub User",
+      },
+    });
+
+    if (!subUser) {
+      return res.status(404).json({ message: "Sub-user not found or unauthorized." });
+    }
+
+  
+    subUser.isBlocked = action === "block";
+    await subUser.save();
+
+    res.status(200).json({
+      message: `Sub-user ${action === "block" ? "blocked" : "unblocked"} successfully.`,
+      user: {
+        userID: subUser.userID,
+        userFullname: subUser.userFullname,
+        userEmail: subUser.userEmail,
+        userMobile: subUser.userMobile,
+        isBlocked: subUser.isBlocked,
+      },
+    });
+  } catch (err) {
+    logger.error(`Block/unblock sub-user error by owner ${req.user.userID}:`, err);
+    res.status(500).json({ message: "Failed to update sub-user block status." });
+  }
+};

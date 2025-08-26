@@ -37,6 +37,7 @@ export default (sequelize) => {
       defaultValue: 'Admin'
     }
   }, {
+   paranoid: true,
     tableName: 'admin',
     timestamps: true
   });

@@ -367,6 +367,11 @@ export const requestLoginOtp = async (req, res) => {
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
 
+    // Check if partner is blocked before sending OTP
+    if (partner.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
+    }
+
     if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({
         message: "'Account not verified. Please login with password..",
@@ -412,6 +417,11 @@ export const verifyLoginOtp = async (req, res) => {
       },
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
+
+    // Check if partner is blocked before allowing OTP login
+    if (partner.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
+    }
 
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });

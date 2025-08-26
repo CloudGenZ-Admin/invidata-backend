@@ -256,27 +256,31 @@ export const deleteClientByAdmin = async (req, res) => {
   try {
     const { id } = req.params;
     const client = await User.findByPk(id, { transaction: t });
+
     if (!client) {
       await t.rollback();
       return res.status(404).json({ message: 'Client not found.' });
     }
 
-    
+   
     await User.update(
       { parentUserID: null },
       { where: { parentUserID: id }, transaction: t }
     );
 
-   
+  
     await client.destroy({ transaction: t });
 
     await t.commit();
-    logger.info(`Admin (${req.admin.userEmail}) deleted Client ID ${id} and detached their sub-users.`);
-    res.status(200).json({ message: 'Client deleted and sub-users are now independent.' });
+    logger.info(
+      `Admin (${req.admin.userEmail}) soft-deleted Client ID ${id} and detached their sub-users.`
+    );
+    res
+      .status(200)
+      .json({ message: 'Client soft-deleted and sub-users are now independent.' });
   } catch (error) {
     await t.rollback();
-    logger.error(`Error deleting client ID ${req.params.id}:`, error);
+    logger.error(`Error soft-deleting client ID ${req.params.id}:`, error);
     res.status(500).json({ message: 'Failed to delete client.' });
   }
 };
-

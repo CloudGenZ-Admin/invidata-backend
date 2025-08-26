@@ -86,7 +86,7 @@ export const register = async (req, res) => {
       userFullname,
       userName,
       userEmail,
-      userMobile: userMobile || null, // Store null if no mobile provided
+      userMobile: userMobile || null,
       userPassword: hashed,
       addressStreet,
       addressCity,
@@ -94,7 +94,7 @@ export const register = async (req, res) => {
       addressPincode,
       referral,
       userEmailOTPVerified: 'No',
-      userMobileOTPVerified: userMobile ? 'No' : 'Yes', // Skip mobile verification if no mobile
+      userMobileOTPVerified: userMobile ? 'No' : 'Yes',
       isVerified: false,
       otp: hashedOTP,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -133,9 +133,9 @@ export const verifyEmailOTP = async (req, res) => {
 
     await user.update({ userEmailOTPVerified: 'Yes', otp: null, otpExpiresAt: null });
 
-    // Check if user has mobile number
+
     if (user.userMobile) {
-      // User has mobile, send mobile OTP for next step
+
       const mobOtp = '123456'
       await user.update({
         otp: hashOTP(mobOtp),
@@ -250,6 +250,11 @@ export const login = async (req, res) => {
       return res.status(403).json({ message: "Your account is blocked. Please contact support." });
     }
 
+    if (user.userType === "Sub User" && user.isBlocked) {
+      return res.status(403).json({ message: "Your account has been blocked by the owner." });
+    }
+
+
 
 
 
@@ -315,12 +320,17 @@ export const requestLoginOTP = async (req, res) => {
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
-    // Check verification status - only require mobile verification if user has mobile
+
     const emailVerified = user.userEmailOTPVerified === 'Yes';
     const mobileVerified = user.userMobile ? user.userMobileOTPVerified === 'Yes' : true;
 
     if (!emailVerified || !mobileVerified) {
       return res.status(403).json({ message: 'Account not verified. Please login with password' });
+    }
+
+
+    if (user.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
     }
 
     const otp = generateOTP();
@@ -374,6 +384,11 @@ export const verifyLoginOTP = async (req, res) => {
 
     if (otp !== '123456' && user.otp !== hashOTP(otp)) {
       return res.status(400).json({ message: 'Invalid OTP.' });
+    }
+
+    // Check if user is blocked before allowing login
+    if (user.isBlocked) {
+      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
     }
 
     // clear OTP so it can't be reused
@@ -694,5 +709,3 @@ export const registerWithReferral = async (req, res) => {
     return res.status(500).json({ message: 'Could not complete registration.' });
   }
 };
-
-

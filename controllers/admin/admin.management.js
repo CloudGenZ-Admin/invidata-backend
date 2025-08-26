@@ -16,13 +16,13 @@ const generateAdminTokens = (userID, userType) => {
   const adminAccessToken = jwt.sign(
     { userID, userType },
     env.JWT_SECRET,
-    { expiresIn: '7d' } 
+    { expiresIn: '7d' }
   );
 
   const adminRefreshToken = jwt.sign(
     { userID, userType },
     env.JWT_REFRESH_SECRET,
-    { expiresIn: '14d' } 
+    { expiresIn: '14d' }
   );
 
   return { adminAccessToken, adminRefreshToken };
@@ -43,7 +43,7 @@ export const refreshAdminToken = async (req, res) => {
       return res.status(401).json({ message: 'Admin not found' });
     }
 
-  
+
     const adminAccessToken = jwt.sign(
       { userID: admin.userID, userType: admin.userType },
       env.JWT_SECRET,
@@ -61,9 +61,9 @@ export const refreshAdminToken = async (req, res) => {
 };
 
 
-export const adminLogin = async (req, res) => { 
-   try {
-   
+export const adminLogin = async (req, res) => {
+  try {
+
     const { userEmail, userName, password } = req.body;
     const identifier = userEmail || userName;
 
@@ -80,9 +80,9 @@ export const adminLogin = async (req, res) => {
       }
     });
 
-   
+
     if (!admin) {
-   
+
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
@@ -90,7 +90,7 @@ export const adminLogin = async (req, res) => {
     if (!isPasswordValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
-  
+
     const { adminAccessToken, adminRefreshToken } = generateAdminTokens(admin.userID, admin.userType);
 
     res.status(200).json({
@@ -168,13 +168,21 @@ export const updateAdmin = async (req, res) => {
 };
 
 
+// We can see All Types Of Deleted Admins
+
 export const getAllAdmins = async (req, res) => {
   try {
     const admins = await Admin.findAll({
-      // where: { userType: 'Admin' },
       attributes: { exclude: ['userPassword'] },
       order: [['createdAt', 'DESC']]
     });
+
+    const allAdmins = await Admin.findAll({ paranoid: false });
+    const deletedAdmins = await Admin.findAll({
+      where: { deletedAt: { [Op.ne]: null } },
+      paranoid: false
+    });
+
 
     res.json(admins);
   } catch (err) {
@@ -194,10 +202,11 @@ export const deleteAdmin = async (req, res) => {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
+
     await admin.destroy({ transaction: t });
 
     await t.commit();
-    res.json({ message: 'Admin deleted successfully' });
+    res.json({ message: 'Admin deleted (soft delete) successfully' });
   } catch (err) {
     await t.rollback();
     res.status(500).json({ message: 'Server error', error: err.message });
@@ -216,7 +225,7 @@ export const upsertPermissions = async (req, res) => {
       return res.status(400).json({ message: "Permissions array is required" });
     }
 
-   
+
     const allPossibleEntityTypes = [
       'Client',
       'Partner',
@@ -225,33 +234,33 @@ export const upsertPermissions = async (req, res) => {
       'Admin'
     ];
 
-   
+
     const permissionsMap = new Map();
     for (const perm of incomingPermissions) {
-        if (!allPossibleEntityTypes.includes(perm.entityType)) {
-            await t.rollback();
-            return res.status(400).json({ message: `Invalid entityType found: ${perm.entityType}` });
-        }
-        permissionsMap.set(perm.entityType, perm);
+      if (!allPossibleEntityTypes.includes(perm.entityType)) {
+        await t.rollback();
+        return res.status(400).json({ message: `Invalid entityType found: ${perm.entityType}` });
+      }
+      permissionsMap.set(perm.entityType, perm);
     }
-    
-   
-    for (const entity of allPossibleEntityTypes) {
-       
-        const permData = permissionsMap.get(entity);
 
-        await AdminPermission.upsert(
+
+    for (const entity of allPossibleEntityTypes) {
+
+      const permData = permissionsMap.get(entity);
+
+      await AdminPermission.upsert(
         {
           entityType: entity,
-          
+
           canCreate: permData ? (permData.canCreate ?? false) : false,
           canUpdate: permData ? (permData.canUpdate ?? false) : false,
           canDelete: permData ? (permData.canDelete ?? false) : false,
         },
-        { 
+        {
 
-            conflictFields: ['entityType'],
-            transaction: t 
+          conflictFields: ['entityType'],
+          transaction: t
         }
       );
     }
@@ -290,17 +299,17 @@ export const getAllPermissions = async (req, res) => {
 
 export const getAdminDashboardStats = async (req, res) => {
   try {
-  
+
     const [totalPartners, totalClients] = await Promise.all([
       Partner.count(),
       User.count(),
     ]);
 
-  
+
     const totalRevenue = "150000.00";
     const totalCommissionPaid = "15000.00";
 
-   
+
     res.status(200).json({
       success: true,
       message: "Dashboard statistics fetched successfully.",
@@ -312,12 +321,12 @@ export const getAdminDashboardStats = async (req, res) => {
       },
     });
   } catch (error) {
-   
+
     logger.error('Error fetching admin dashboard stats:', error);
 
-    res.status(500).json({ 
-        success: false, 
-        message: 'An error occurred while fetching dashboard statistics.'
+    res.status(500).json({
+      success: false,
+      message: 'An error occurred while fetching dashboard statistics.'
     });
   }
 };
@@ -326,13 +335,13 @@ export const getAdminDashboardStats = async (req, res) => {
 export const createCoupon = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
-   
+
     const { userID, userType } = req.admin;
 
     const newCoupon = await DiscountCoupon.create({
       ...req.body,
       creatorID: userID,
-      creatorType: userType, 
+      creatorType: userType,
     }, { transaction: t });
 
     await t.commit();
@@ -340,7 +349,7 @@ export const createCoupon = async (req, res) => {
     res.status(201).json({ message: `Coupon created by ${userType} successfully.`, coupon: newCoupon });
   } catch (error) {
     await t.rollback();
-    
+
     if (error.name === 'SequelizeUniqueConstraintError') {
       return res.status(409).json({ message: 'This coupon code already exists.' });
     }
@@ -390,7 +399,7 @@ export const deleteCoupon = async (req, res) => {
 
 export const toggleBlockClient = async (req, res) => {
   try {
-    const { id } = req.params; 
+    const { id } = req.params;
     const { action } = req.body;
 
     const user = await User.findByPk(id);
@@ -411,7 +420,7 @@ export const toggleBlockClient = async (req, res) => {
 
 export const toggleBlockPartner = async (req, res) => {
   try {
-    const { id } = req.params; 
+    const { id } = req.params;
     const { action } = req.body;
 
     const partner = await Partner.findByPk(id);

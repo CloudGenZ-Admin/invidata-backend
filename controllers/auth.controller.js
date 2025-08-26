@@ -467,6 +467,10 @@ export const requestResetOTP = async (req, res) => {
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
+    if (user.userType === 'Sub User') {
+      return res.status(403).json({ message: 'Sub Users cannot reset password.' });
+    }
+
     const emailOtp = generateOTP();
 
     // Only generate mobile OTP if user has mobile number

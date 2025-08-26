@@ -7,7 +7,8 @@ import {
     updateSubUserSchema,
     changePasswordSchema,
     changeSubUserPasswordSchema,
-     toggleBlockSubUserSchema
+     toggleBlockSubUserSchema,
+      addExistingSubUserSchema, confirmSubUserSchema
 } from '../../validators/dashboard.validator.js';
 import {
     getProfile,
@@ -19,7 +20,8 @@ import {
     updateSubUser,
     deleteSubUser,
     changeSubUserPassword,
-    toggleBlockSubUser
+    toggleBlockSubUser,
+    addExistingSubUser, confirmSubUser 
 } from '../../controllers/client-dash/dashboard.controller.js';
 import subscriptionRoutes from './subscription.routes.js';
 
@@ -52,6 +54,20 @@ router.put(
   isTeamOwner,
   validate(toggleBlockSubUserSchema),
   toggleBlockSubUser
+);
+
+
+router.post(
+  '/subusers/add-existing',
+  isTeamOwner, // only owners can initiate
+  validate(addExistingSubUserSchema),
+  addExistingSubUser
+);
+
+router.post(
+  '/subusers/confirm',
+  validate(confirmSubUserSchema),
+  confirmSubUser
 );
 
 export default router;

@@ -369,3 +369,66 @@ export const toggleBlockSubUser = async (req, res) => {
     res.status(500).json({ message: "Failed to update sub-user block status." });
   }
 };
+
+// Exists User Making Sub-User
+
+export const addExistingSubUser = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { existingUserID } = req.body;
+
+    if (!existingUserID) return res.status(400).json({ message: "existingUserID is required." });
+
+    const subUser = await User.findByPk(existingUserID);
+    if (!subUser) return res.status(404).json({ message: "User not found." });
+
+   
+    if (subUser.userID === owner.userID)
+      return res.status(400).json({ message: "Cannot assign yourself." });
+    if (subUser.userType === "Sub User")
+      return res.status(400).json({ message: "User is already a Sub User." });
+    if (subUser.userType !== "Single User")
+      return res.status(400).json({ message: "Only Single Users can be converted." });
+
+   
+    await sendSubUserConfirmationEmail(subUser, owner);
+
+    return res.status(200).json({ message: "Confirmation email sent to existing user." });
+
+  } catch (err) {
+    logger.error("Add existing sub-user error:", err);
+    return res.status(500).json({ message: "Error sending confirmation email." });
+  }
+};
+
+export const confirmSubUser = async (req, res) => {
+  try {
+    const { userID, ownerID, action } = req.body;
+
+    if (!userID || !ownerID || !action)
+      return res.status(400).json({ message: "userID, ownerID, and action are required." });
+    if (!["accept", "cancel"].includes(action))
+      return res.status(400).json({ message: "Invalid action." });
+
+    const subUser = await User.findByPk(userID);
+    const owner = await User.findByPk(ownerID);
+
+    if (!subUser || !owner) return res.status(404).json({ message: "User or Owner not found." });
+
+    if (action === "accept") {
+      subUser.userType = "Sub User";
+      subUser.parentUserID = owner.userID;
+
+      subUser.maxSubUser = 0;
+
+      await subUser.save();
+      return res.status(200).json({ message: "User successfully converted to Sub User." });
+    } else {
+      return res.status(200).json({ message: "User declined Sub User invitation." });
+    }
+
+  } catch (err) {
+    logger.error("Confirm sub-user error:", err);
+    return res.status(500).json({ message: "Error confirming Sub User." });
+  }
+};

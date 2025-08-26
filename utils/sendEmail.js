@@ -257,3 +257,16 @@ export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => 
 
   await sendEmail(clientEmail, subject, htmlContent);
 };
+
+export const sendSubUserConfirmationEmail = async (subUser, owner) => {
+  const confirmUrl = `${env.FRONTEND_URL}/subuser/confirm?userID=${subUser.userID}&ownerID=${owner.userID}`;
+  const html = `
+    <h2>Hello ${subUser.userFullname},</h2>
+    <p>${owner.userFullname} wants to add you as a Sub User.</p>
+    <p>
+      Click <a href="${confirmUrl}&action=accept">Accept</a> to become a Sub User, 
+      or <a href="${confirmUrl}&action=cancel">Cancel</a> to decline.
+    </p>
+  `;
+  await sendEmail(subUser.userEmail, "Confirm Sub User Invitation", html);
+};

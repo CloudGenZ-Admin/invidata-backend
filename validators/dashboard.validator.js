@@ -56,3 +56,27 @@ export const toggleBlockSubUserSchema = Joi.object({
     "any.required": "Action is required."
   })
 });
+
+
+export const addExistingSubUserSchema = Joi.object({
+  existingUserID: Joi.number().required().messages({
+    'any.required': 'existingUserID is required',
+    'number.base': 'existingUserID must be a number',
+  }),
+});
+
+
+export const confirmSubUserSchema = Joi.object({
+  userID: Joi.number().required().messages({
+    'any.required': 'userID is required',
+    'number.base': 'userID must be a number',
+  }),
+  ownerID: Joi.number().required().messages({
+    'any.required': 'ownerID is required',
+    'number.base': 'ownerID must be a number',
+  }),
+  action: Joi.string().valid('accept', 'cancel').required().messages({
+    'any.required': 'action is required',
+    'any.only': 'action must be either accept or cancel',
+  }),
+});

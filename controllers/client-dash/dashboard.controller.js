@@ -264,27 +264,31 @@ export const updateSubUser = async (req, res) => {
   }
 };
 
-
+// Soft Delete
 export const deleteSubUser = async (req, res) => {
-    try {
-        const { id } = req.params;        
-        const result = await User.destroy({
-            where: {
-                userID: id,
-                parentUserID: req.user.userID,
-                userType: 'Sub User'
-            }
-        });
+  try {
+    const { id } = req.params;
 
-        if (result === 0) {
-            return res.status(404).json({ message: 'Sub-user not found or you do not have permission to delete them.' });
-        }
+    const result = await User.destroy({
+      where: {
+        userID: id,
+        parentUserID: req.user.userID,
+        userType: "Sub User",
+      },
+     
+    });
 
-        res.status(200).json({ message: 'Sub-user deleted successfully.' });
-    } catch (err) {
-        logger.error('Delete sub-user error:', err);
-        res.status(500).json({ message: 'Error deleting sub-user.' });
+    if (result === 0) {
+      return res.status(404).json({
+        message: "Sub-user not found or you do not have permission to delete them.",
+      });
     }
+
+    res.status(200).json({ message: "Sub-user soft deleted successfully." });
+  } catch (err) {
+    logger.error("Delete sub-user error:", err);
+    res.status(500).json({ message: "Error soft deleting sub-user." });
+  }
 };
 
 

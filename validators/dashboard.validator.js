@@ -59,9 +59,10 @@ export const toggleBlockSubUserSchema = Joi.object({
 
 
 export const addExistingSubUserSchema = Joi.object({
-  existingUserID: Joi.number().required().messages({
-    'any.required': 'existingUserID is required',
-    'number.base': 'existingUserID must be a number',
+  userEmail: Joi.string().email().required().messages({
+    'any.required': 'userEmail is required',
+    'string.email': 'userEmail must be a valid email address',
+    'string.empty': 'userEmail cannot be empty',
   }),
 });
 

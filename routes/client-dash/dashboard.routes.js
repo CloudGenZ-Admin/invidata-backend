@@ -59,7 +59,7 @@ router.put(
 
 router.post(
   '/subusers/add-existing',
-  isTeamOwner, // only owners can initiate
+  isTeamOwner, 
   validate(addExistingSubUserSchema),
   addExistingSubUser
 );

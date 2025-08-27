@@ -2,6 +2,7 @@ import db from '../../models/index.js';
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
 import logger from '../../utils/logger.js';
+import { sendSubUserConfirmationEmail } from '../../utils/sendEmail.js';
 
 const User = db.User;
 
@@ -375,12 +376,12 @@ export const toggleBlockSubUser = async (req, res) => {
 export const addExistingSubUser = async (req, res) => {
   try {
     const owner = req.user;
-    const { existingUserID } = req.body;
+    const { userEmail } = req.body;
 
-    if (!existingUserID) return res.status(400).json({ message: "existingUserID is required." });
+    if (!userEmail) return res.status(400).json({ message: "userEmail is required." });
 
-    const subUser = await User.findByPk(existingUserID);
-    if (!subUser) return res.status(404).json({ message: "User not found." });
+    const subUser = await User.findOne({ where: { userEmail } });
+    if (!subUser) return res.status(404).json({ message: "User with this email not found." });
 
    
     if (subUser.userID === owner.userID)
@@ -414,16 +415,55 @@ export const confirmSubUser = async (req, res) => {
     const owner = await User.findByPk(ownerID);
 
     if (!subUser || !owner) return res.status(404).json({ message: "User or Owner not found." });
+    
+   
+    if (subUser.userID === owner.userID)
+      return res.status(400).json({ message: "Cannot assign yourself as sub-user." });
+    
+    if (subUser.userType === "Sub User")
+      return res.status(400).json({ message: "User is already a Sub User." });
+    
+    if (subUser.userType !== "Single User")
+      return res.status(400).json({ message: "Only Single Users can be converted to Sub Users." });
+
+   
+    const currentSubUsers = await User.count({
+      where: { parentUserID: owner.userID }
+    });
+    
+    if (action === "accept" && currentSubUsers >= owner.maxSubUser) {
+      return res.status(400).json({ message: "Owner has reached maximum sub-user limit." });
+    }
+  
+    if (!owner.cashfreeSubscriptionID || new Date(owner.subscriptionExpiryDate) < new Date()) {
+      return res.status(400).json({ message: "Owner must have an active subscription to add sub-users." });
+    }
 
     if (action === "accept") {
+    
       subUser.userType = "Sub User";
       subUser.parentUserID = owner.userID;
-
       subUser.maxSubUser = 0;
 
       await subUser.save();
-      return res.status(200).json({ message: "User successfully converted to Sub User." });
+      
+    
+      logger.info(`User ${userID} successfully converted to Sub User under owner ${ownerID}`);
+      
+      return res.status(200).json({ 
+        message: "User successfully converted to Sub User.",
+        user: {
+          userID: subUser.userID,
+          userFullname: subUser.userFullname,
+          userEmail: subUser.userEmail,
+          userType: subUser.userType,
+          parentUserID: subUser.parentUserID
+        }
+      });
     } else {
+     
+      logger.info(`User ${userID} declined Sub User invitation from owner ${ownerID}`);
+      
       return res.status(200).json({ message: "User declined Sub User invitation." });
     }
 

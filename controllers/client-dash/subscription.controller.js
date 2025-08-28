@@ -2,6 +2,7 @@ import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { v4 as uuidv4 } from 'uuid';
 import { createSubscription, createOrder, verifyWebhookSignature } from '../../services/cashfree.service.js';
+import { calculateCommission } from '../partner-dash/commission.controller.js';
 import { Plans } from '../../constant/plans.js';
 import { Op } from 'sequelize';
 
@@ -44,7 +45,6 @@ const getDiscountDetails = async (basePrice, discountCode) => {
 };
 
 const calculatePrice = async (userCount, discountCode) => {
-  // Dont Use Hardcore Price Use DB 
   const renewalPrice = userCount === 1 ? 12000 : 900 * 12 * userCount;
   const discountInfo = await getDiscountDetails(renewalPrice, discountCode);
   return { authPrice: discountInfo.finalPrice, renewalPrice, discountInfo };
@@ -165,6 +165,7 @@ export const handleCashfreeWebhook = async (req, res) => {
     
     if (event.type === 'SUBSCRIPTION_PAYMENT_SUCCESS' || (event.type === 'SUBSCRIPTION_STATUS_CHANGE' && subscription.subscription_status === 'ACTIVE')) {
       logger.info(`Activating subscription for user: ${user.userID}`);
+      logger.info(`User partnerID: ${user.partnerID}`);
 
       user.subscriptionStatus = 'Active';
       user.userSubscribedManager = 'Yes';
@@ -180,6 +181,39 @@ export const handleCashfreeWebhook = async (req, res) => {
         user.planName = userCountFromTags > 1 ? 'Multiple UserPlan' : 'Single UserPlan';
       }
 
+      // Create commission for partner if client has one
+      logger.info(`Starting commission calculation for user ${user.userID}`);
+      logger.info(`User partnerID: ${user.partnerID}`);
+      
+      if (!user.partnerID) {
+        logger.warn(`No partnerID found for user ${user.userID} - skipping commission creation`);
+      } else {
+        try {
+          const paymentAmount = payment.payment_amount || subscription.plan_amount;
+          logger.info(`Payment amount for commission: ${paymentAmount}`);
+          
+          const commissionResult = await calculateCommission(user.userID, paymentAmount);
+          logger.info(`Commission calculation result:`, commissionResult);
+          
+          if (commissionResult.commissions && commissionResult.commissions.length > 0) {
+            logger.info(`Created ${commissionResult.commissions.length} commission(s) for client ${user.userID}`, {
+              commissions: commissionResult.commissions.map(c => ({ 
+                partnerId: c.partnerID, 
+                amount: c.amount, 
+                type: c.invoiceType 
+              }))
+            });
+          } else {
+            logger.warn(`No commissions created for client ${user.userID}: ${commissionResult.message}`);
+          }
+        } catch (commissionError) {
+          logger.error('Error creating commission:', { 
+            clientId: user.userID, 
+            error: commissionError.message,
+            stack: commissionError.stack
+          });
+        }
+      }
     } else if (event.type === 'SUBSCRIPTION_PAYMENT_FAILED') {
       logger.warn(`Subscription payment failed for user: ${user.userID}`, {
         failure_reason: payment.failure_reason,
@@ -325,6 +359,7 @@ export const handleCashfreeReturn = async (req, res) => {
       }
 
       logger.info(`Activating subscription for user: ${user.userID}`);
+      logger.info(`User partnerID: ${user.partnerID}`);
 
      
       user.subscriptionStatus = 'Active';
@@ -335,6 +370,34 @@ export const handleCashfreeReturn = async (req, res) => {
 
       await user.save();
       logger.info(`Successfully activated subscription for user ID: ${user.userID}`);
+
+      // Create commission for partner if client has one
+      if (!user.partnerID) {
+        logger.warn(`No partnerID found for user ${user.userID} - skipping commission creation`);
+      } else {
+        try {
+          const paymentAmount = parseFloat(req.body.cf_authAmount);
+          
+          // Validate payment amount
+          if (isNaN(paymentAmount) || paymentAmount <= 0) {
+            logger.error(`Invalid payment amount received: ${req.body.cf_authAmount}`);
+            throw new Error(`Invalid payment amount: ${req.body.cf_authAmount}`);
+          }
+          
+          const commissionResult = await calculateCommission(user.userID, paymentAmount);
+          
+          if (commissionResult.commissions && commissionResult.commissions.length > 0) {
+            logger.info(`Created ${commissionResult.commissions.length} commission(s) for client ${user.userID}`);
+          } else {
+            logger.warn(`No commissions created for client ${user.userID}: ${commissionResult.message}`);
+          }
+        } catch (commissionError) {
+          logger.error('Error creating commission:', { 
+            clientId: user.userID, 
+            error: commissionError.message
+          });
+        }
+      }
     }
 
  

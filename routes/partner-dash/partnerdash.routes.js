@@ -1,5 +1,6 @@
 import express from 'express';
 import * as partnerAuth from '../../controllers/partner-dash/subdash.controller.js';
+import * as commissionController from '../../controllers/partner-dash/commission.controller.js';
 import { validate , validateParams } from '../../middlewares/validate.middleware.js';
 import { protectPartner } from '../../middlewares/auth.middleware.js';
 import * as partnerValidator from '../../validators/partnerdash.validator.js';
@@ -71,4 +72,18 @@ router.delete(
   validateParams(couponValidator.couponIdParamSchema),
    partnerAuth.deleteMyCoupon
 );
+
+// Commission Management Routes
+router.get(
+  '/commissions',
+  protectPartner,
+  commissionController.getPartnerCommissions
+);
+
+router.post(
+  '/commissions/:commissionId/submit-receipt',
+  protectPartner,
+  commissionController.submitReceipt
+);
+
 export default router;

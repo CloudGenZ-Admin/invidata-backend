@@ -132,11 +132,23 @@ export const registerSubDistributor = async (req, res) => {
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
+    // Generate unique referral code for sub-distributor
+    let code;
+    let isCodeUnique = false;
+    while (!isCodeUnique) {
+      code = short().new().slice(0, 8).toUpperCase();
+      const existingPartnerWithCode = await Partner.findOne({ where: { referralCode: code } });
+      if (!existingPartnerWithCode) {
+        isCodeUnique = true;
+      }
+    }
+
     await invited.update({
       fullName,
       userName,
       mobileNumber,
       password: hashed,
+      referralCode: code,
       status: "Pending",
       emailOtp: hashedOtp,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),

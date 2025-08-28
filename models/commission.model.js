@@ -1,0 +1,100 @@
+export default (sequelize, DataTypes) => {
+  const Commission = sequelize.define('Commission', {
+    commissionID: {
+      type: DataTypes.INTEGER,
+      primaryKey: true,
+      autoIncrement: true
+    },
+    clientID: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: 'Users',
+        key: 'userID'
+      },
+      onDelete: 'CASCADE'
+    },
+    partnerID: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: 'partner_partners',
+        key: 'partnerID'
+      },
+      onDelete: 'CASCADE'
+    },
+    percentage: {
+      type: DataTypes.DECIMAL(5, 2),
+      allowNull: false
+    },
+    amount: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false
+    },
+    commissionDate: {
+      type: DataTypes.DATE,
+      allowNull: false,
+      defaultValue: DataTypes.NOW
+    },
+    status: {
+      type: DataTypes.ENUM('Pending', 'Pending Review', 'Approved', 'Rejected'),
+      allowNull: false,
+      defaultValue: 'Pending'
+    },
+    paymentDate: {
+      type: DataTypes.DATE,
+      allowNull: true
+    },
+    invoiceType: {
+      type: DataTypes.ENUM('First', 'Subsequent'),
+      allowNull: false
+    },
+    originalAmount: {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: false
+    }
+  }, {
+    tableName: 'commissions',
+    timestamps: true,
+    indexes: [
+      {
+        fields: ['clientID']
+      },
+      {
+        fields: ['partnerID']
+      },
+      {
+        fields: ['status']
+      },
+      {
+        fields: ['commissionDate']
+      }
+    ]
+  });
+
+  Commission.associate = (models) => {
+    Commission.belongsTo(models.User, {
+      foreignKey: 'clientID',
+      as: 'Client',
+      onDelete: 'CASCADE'
+    });
+
+    Commission.belongsTo(models.Partner, {
+      foreignKey: 'partnerID',
+      as: 'Partner',
+      onDelete: 'CASCADE'
+    });
+
+    models.User.hasMany(Commission, {
+      foreignKey: 'clientID',
+      as: 'GeneratedCommissions'
+    });
+
+    models.Partner.hasMany(Commission, {
+      foreignKey: 'partnerID',
+      as: 'Commissions'
+    });
+  };
+
+  return Commission;
+};

@@ -152,7 +152,7 @@ export const getPartnerById = async (req, res) => {
         logger.error(`Error fetching partner by ID ${req.params.id}:`, error);
         res.status(500).json({ message: 'Failed to fetch partner details.' });
     }
-};
+}; 
 
 export const createPartnerByAdmin = async (req, res) => {
     try {

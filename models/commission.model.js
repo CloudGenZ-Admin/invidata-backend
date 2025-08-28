@@ -23,6 +23,18 @@ export default (sequelize, DataTypes) => {
       },
       onDelete: 'CASCADE'
     },
+
+     payoutID: { 
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'payouts',
+        key: 'payoutID'
+      },
+      onDelete: 'SET NULL'
+    },
+
+
     percentage: {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: false
@@ -73,28 +85,17 @@ export default (sequelize, DataTypes) => {
   });
 
   Commission.associate = (models) => {
-    Commission.belongsTo(models.User, {
-      foreignKey: 'clientID',
-      as: 'Client',
-      onDelete: 'CASCADE'
-    });
+    Commission.belongsTo(models.User, { foreignKey: 'clientID', as: 'Client' });
+    Commission.belongsTo(models.Partner, { foreignKey: 'partnerID', as: 'Partner' });
+    
+  
+    Commission.belongsTo(models.Payout, { foreignKey: 'payoutID', as: 'Payout' });
 
-    Commission.belongsTo(models.Partner, {
-      foreignKey: 'partnerID',
-      as: 'Partner',
-      onDelete: 'CASCADE'
-    });
-
-    models.User.hasMany(Commission, {
-      foreignKey: 'clientID',
-      as: 'GeneratedCommissions'
-    });
-
-    models.Partner.hasMany(Commission, {
-      foreignKey: 'partnerID',
-      as: 'Commissions'
-    });
+   
+    models.User.hasMany(Commission, { foreignKey: 'clientID', as: 'GeneratedCommissions' });
+    models.Partner.hasMany(Commission, { foreignKey: 'partnerID', as: 'Commissions' });
   };
 
+  return Commission;
   return Commission;
 };

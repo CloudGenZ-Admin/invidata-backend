@@ -346,12 +346,15 @@ export const handleCashfreeReturn = async (req, res) => {
       await user.save();
       logger.info(`Successfully activated subscription for user ID: ${user.userID}`);
 
-       await PaymentTransaction.create({
-        userId: user.userID,
-        subscriptionId: cf_subscriptionId,
-        amountPaid: parseFloat(cf_authAmount),
+      await PaymentTransaction.create({
+        userID: user.userID,
+        subscriptionID: cf_subscriptionId,
+        amount: parseFloat(req.body.cf_authAmount),
+        status: 'SUCCESS',
         paymentDate: new Date()
       });
+
+         logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${req.body.cf_authAmount}`);
 
          logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${cf_authAmount}`);
 

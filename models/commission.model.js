@@ -97,5 +97,4 @@ export default (sequelize, DataTypes) => {
   };
 
   return Commission;
-  return Commission;
 };

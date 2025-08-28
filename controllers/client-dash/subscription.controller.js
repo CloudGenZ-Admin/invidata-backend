@@ -13,6 +13,7 @@ import { calculateCommission } from '../partner-dash/commission.controller.js';
 const User = db.User;
 const DiscountCoupon = db.DiscountCoupon;
 const SystemConfig = db.SystemConfig;
+const PaymentTransaction = db.PaymentTransaction;
 
 const getDiscountDetails = async (basePrice, discountCode) => {
   if (!discountCode) return { finalPrice: basePrice, discountApplied: false, message: 'No coupon provided.' };
@@ -291,17 +292,10 @@ export const handleCashfreeWebhook = async (req, res) => {
       case "ORDER_PAYMENT_SUCCESS":
         if (purchaseType === "credits") {
           const creditsAmount = parseInt(data.order.tags.creditsAmount, 10);
-
-
           const currentCredits = user.shareCredit - user.usedCredit;
-
-
           const finalCredits = Math.min(currentCredits + creditsAmount, 10);
-
-
           user.shareCredit = user.usedCredit + finalCredits;
           await user.save();
-
           logger.info("Credits webhook processed", { userId: user.userID, creditsAmount: finalCredits });
         }
 
@@ -352,6 +346,15 @@ export const handleCashfreeReturn = async (req, res) => {
       await user.save();
       logger.info(`Successfully activated subscription for user ID: ${user.userID}`);
 
+       await PaymentTransaction.create({
+        userId: user.userID,
+        subscriptionId: cf_subscriptionId,
+        amountPaid: parseFloat(cf_authAmount),
+        paymentDate: new Date()
+      });
+
+         logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${cf_authAmount}`);
+
       // Create commission for partner if client has one
       if (!user.partnerID) {
         logger.warn(`No partnerID found for user ${user.userID} - skipping commission creation`);
@@ -376,6 +379,7 @@ export const handleCashfreeReturn = async (req, res) => {
           logger.error('Error creating commission:', {
             clientId: user.userID,
             error: commissionError.message
+
           });
         }
       }

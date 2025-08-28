@@ -26,8 +26,6 @@ import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
 
 import webhookRoutes from './routes/webhook.routes.js';
 
-import authRoutes from './routes/auth.routes.js';
-
 const app = express();
 
 app.use(helmet());

@@ -2,8 +2,8 @@ import { DataTypes } from "sequelize";
 
 export default (sequelize) => {
   const SystemConfig = sequelize.define("SystemConfig", {
-    clientAnnualFee: { type: DataTypes.INTEGER, defaultValue: 12000 }, // single user annual
-    clientMonthlyFee: { type: DataTypes.INTEGER, defaultValue: 900 }, // per-user monthly for multi
+    clientAnnualFee: { type: DataTypes.INTEGER, defaultValue: 12000 }, 
+    clientMonthlyFee: { type: DataTypes.INTEGER, defaultValue: 900 }, 
 
     partnerPlans: {
       type: DataTypes.JSON,

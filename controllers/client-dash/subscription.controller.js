@@ -118,7 +118,7 @@ export const purchaseSubscription = async (req, res) => {
   }
 };
 
-// ---------- Add Credits ----------
+
 export const addCredits = async (req, res) => {
   try {
     const { amount } = req.body;
@@ -161,7 +161,6 @@ export const addCredits = async (req, res) => {
   }
 };
 
-// ---------- Add Users ----------
 export const addUsers = async (req, res) => {
   try {
     const { count } = req.body;

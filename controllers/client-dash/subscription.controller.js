@@ -242,37 +242,43 @@ export const handleCashfreeWebhook = async (req, res) => {
 
     const purchaseType = data?.subscription?.tags?.purchaseType || data?.order?.tags?.purchaseType;
     const userId = data?.subscription?.tags?.userId || data?.order?.tags?.userID;
-
     if (!userId) return res.status(400).send("User ID not found in tags.");
 
     const user = await User.findOne({ where: { userID: userId } });
     if (!user) return res.status(404).send("User not found");
 
+    const externalRef =
+      data?.subscription_payment?.payment_id ||
+      data?.order?.order_id ||
+      data?.subscription?.subscription_id;
+
+    if (externalRef) {
+      const existingTx = await PaymentTransaction.findOne({ where: { externalReference: externalRef } });
+      if (existingTx) {
+        logger.info("Duplicate webhook ignored", { externalRef });
+        return res.status(200).send("Already processed");
+      }
+    }
+
     switch (event.type) {
       case "SUBSCRIPTION_PAYMENT_SUCCESS":
         if (purchaseType === "users") {
-
           const newUsersCount = parseInt(data.subscription.tags.usersCount, 10);
           const oldSubscriptionId = user.cashfreeSubscriptionID;
-
 
           user.maxSubUser += newUsersCount;
           user.userType = user.maxSubUser > 1 ? "Multiple User" : "Single User";
           user.cashfreeSubscriptionID = data.subscription.subscription_id;
           await user.save();
 
-
           if (oldSubscriptionId && oldSubscriptionId !== user.cashfreeSubscriptionID) {
             try {
               await cancelSubscription(oldSubscriptionId);
             } catch (err) {
-              logger.error("Error cancelling old subscription:", { message: err.message, stack: err.stack });
+              logger.error("Error cancelling old subscription:", { message: err.message });
             }
           }
-
-          logger.info("Add users webhook processed", { userId: user.userID, newUsersCount });
         } else {
-
           user.subscriptionStatus = "Active";
           user.cashfreeSubscriptionID = data.subscription.subscription_id;
           user.subscriptionExpiryDate = new Date(new Date().setFullYear(new Date().getFullYear() + 1));
@@ -282,10 +288,8 @@ export const handleCashfreeWebhook = async (req, res) => {
 
           if (user.partnerID) {
             const amount = data.subscription_payment?.payment_amount || data.subscription.plan_amount;
-            await calculateCommission(user.userID, amount);
+            await calculateCommission(user.userID, amount); 
           }
-
-          logger.info("Initial subscription webhook processed", { userId: user.userID });
         }
         break;
 
@@ -296,10 +300,19 @@ export const handleCashfreeWebhook = async (req, res) => {
           const finalCredits = Math.min(currentCredits + creditsAmount, 10);
           user.shareCredit = user.usedCredit + finalCredits;
           await user.save();
-          logger.info("Credits webhook processed", { userId: user.userID, creditsAmount: finalCredits });
         }
-
         break;
+    }
+
+    if (externalRef) {
+      await PaymentTransaction.create({
+        userID: user.userID,
+        subscriptionID: data.subscription?.subscription_id || null,
+        amount: data.subscription_payment?.payment_amount || data.order?.order_amount || 0,
+        status: "SUCCESS",
+        paymentDate: new Date(),
+        externalReference: externalRef
+      });
     }
 
     res.status(200).send("Webhook processed");
@@ -309,90 +322,19 @@ export const handleCashfreeWebhook = async (req, res) => {
   }
 };
 
-
-
-
 export const handleCashfreeReturn = async (req, res) => {
   try {
-    logger.info('Received data on Cashfree return URL:', req.body);
+    logger.info('Cashfree return received', req.body);
 
-
-    if (!req.body) {
-      logger.warn('No request body received in return URL');
-      return res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=NoData`);
-    }
-
-    const { cf_status, cf_subscriptionId } = req.body;
-
-
-    if (cf_status === 'ACTIVE' && cf_subscriptionId) {
-      const user = await User.findOne({ where: { cashfreeSubscriptionID: cf_subscriptionId } });
-
-      if (!user) {
-        logger.error(`User not found for subscription ID: ${cf_subscriptionId}`);
-        return res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=UserNotFound`);
-      }
-
-      logger.info(`Activating subscription for user: ${user.userID}`);
-      logger.info(`User partnerID: ${user.partnerID}`);
-
-
-      user.subscriptionStatus = 'Active';
-      user.cfSubscriptionId = req.body.cf_subReferenceId;
-      user.subscriptionExpiryDate = new Date(new Date().setFullYear(new Date().getFullYear() + 1));
-      user.userSubscribedManager = true;
-      user.userType = user.maxSubUser > 1 ? 'Multiple User' : 'Single User';
-
-      await user.save();
-      logger.info(`Successfully activated subscription for user ID: ${user.userID}`);
-
-      await PaymentTransaction.create({
-        userID: user.userID,
-        subscriptionID: cf_subscriptionId,
-        amount: parseFloat(req.body.cf_authAmount),
-        status: 'SUCCESS',
-        paymentDate: new Date()
-      });
-
-         logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${req.body.cf_authAmount}`);
-
-         logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${cf_authAmount}`);
-
-      // Create commission for partner if client has one
-      if (!user.partnerID) {
-        logger.warn(`No partnerID found for user ${user.userID} - skipping commission creation`);
-      } else {
-        try {
-          const paymentAmount = parseFloat(req.body.cf_authAmount);
-
-          // Validate payment amount
-          if (isNaN(paymentAmount) || paymentAmount <= 0) {
-            logger.error(`Invalid payment amount received: ${req.body.cf_authAmount}`);
-            throw new Error(`Invalid payment amount: ${req.body.cf_authAmount}`);
-          }
-
-          const commissionResult = await calculateCommission(user.userID, paymentAmount);
-
-          if (commissionResult.commissions && commissionResult.commissions.length > 0) {
-            logger.info(`Created ${commissionResult.commissions.length} commission(s) for client ${user.userID}`);
-          } else {
-            logger.warn(`No commissions created for client ${user.userID}: ${commissionResult.message}`);
-          }
-        } catch (commissionError) {
-          logger.error('Error creating commission:', {
-            clientId: user.userID,
-            error: commissionError.message
-
-          });
-        }
-      }
-    }
-
-
-    res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=success`);
+    const status = req.body?.cf_status === 'ACTIVE' ? 'success' : 'error';
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/client/dashboard/subscription?status=${status}`
+    );
   } catch (error) {
-    logger.error('Error in handleCashfreeReturn:', error);
-    res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=ServerError`);
+    logger.error('Return handler error:', error);
+    return res.redirect(
+      `${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=ServerError`
+    );
   }
 };
 
@@ -404,7 +346,6 @@ export const verifyPaymentStatus = async (req, res) => {
     if (!sessionId) {
       return res.status(400).json({ message: 'Session ID is required' });
     }
-
 
     const userRecord = await User.findOne({
       where: {
@@ -420,7 +361,6 @@ export const verifyPaymentStatus = async (req, res) => {
       });
     }
 
-
     const paymentStatus = {
       sessionId,
       subscriptionStatus: userRecord.subscriptionStatus,
@@ -435,7 +375,6 @@ export const verifyPaymentStatus = async (req, res) => {
       message: 'Payment status retrieved successfully',
       data: paymentStatus
     });
-
   } catch (error) {
     logger.error('Error verifying payment status:', { error: error.message, stack: error.stack });
     return res.status(500).json({ message: 'Failed to verify payment status' });

@@ -19,4 +19,5 @@ router.get('/payouts/:partnerID/commissions', verifyAdminAccessToken, isSuperAdm
 
 router.patch('/payouts/:commissionID/review',  verifyAdminAccessToken, isSuperAdmin, adminController.reviewIndividualCommission);
 
+
 export default router;

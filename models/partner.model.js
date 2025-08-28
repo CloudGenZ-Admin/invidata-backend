@@ -171,6 +171,7 @@ export default (sequelize) => {
       comment: 'Unique 8-character alphanumeric referral code for the partner.'
     },
 
+
   }, {
     tableName: 'partner_partners',
     timestamps: true, 

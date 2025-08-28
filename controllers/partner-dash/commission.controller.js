@@ -1,6 +1,6 @@
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
-import { calculateCommissionData, isPartnerSubscriptionActive } from '../../utils/commissionCalculator.js';
+import { calculateCommissionData, isPartnerSubscriptionActive, isWithinTenure } from '../../utils/commissionCalculator.js';
 import { Op } from 'sequelize';
 
 const { Commission, User, Partner } = db;
@@ -9,33 +9,38 @@ const { Commission, User, Partner } = db;
 export const calculateCommission = async (clientID, paymentAmount) => {
   try {
     const client = await User.findByPk(clientID, {
-      include: [{
-        model: Partner,
-        as: 'Partner'
-      }]
+      include: [{ model: Partner, as: 'Partner' }]
     });
-    
+
     if (!client || !client.Partner) {
       return { commissions: [], message: 'No partner associated with client' };
     }
-    
+
+    if (!isPartnerSubscriptionActive(client.Partner)) {
+      return { commissions: [], message: 'Partner subscription expired' };
+    }
+
+
     await client.increment('paymentFrequency');
     await client.reload();
-    
-    const paymentFrequency = client.paymentFrequency;
+    const paymentNumber = client.paymentFrequency;
+
     const directPartner = client.Partner;
-    
+
+
     let parentPartner = null;
     if (directPartner.parentPartnerID) {
       parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
     }
-    
-    const commissionData = calculateCommissionData(paymentAmount, paymentFrequency, directPartner, parentPartner);
-    
+
+
+    const commissionData = calculateCommissionData(paymentAmount, paymentNumber, directPartner, parentPartner);
+
     if (commissionData.commissions.length === 0) {
       return commissionData;
     }
-    
+
+
     const createdCommissions = [];
     for (const commission of commissionData.commissions) {
       const newCommission = await Commission.create({
@@ -44,17 +49,18 @@ export const calculateCommission = async (clientID, paymentAmount) => {
       });
       createdCommissions.push(newCommission);
     }
-    
-    return { 
-      commissions: createdCommissions, 
-      message: `${createdCommissions.length} commission(s) created successfully` 
+
+    return {
+      commissions: createdCommissions,
+      message: `${createdCommissions.length} commission(s) created successfully`
     };
-    
+
   } catch (error) {
     logger.error('Error calculating commission:', error);
     throw error;
   }
 };
+
 
 export const validatePartnerEligibility = async (partnerID) => {
   try {
@@ -62,42 +68,40 @@ export const validatePartnerEligibility = async (partnerID) => {
     if (!partner) {
       return { eligible: false, reason: 'Partner not found' };
     }
-    
+
     if (!isPartnerSubscriptionActive(partner)) {
-      return { eligible: false, reason: 'Partner subscription is not active' };
+      return { eligible: false, reason: 'Partner subscription expired' };
     }
-    
+
+    if (!isWithinTenure(partner)) {
+      return { eligible: false, reason: `Partner tenure expired for tier ${partner.tier}` };
+    }
+
     if (!partner.tier) {
       return { eligible: false, reason: 'Partner tier not set' };
     }
-    
+
     return { eligible: true, partner };
-    
+
   } catch (error) {
     logger.error('Error validating partner eligibility:', error);
     return { eligible: false, reason: 'Validation error' };
   }
 };
 
+
 export const getPartnerCommissions = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
-    const { 
-      page = 1, 
-      limit = 10, 
-      status, 
-      search
-    } = req.query;
+    const { page = 1, limit = 10, status, search } = req.query;
 
     const offset = (page - 1) * limit;
     const whereClause = { partnerID: partnerId };
 
-    // Filter by status if provided
     if (status && status !== 'all') {
       whereClause.status = status;
     }
 
-    // Search by client name or ID
     const includeClause = [{
       model: User,
       as: 'Client',
@@ -138,57 +142,49 @@ export const getPartnerCommissions = async (req, res) => {
       error: error.message,
       stack: error.stack
     });
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch commissions'
-    });
+    res.status(500).json({ success: false, message: 'Failed to fetch commissions' });
   }
 };
 
 export const updateCommissionStatus = async (commissionID, status, paymentDate = null) => {
   try {
     const updateData = { status };
-    
+
     if (status === 'Approved' && paymentDate) {
       updateData.paymentDate = paymentDate;
     }
-    
+
     const commission = await Commission.findByPk(commissionID);
-    if (!commission) {
-      throw new Error('Commission not found');
-    }
-    
+    if (!commission) throw new Error('Commission not found');
+
     await commission.update(updateData);
     return commission;
-    
+
   } catch (error) {
     logger.error('Error updating commission status:', error);
     throw error;
   }
 };
 
+
 export const submitCommissionReceipt = async (commissionID, partnerID) => {
   try {
     const commission = await Commission.findOne({
-      where: {
-        commissionID,
-        partnerID,
-        status: 'Pending'
-      }
+      where: { commissionID, partnerID, status: 'Pending' }
     });
-    
+
     if (!commission) {
       throw new Error('Commission not found or not in pending status');
     }
-    
+
     await commission.update({
       status: 'Pending Review',
       receiptSubmitted: true,
       receiptSubmissionDate: new Date()
     });
-    
+
     return commission;
-    
+
   } catch (error) {
     logger.error('Error submitting commission receipt:', error);
     throw error;
@@ -216,10 +212,7 @@ export const submitReceipt = async (req, res) => {
       error: error.message,
       stack: error.stack
     });
-    res.status(400).json({
-      success: false,
-      message: error.message || 'Failed to submit receipt'
-    });
+    res.status(400).json({ success: false, message: error.message || 'Failed to submit receipt' });
   }
 };
 

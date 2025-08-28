@@ -16,3 +16,10 @@ export const commissionViewSchema = Joi.object({
   year: Joi.number().integer().min(2000).max(2100).optional(),
   invoiceType: Joi.string().valid('First', 'Subsequent').optional()
 });
+
+export const submitPayoutRequestSchema = Joi.object({
+  month: Joi.number().integer().min(1).max(12).required(),
+  year: Joi.number().integer().min(2000).max(2100).required(),
+  commissionIDs: Joi.array().items(Joi.number().integer().positive()).min(1).required(),
+  totalAmount: Joi.number().positive().required()
+});

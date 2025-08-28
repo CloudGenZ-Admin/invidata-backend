@@ -18,11 +18,15 @@ import dashboardRoutes from './routes/client-dash/dashboard.routes.js';
 
 import partnerDashRoutes from './routes/partner-dash/partnerdash.routes.js';
 
+import partnerPayoutRoutes from './routes/partner-dash/partnerpayout.routes.js';
+
 import partnerManagementRoutes from './routes/admin/partner.management.routes.js';
 
 import clientManagementRoutes from './routes/admin/client.management.routes.js'
 
 import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
+
+import adminPayoutRoutes from './routes/admin/adminpayout.routes.js';
 
 import webhookRoutes from './routes/webhook.routes.js';
 
@@ -92,6 +96,9 @@ app.use('/api/dashboard', dashboardRoutes);
 // API Routes for Partner Dashboard
 app.use('/api/partner-dash', partnerDashRoutes);
 
+// API Routes for Partner Payout
+app.use('/api/partner-dash/payouts', partnerPayoutRoutes);
+
 // API Routes for Partner Management in Admin Panel
 app.use('/api/partner-management', partnerManagementRoutes);
 
@@ -100,6 +107,9 @@ app.use('/api/client-management', clientManagementRoutes);
 
 // API Routes for System Configuration in Admin Panel
 app.use('/api/system-config', systemConfigRoutes);
+
+// API Routes for Admin Payout Management
+app.use('/api/admin', adminPayoutRoutes);
 
 // API Routes for Software Products
 // API Routes for Authentication

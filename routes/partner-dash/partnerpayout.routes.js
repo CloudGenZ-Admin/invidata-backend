@@ -6,14 +6,12 @@ import * as payoutValidator from '../../validators/partnerpayout.validator.js';
 
 const router = express.Router();
 
-
 router.get(
   '/commissions/client-history',
   protectPartner,
   validate(payoutValidator.clientCommissionHistorySchema),
   payoutController.getClientCommissionHistory
 );
-
 
 router.post(
   '/payouts/generate',
@@ -22,12 +20,18 @@ router.post(
   payoutController.generateMonthlyPayout
 );
 
-
 router.get(
   '/commissions',
   protectPartner,
   validate(payoutValidator.commissionViewSchema),
   payoutController.getPartnerCommissions
+);
+
+router.post(
+  '/submit',
+  protectPartner,
+  validate(payoutValidator.submitPayoutRequestSchema),
+  payoutController.submitPayoutRequest
 );
 
 export default router;

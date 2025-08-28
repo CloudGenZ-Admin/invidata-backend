@@ -1,13 +1,13 @@
 import express from 'express';
 import * as adminController from '../../controllers/admin/adminpayout.controller.js';
-import { verifyAdminAccessToken, isSuperAdmin  } from '../../middlewares/auth.middleware.js';
+import { verifyAdminAccessToken, isAdmin, isSuperAdmin  } from '../../middlewares/auth.middleware.js';
 const router = express.Router();
 
 
 router.get('/payouts', verifyAdminAccessToken, isSuperAdmin , adminController.getMonthlyPayoutRequests);
 
 
-router.get('/payouts/:payoutID/details', verifyAdminAccessToken, isSuperAdmin , adminController.getPartnerCommissionDetails);
+router.get('/payouts/:payoutID/details', verifyAdminAccessToken, isAdmin , adminController.getPartnerCommissionDetails);
 
 
 router.post('/payouts/:payoutID/review', verifyAdminAccessToken, isSuperAdmin, adminController.reviewPayoutRequest);

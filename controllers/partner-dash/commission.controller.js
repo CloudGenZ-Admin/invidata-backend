@@ -79,56 +79,6 @@ export const validatePartnerEligibility = async (partnerID) => {
   }
 };
 
-export const updateCommissionStatus = async (commissionID, status, paymentDate = null) => {
-  try {
-    const updateData = { status };
-    
-    if (status === 'Approved' && paymentDate) {
-      updateData.paymentDate = paymentDate;
-    }
-    
-    const commission = await Commission.findByPk(commissionID);
-    if (!commission) {
-      throw new Error('Commission not found');
-    }
-    
-    await commission.update(updateData);
-    return commission;
-    
-  } catch (error) {
-    logger.error('Error updating commission status:', error);
-    throw error;
-  }
-};
-
-export const submitCommissionReceipt = async (commissionID, partnerID) => {
-  try {
-    const commission = await Commission.findOne({
-      where: {
-        commissionID,
-        partnerID,
-        status: 'Pending'
-      }
-    });
-    
-    if (!commission) {
-      throw new Error('Commission not found or not in pending status');
-    }
-    
-    await commission.update({
-      status: 'Pending Review',
-      receiptSubmitted: true,
-      receiptSubmissionDate: new Date()
-    });
-    
-    return commission;
-    
-  } catch (error) {
-    logger.error('Error submitting commission receipt:', error);
-    throw error;
-  }
-};
-
 export const getPartnerCommissions = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
@@ -195,6 +145,57 @@ export const getPartnerCommissions = async (req, res) => {
   }
 };
 
+export const updateCommissionStatus = async (commissionID, status, paymentDate = null) => {
+  try {
+    const updateData = { status };
+    
+    if (status === 'Approved' && paymentDate) {
+      updateData.paymentDate = paymentDate;
+    }
+    
+    const commission = await Commission.findByPk(commissionID);
+    if (!commission) {
+      throw new Error('Commission not found');
+    }
+    
+    await commission.update(updateData);
+    return commission;
+    
+  } catch (error) {
+    logger.error('Error updating commission status:', error);
+    throw error;
+  }
+};
+
+export const submitCommissionReceipt = async (commissionID, partnerID) => {
+  try {
+    const commission = await Commission.findOne({
+      where: {
+        commissionID,
+        partnerID,
+        status: 'Pending'
+      }
+    });
+    
+    if (!commission) {
+      throw new Error('Commission not found or not in pending status');
+    }
+    
+    await commission.update({
+      status: 'Pending Review',
+      receiptSubmitted: true,
+      receiptSubmissionDate: new Date()
+    });
+    
+    return commission;
+    
+  } catch (error) {
+    logger.error('Error submitting commission receipt:', error);
+    throw error;
+  }
+};
+
+
 export const submitReceipt = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
@@ -221,3 +222,4 @@ export const submitReceipt = async (req, res) => {
     });
   }
 };
+

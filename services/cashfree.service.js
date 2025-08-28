@@ -6,6 +6,7 @@ import logger from '../utils/logger.js';
 const CASHFREE_API_URL = env.CASHFREE_API_URL || 'https://sandbox.cashfree.com/pg';
 const CASHFREE_CLIENT_ID = env.CASHFREE_CLIENT_ID;
 const CASHFREE_CLIENT_SECRET = env.CASHFREE_CLIENT_SECRET;
+const CASHFREE_WEBHOOK_SECRET = env.CASHFREE_WEBHOOK_SECRET;
 
 const cashfreeAxios = axios.create({
   baseURL: CASHFREE_API_URL,
@@ -20,74 +21,49 @@ const cashfreeAxios = axios.create({
 
 export const createSubscription = async (subscriptionDetails) => {
   try {
-    logger.info('Sending create subscription request to Cashfree', {
-      apiVersion: '2025-01-01',
-      clientIdSet: !!CASHFREE_CLIENT_ID,
-      data: subscriptionDetails,
-    });
-
     const response = await cashfreeAxios.post('/subscriptions', subscriptionDetails);
-    
-    logger.info('Cashfree create subscription response received', { data: response.data });
-    
     const sessionId = response.data.subscription_session_id || response.data.payment_session_id;
-    
+
     if (!sessionId) {
-      logger.error('No session ID found in Cashfree subscription response', { responseData: response.data });
-      throw new Error('No session ID returned from Cashfree API');
+      logger.error("No session ID returned from Cashfree API", { subscriptionDetails, responseData: response.data });
+      throw new Error("No session ID returned from Cashfree API");
     }
-    
+
+    logger.info("Subscription created successfully", { sessionId });
     return sessionId;
   } catch (error) {
-    logger.error('Cashfree Service Error - Create Subscription', {
-      message: error.message,
-      responseData: error.response?.data,
-      status: error.response?.status,
-    });
-    
-    if (error.response?.status === 401) {
-      throw new Error('Cashfree authentication failed. Check your API credentials.');
-    } else if (error.response?.data?.message) {
-      throw new Error(`Cashfree API error: ${error.response.data.message}`);
-    }
-    
-    throw new Error('Failed to create Cashfree subscription.');
+    logger.error("Cashfree Create Subscription Error", { message: error.message, data: error.response?.data });
+    throw new Error(error.response?.data?.message || 'Failed to create subscription');
   }
 };
 
 
-export const createOrder = async (orderDetails) => {
+export const createPaymentLink = async (orderDetails) => {
   try {
-    console.log('Creating Cashfree order:', orderDetails);
-    
-    const response = await cashfreeAxios.post('/orders', orderDetails);
-    
-    console.log('Cashfree Order Response:', response.data);
-    
-    const sessionId = response.data.payment_session_id;
-    
-    if (!sessionId) {
-      console.error('No payment session ID found in order response:', response.data);
-      throw new Error('No payment session ID returned from Cashfree API');
+    const response = await cashfreeAxios.post('/payment-links', orderDetails);
+
+    if (!response.data.payment_link) {
+      logger.error("No payment link returned from Cashfree", { orderDetails, responseData: response.data });
+      throw new Error("No payment link returned from Cashfree");
     }
-    
-    return sessionId;
+
+    logger.info("Payment link created successfully", { paymentLink: response.data.payment_link });
+    return response.data.payment_link;
   } catch (error) {
-    console.error('Cashfree Error - Create Order:', {
-      message: error.message,
-      response: error.response?.data,
-      status: error.response?.status
-    });
-    
-    if (error.response?.status === 401) {
-      throw new Error('Cashfree authentication failed. Check your API credentials.');
-    } else if (error.response?.status === 400) {
-      throw new Error(`Cashfree API validation error: ${JSON.stringify(error.response.data)}`);
-    } else if (error.response?.data?.message) {
-      throw new Error(`Cashfree API error: ${error.response.data.message}`);
-    }
-    
-    throw new Error('Failed to create Cashfree order.');
+    logger.error("Cashfree Create Payment Link Error", { message: error.message, data: error.response?.data });
+    throw new Error(error.response?.data?.message || 'Failed to create payment link');
+  }
+};
+
+
+export const cancelSubscription = async (subscriptionId) => {
+  try {
+    const response = await cashfreeAxios.post(`/subscriptions/${subscriptionId}/cancel`);
+    logger.info("Subscription cancelled successfully", { subscriptionId, responseData: response.data });
+    return response.data;
+  } catch (error) {
+    logger.error("Cashfree Cancel Subscription Error", { subscriptionId, message: error.message, data: error.response?.data });
+    throw new Error(error.response?.data?.message || 'Failed to cancel subscription');
   }
 };
 
@@ -95,29 +71,23 @@ export const createOrder = async (orderDetails) => {
 export const verifyWebhookSignature = (headers, rawBody) => {
   const signature = headers['x-webhook-signature'];
   const timestamp = headers['x-webhook-timestamp'];
-  const secret = env.CASHFREE_WEBHOOK_SECRET;
 
-  if (!signature || !timestamp || !secret) {
-    logger.error('Webhook signature verification failed: Missing headers or secret key.');
+  if (!signature || !timestamp || !CASHFREE_WEBHOOK_SECRET) {
+    logger.warn("Webhook signature verification failed: missing data");
     return false;
   }
 
-  try {
-    const dataToSign = `${timestamp}${rawBody}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', secret)
-      .update(dataToSign)
-      .digest('base64');
+  const dataToSign = `${timestamp}${rawBody}`;
+  const expectedSignature = crypto
+    .createHmac('sha256', CASHFREE_WEBHOOK_SECRET)
+    .update(dataToSign)
+    .digest('base64');
 
-    const isValid = signature === expectedSignature;
-    if (!isValid) {
-        logger.warn('Webhook signature mismatch', { received: signature, expected: expectedSignature });
-    }
-    return isValid;
-  } catch (error) 
+  const isValid = signature === expectedSignature;
 
-{
-    logger.error('Error during webhook signature verification', { error: error.message });
-    return false;
+  if (!isValid) {
+    logger.warn("Invalid webhook signature detected", { signature, expectedSignature });
   }
+
+  return isValid;
 };

@@ -81,7 +81,7 @@ export default (sequelize, DataTypes) => {
       defaultValue: 'Single User'
     },
      
-    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, 
+     userSubscribedManager: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     planName: {
       type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),
@@ -147,7 +147,6 @@ export default (sequelize, DataTypes) => {
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
 
-    userSubscribedManager: { type: DataTypes.STRING, defaultValue: 'No' }, 
     
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },

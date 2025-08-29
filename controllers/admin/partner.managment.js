@@ -152,20 +152,13 @@ export const getPartnerById = async (req, res) => {
         logger.error(`Error fetching partner by ID ${req.params.id}:`, error);
         res.status(500).json({ message: 'Failed to fetch partner details.' });
     }
-};
+}; 
 
 export const createPartnerByAdmin = async (req, res) => {
     try {
         const { userName, email, mobileNumber, password } = req.body;
         if (await Partner.findOne({ where: { email } })) return res.status(409).json({ message: 'Email already registered.' });
-        
-        // Only check mobile number duplicates if mobile number is provided
-        if (mobileNumber && mobileNumber.trim()) {
-            if (await Partner.findOne({ where: { mobileNumber: mobileNumber.trim() } })) {
-                return res.status(409).json({ message: 'Mobile number already registered.' });
-            }
-        }
-        
+        if (await Partner.findOne({ where: { mobileNumber } })) return res.status(409).json({ message: 'Mobile number already registered.' });
         if (await Partner.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already taken.' });
 
         const hashedPassword = await bcrypt.hash(password, 12);
@@ -181,16 +174,12 @@ export const createPartnerByAdmin = async (req, res) => {
         }
         logger.info(`Generated unique referral code for new partner ${email}: ${referralCode}`);
 
-        // Handle optional mobile number
-        const finalMobileNumber = mobileNumber && mobileNumber.trim() ? mobileNumber.trim() : null;
-
         const newPartner = await Partner.create({
             ...req.body,
-            mobileNumber: finalMobileNumber,
             password: hashedPassword,
             referralCode: referralCode,
             isEmailVerified: false,
-            isMobileVerified: finalMobileNumber ? false : true, // Set to true if no mobile number
+            isMobileVerified: false,
             isProfileComplete: false,
         });
 
@@ -237,46 +226,19 @@ export const updatePartnerByAdmin = async (req, res) => {
         }
 
         const {
-            fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
 
             ...otherUpdateData
         } = req.body;
 
-      
-        let finalMobileNumber = mobileNumber;
-        if (mobileNumber !== undefined) {
-            if (mobileNumber && mobileNumber.trim()) {
-                // Only check for duplicates if mobile number is provided and different from current
-                if (mobileNumber.trim() !== partner.mobileNumber) {
-                    const existingPartner = await Partner.findOne({
-                        where: { 
-                            mobileNumber: mobileNumber.trim(),
-                            partnerID: { [Op.ne]: partnerId }
-                        },
-                        transaction: t
-                    });
-                    
-                    if (existingPartner) {
-                        await t.rollback();
-                        return res.status(400).json({ message: 'Mobile number already exists for another partner.' });
-                    }
-                }
-                finalMobileNumber = mobileNumber.trim();
-            } else {
-              
-                finalMobileNumber = null;
-            }
-        } else {
-          
-            finalMobileNumber = partner.mobileNumber;
-        }
 
         await partner.update({
-            fullName, mobileNumber: finalMobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
             ...otherUpdateData
         }, { transaction: t });
+
 
         if (req.files && (req.files.panFile || req.files.incorporationFile)) {
             try {
@@ -287,6 +249,7 @@ export const updatePartnerByAdmin = async (req, res) => {
                 return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
             }
         }
+
 
         if (req.files && req.files.panFile) {
             const panFileBuffer = req.files.panFile[0];
@@ -304,6 +267,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
+
         if (req.files && req.files.incorporationFile) {
             const incFileBuffer = req.files.incorporationFile[0];
             newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
@@ -320,6 +284,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
+
         await t.commit();
         logger.info(`Admin updated details for partner ID ${partnerId}`);
         res.status(200).json({ message: 'Partner details updated successfully by admin.' });
@@ -327,6 +292,7 @@ export const updatePartnerByAdmin = async (req, res) => {
     } catch (err) {
         await t.rollback();
         logger.error(`Error updating partner ID ${partnerId} by admin:`, err);
+
 
         if (newPanPath) await fs.unlink(newPanPath).catch(() => { });
         if (newIncPath) await fs.unlink(newIncPath).catch(() => { });
@@ -339,33 +305,29 @@ export const updatePartnerByAdmin = async (req, res) => {
     }
 };
 
-// Soft Delete 
 export const deletePartnerByAdmin = async (req, res) => {
-  const { id } = req.params;
-  const t = await db.sequelize.transaction();
-  try {
-    const partner = await Partner.findByPk(id, { transaction: t });
-    if (!partner) {
-      await t.rollback();
-      return res.status(404).json({ message: 'Partner not found.' });
+    const { id } = req.params;
+    const t = await db.sequelize.transaction();
+    try {
+        const partner = await Partner.findByPk(id, { transaction: t });
+        if (!partner) {
+            await t.rollback();
+            return res.status(404).json({ message: 'Partner not found.' });
+        }
+        await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
+        const documents = await PartnerDocument.findAll({ where: { partnerID: id }, transaction: t });
+        for (const doc of documents) {
+            if (doc.filePath) await fs.unlink(doc.filePath).catch(err => logger.warn(`Failed to delete doc file ${doc.filePath}`, err));
+        }
+        await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
+        await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
+        await partner.destroy({ transaction: t });
+        await t.commit();
+        logger.info(`Admin successfully deleted partner ID ${id}`);
+        res.status(200).json({ message: 'Partner deleted successfully.' });
+    } catch (error) {
+        await t.rollback();
+        logger.error(`Error deleting partner ID ${req.params.id}:`, error);
+        res.status(500).json({ message: 'Failed to delete the partner.' });
     }
-
-   
-    await partner.destroy({ transaction: t });
-
-   
-    await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
-
-    
-    await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
-    await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
-
-    await t.commit();
-    logger.info(`Admin soft deleted partner ID ${id}`);
-    res.status(200).json({ message: 'Partner soft deleted successfully.' });
-  } catch (error) {
-    await t.rollback();
-    logger.error(`Error soft deleting partner ID ${req.params.id}:`, error);
-    res.status(500).json({ message: 'Failed to soft delete the partner.' });
-  }
 };

@@ -7,10 +7,7 @@ export const getAllPartnersSchema = Joi.object({
 export const createPartnerSchema = Joi.object({
   userName: Joi.string().min(3).max(50).required(),
   email: Joi.string().email().required(),
-  mobileNumber: Joi.string().pattern(/^[0-9]{10}$/).allow('', null).optional().messages({
-    'string.pattern.base': 'Mobile number must be exactly 10 digits',
-    'string.base': 'Mobile number must be a string',
-  }),
+  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
   password: Joi.string().min(6).required(),
   fullName: Joi.string().min(3).max(100).optional(),
   companyName: Joi.string().max(100).optional(),
@@ -25,10 +22,7 @@ export const updatePartnerSchema = Joi.object({
   
   userName: Joi.string().min(3).max(50).optional(),
   email: Joi.string().email().optional(),
-  mobileNumber: Joi.string().pattern(/^[0-9]{10}$/).allow('', null).optional().messages({
-    'string.pattern.base': 'Mobile number must be exactly 10 digits',
-    'string.base': 'Mobile number must be a string',
-  }),
+  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).optional(),
 
   
   fullName: Joi.string().optional().messages({

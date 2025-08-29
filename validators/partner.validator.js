@@ -3,7 +3,7 @@ import Joi from 'joi';
 export const registerSchema = Joi.object({
   userName: Joi.string().min(3).max(150).required(),
   fullName: Joi.string().min(3).required(),
-  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).allow(null, '').messages({
+  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).required().messages({
     'string.pattern.base': 'Mobile number must be between 10 and 15 digits.'
   }),
   email: Joi.string().email().required(),
@@ -37,11 +37,6 @@ export const otpVerifySchema = Joi.object({
 export const completeProfileSchema = Joi.object({
   fullName: Joi.string().messages({
     'string.base': 'Full name must be a string',
-  }),
-
-  mobileNumber: Joi.string().pattern(/^[0-9]{10,15}$/).allow('', null).optional().messages({
-    'string.pattern.base': 'Mobile number must be between 10 and 15 digits',
-    'string.base': 'Mobile number must be a string',
   }),
 
   altEmail: Joi.string().email().allow('', null).optional().messages({
@@ -160,9 +155,10 @@ export const partnerVerifyOTPAndResetSchema = Joi.object({
     'string.pattern.base': 'Email OTP must be numeric.',
     'any.required': 'Email OTP is required.'
   }),
-  mobileOtp: Joi.string().length(6).pattern(/^\d+$/).allow(null, '').messages({
+  mobileOtp: Joi.string().length(6).pattern(/^\d+$/).required().messages({
     'string.length': 'Mobile OTP must be 6 digits.',
-    'string.pattern.base': 'Mobile OTP must be numeric.'
+    'string.pattern.base': 'Mobile OTP must be numeric.',
+    'any.required': 'Mobile OTP is required.'
   }),
   newPassword: Joi.string().min(8).max(30).required().messages({
     'string.min': 'Password must be at least 8 characters long.',
@@ -181,10 +177,6 @@ export const generateReferralSchema = Joi.object({
 export const updatePartnerProfileSchema = Joi.object({
   fullName: Joi.string().optional().messages({
     'string.base': 'Full name must be a string',
-  }),
-  mobileNumber: Joi.string().pattern(/^\d{10}$/).allow('', null).optional().messages({
-    'string.pattern.base': 'Mobile number must be exactly 10 digits',
-    'string.base': 'Mobile number must be a string',
   }),
   altEmail: Joi.string().email().allow('', null).optional().messages({
     'string.email': 'Alternate email must be a valid email address',

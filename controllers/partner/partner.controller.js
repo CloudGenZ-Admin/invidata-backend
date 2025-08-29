@@ -1155,10 +1155,33 @@ export const updatePartnerProfile = async (req, res) => {
       addressPincode
     } = req.body;
 
+    // Handle optional mobile number with duplicate checking
+    let finalMobileNumber = mobileNumber;
+    if (mobileNumber && mobileNumber.trim()) {
+      // Only check for duplicates if mobile number is provided and different from current
+      if (mobileNumber.trim() !== partner.mobileNumber) {
+        const existingPartner = await Partner.findOne({
+          where: { 
+            mobileNumber: mobileNumber.trim(),
+            partnerID: { [Op.ne]: partnerId }
+          },
+          transaction: t
+        });
+        
+        if (existingPartner) {
+          await t.rollback();
+          return res.status(400).json({ message: 'Mobile number already exists for another partner.' });
+        }
+      }
+      finalMobileNumber = mobileNumber.trim();
+    } else {
+      // Clear mobile number if empty string or null is provided
+      finalMobileNumber = null;
+    }
 
     await partner.update({
       fullName,
-      mobileNumber,
+      mobileNumber: finalMobileNumber,
       altEmail,
       whatsappNumber,
       companyName,
@@ -1171,7 +1194,6 @@ export const updatePartnerProfile = async (req, res) => {
       addressState,
       addressPincode,
     }, { transaction: t });
-
 
     if (req.files && (req.files.panFile || req.files.incorporationFile)) {
       try {

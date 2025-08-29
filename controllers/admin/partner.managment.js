@@ -158,7 +158,14 @@ export const createPartnerByAdmin = async (req, res) => {
     try {
         const { userName, email, mobileNumber, password } = req.body;
         if (await Partner.findOne({ where: { email } })) return res.status(409).json({ message: 'Email already registered.' });
-        if (await Partner.findOne({ where: { mobileNumber } })) return res.status(409).json({ message: 'Mobile number already registered.' });
+        
+        // Only check mobile number duplicates if mobile number is provided
+        if (mobileNumber && mobileNumber.trim()) {
+            if (await Partner.findOne({ where: { mobileNumber: mobileNumber.trim() } })) {
+                return res.status(409).json({ message: 'Mobile number already registered.' });
+            }
+        }
+        
         if (await Partner.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already taken.' });
 
         const hashedPassword = await bcrypt.hash(password, 12);
@@ -174,12 +181,16 @@ export const createPartnerByAdmin = async (req, res) => {
         }
         logger.info(`Generated unique referral code for new partner ${email}: ${referralCode}`);
 
+        // Handle optional mobile number
+        const finalMobileNumber = mobileNumber && mobileNumber.trim() ? mobileNumber.trim() : null;
+
         const newPartner = await Partner.create({
             ...req.body,
+            mobileNumber: finalMobileNumber,
             password: hashedPassword,
             referralCode: referralCode,
             isEmailVerified: false,
-            isMobileVerified: false,
+            isMobileVerified: finalMobileNumber ? false : true, // Set to true if no mobile number
             isProfileComplete: false,
         });
 
@@ -226,19 +237,46 @@ export const updatePartnerByAdmin = async (req, res) => {
         }
 
         const {
-            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
 
             ...otherUpdateData
         } = req.body;
 
+        // Handle optional mobile number with duplicate checking
+        let finalMobileNumber = mobileNumber;
+        if (mobileNumber !== undefined) {
+            if (mobileNumber && mobileNumber.trim()) {
+                // Only check for duplicates if mobile number is provided and different from current
+                if (mobileNumber.trim() !== partner.mobileNumber) {
+                    const existingPartner = await Partner.findOne({
+                        where: { 
+                            mobileNumber: mobileNumber.trim(),
+                            partnerID: { [Op.ne]: partnerId }
+                        },
+                        transaction: t
+                    });
+                    
+                    if (existingPartner) {
+                        await t.rollback();
+                        return res.status(400).json({ message: 'Mobile number already exists for another partner.' });
+                    }
+                }
+                finalMobileNumber = mobileNumber.trim();
+            } else {
+                // Clear mobile number if empty string or null is provided
+                finalMobileNumber = null;
+            }
+        } else {
+            // If mobileNumber is not in request, keep existing value
+            finalMobileNumber = partner.mobileNumber;
+        }
 
         await partner.update({
-            fullName, altEmail, whatsappNumber, companyName, businessType, gstNumber,
+            fullName, mobileNumber: finalMobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
             ...otherUpdateData
         }, { transaction: t });
-
 
         if (req.files && (req.files.panFile || req.files.incorporationFile)) {
             try {
@@ -249,7 +287,6 @@ export const updatePartnerByAdmin = async (req, res) => {
                 return res.status(500).json({ message: 'Disk space check failed. Cannot upload new files.' });
             }
         }
-
 
         if (req.files && req.files.panFile) {
             const panFileBuffer = req.files.panFile[0];
@@ -267,7 +304,6 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
-
         if (req.files && req.files.incorporationFile) {
             const incFileBuffer = req.files.incorporationFile[0];
             newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
@@ -284,7 +320,6 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
-
         await t.commit();
         logger.info(`Admin updated details for partner ID ${partnerId}`);
         res.status(200).json({ message: 'Partner details updated successfully by admin.' });
@@ -292,7 +327,6 @@ export const updatePartnerByAdmin = async (req, res) => {
     } catch (err) {
         await t.rollback();
         logger.error(`Error updating partner ID ${partnerId} by admin:`, err);
-
 
         if (newPanPath) await fs.unlink(newPanPath).catch(() => { });
         if (newIncPath) await fs.unlink(newIncPath).catch(() => { });

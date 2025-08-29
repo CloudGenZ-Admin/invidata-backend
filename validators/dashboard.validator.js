@@ -3,7 +3,7 @@ import Joi from 'joi';
 export const updateProfileSchema = Joi.object({
   userFullname: Joi.string().min(3).optional(),
   userEmail: Joi.string().email().optional(),
-  userMobile: Joi.string().pattern(/^[0-9]{10}$/).optional().messages({
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).allow('', null).optional().messages({
     'string.pattern.base': 'Mobile number must be 10 digits.'
   }),
   addressStreet: Joi.string().max(255).allow('', null),

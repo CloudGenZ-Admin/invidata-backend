@@ -32,7 +32,7 @@ export const updateProfile = async (req, res) => {
       currentUser.userEmail = userEmail;
     }
 
-    if (userMobile) {
+    if (userMobile && userMobile.trim()) {
       const existingUser = await User.findOne({
         where: {
           userMobile: userMobile,
@@ -43,6 +43,9 @@ export const updateProfile = async (req, res) => {
         return res.status(409).json({ message: `Mobile number '${userMobile}' is already in use by another account.` });
       }
       currentUser.userMobile = userMobile;
+    } else if (userMobile === '' || userMobile === null) {
+      // Allow clearing mobile number
+      currentUser.userMobile = null;
     }
 
     

@@ -182,6 +182,10 @@ export const updatePartnerProfileSchema = Joi.object({
   fullName: Joi.string().optional().messages({
     'string.base': 'Full name must be a string',
   }),
+  mobileNumber: Joi.string().pattern(/^\d{10}$/).allow('', null).optional().messages({
+    'string.pattern.base': 'Mobile number must be exactly 10 digits',
+    'string.base': 'Mobile number must be a string',
+  }),
   altEmail: Joi.string().email().allow('', null).optional().messages({
     'string.email': 'Alternate email must be a valid email address',
   }),

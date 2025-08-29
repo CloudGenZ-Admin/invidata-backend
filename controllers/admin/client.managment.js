@@ -80,6 +80,13 @@ export const createClientByAdmin = async (req, res) => {
       return res.status(409).json({ message: 'Username already exists.' });
     }
 
+    // Only check mobile number duplicates if mobile number is provided
+    if (userMobile && userMobile.trim()) {
+      if (await User.findOne({ where: { userMobile: userMobile.trim() } })) {
+        return res.status(409).json({ message: 'Mobile number already exists.' });
+      }
+    }
+
     
     let planName;
     let finalMaxSubUser = 0;
@@ -105,13 +112,16 @@ export const createClientByAdmin = async (req, res) => {
   
     const hashedPassword = await bcrypt.hash(userPassword, 12);
 
+    // Handle optional mobile number
+    const finalUserMobile = userMobile && userMobile.trim() ? userMobile.trim() : null;
+
     
     const newClient = await User.create({
       ...rest,
       userFullname,
       userName,
       userEmail,
-      userMobile,
+      userMobile: finalUserMobile,
       addressStreet,
       addressCity,
       addressState,
@@ -121,7 +131,7 @@ export const createClientByAdmin = async (req, res) => {
       planName,
       maxSubUser: finalMaxSubUser,
       userEmailOTPVerified: 'No', 
-      userMobileOTPVerified: 'No',
+      userMobileOTPVerified: finalUserMobile ? 'No' : 'Yes', 
       isVerified: true, 
       registrationStatus: 'Completed',
     });

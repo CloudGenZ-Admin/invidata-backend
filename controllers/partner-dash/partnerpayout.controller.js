@@ -159,7 +159,7 @@ export const getPartnerCommissions = async (req, res) => {
     if (!month || !year) {
         return res.status(400).json({ message: 'Month and year are required.' });
     }
-
+        
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 0, 23, 59, 59);
 

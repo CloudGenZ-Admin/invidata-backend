@@ -45,13 +45,7 @@ export const calculateCommissionData = (
   const invoiceType = isFirstPayment ? 'First' : 'Subsequent';
   const commissions = [];
 
-  
-  if (paymentNumber > 2) {
-    return {
-      commissions: [],
-      message: `No commission for payment #${paymentNumber}. Only first 2 payments eligible.`
-    };
-  }
+
 
  
   if (!isPartnerSubscriptionActive(directPartner)) {

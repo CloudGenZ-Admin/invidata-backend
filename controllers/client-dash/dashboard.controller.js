@@ -42,10 +42,17 @@ export const updateProfile = async (req, res) => {
       if (existingUser) {
         return res.status(409).json({ message: `Mobile number '${userMobile}' is already in use by another account.` });
       }
+      
+   
+      const isNewMobile = currentUser.userMobile !== userMobile.trim();
       currentUser.userMobile = userMobile;
+      if (isNewMobile) {
+        currentUser.userMobileOTPVerified = 'No';
+      }
     } else if (userMobile === '' || userMobile === null) {
-      // Allow clearing mobile number
+     
       currentUser.userMobile = null;
+      currentUser.userMobileOTPVerified = 'Yes'; 
     }
 
     
@@ -195,11 +202,23 @@ export const addSubUser = async (req, res) => {
     }
 
    
+    const finalUserMobile = userMobile && userMobile.trim() ? userMobile.trim() : null;
+    
+   
+    const duplicateConditions = [{ userName }, { userEmail }];
+    if (finalUserMobile) {
+      duplicateConditions.push({ userMobile: finalUserMobile });
+    }
+
     const existingUser = await User.findOne({
-      where: { [Op.or]: [{ userName }, { userEmail }, { userMobile }] }
+      where: { [Op.or]: duplicateConditions }
     });
     if (existingUser) {
-      return res.status(409).json({ message: 'Username, email, or mobile already in use.' });
+      let message = 'Username or email already in use.';
+      if (finalUserMobile && existingUser.userMobile === finalUserMobile) {
+        message = 'Username, email, or mobile already in use.';
+      }
+      return res.status(409).json({ message });
     }
     
    
@@ -213,7 +232,7 @@ export const addSubUser = async (req, res) => {
       userFullname,
       userName,
       userEmail,
-      userMobile,
+      userMobile: finalUserMobile,
       userPassword: hashedPassword,
      
 
@@ -224,7 +243,7 @@ export const addSubUser = async (req, res) => {
 
       isVerified: true, 
       userEmailOTPVerified: 'Yes',
-      userMobileOTPVerified: 'Yes',
+      userMobileOTPVerified: finalUserMobile ? 'Yes' : 'Yes', // Always 'Yes' for sub-users
     
 
       planName: owner.planName,

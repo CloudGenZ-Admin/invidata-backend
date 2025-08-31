@@ -405,7 +405,8 @@ export const addExistingSubUser = async (req, res) => {
     const subUser = await User.findOne({ where: { userEmail } });
     if (!subUser) return res.status(404).json({ message: "User with this email not found." });
 
-   
+
+
     if (subUser.userID === owner.userID)
       return res.status(400).json({ message: "Cannot assign yourself." });
     if (subUser.userType === "Sub User")
@@ -426,71 +427,79 @@ export const addExistingSubUser = async (req, res) => {
 
 export const confirmSubUser = async (req, res) => {
   try {
-    const { userID, ownerID, action } = req.body;
+    const { token, action } = req.body;
 
-    if (!userID || !ownerID || !action)
-      return res.status(400).json({ message: "userID, ownerID, and action are required." });
-    if (!["accept", "cancel"].includes(action))
-      return res.status(400).json({ message: "Invalid action." });
+    if (!token || !action) {
+      return res.status(400).json({ message: 'token and action are required.' });
+    }
+    if (!['accept', 'cancel'].includes(action)) {
+      return res.status(400).json({ message: 'Invalid action.' });
+    }
+
+   
+    const decoded = verifySubUserToken(token);
+    if (!decoded) {
+      return res.status(400).json({ message: 'Invalid or expired token.' });
+    }
+
+    const { userID, ownerID } = decoded;
 
     const subUser = await User.findByPk(userID);
     const owner = await User.findByPk(ownerID);
 
-    if (!subUser || !owner) return res.status(404).json({ message: "User or Owner not found." });
-    
-   
-    if (subUser.userID === owner.userID)
-      return res.status(400).json({ message: "Cannot assign yourself as sub-user." });
-    
-    if (subUser.userType === "Sub User")
-      return res.status(400).json({ message: "User is already a Sub User." });
-    
-    if (subUser.userType !== "Single User")
-      return res.status(400).json({ message: "Only Single Users can be converted to Sub Users." });
+    if (!subUser || !owner) {
+      return res.status(404).json({ message: 'User or Owner not found.' });
+    }
 
-   
+    if (subUser.userID === owner.userID) {
+      return res.status(400).json({ message: 'Cannot assign yourself as sub-user.' });
+    }
+
+    if (subUser.userType === 'Sub User') {
+      return res.status(400).json({ message: 'User is already a Sub User.' });
+    }
+
+    if (subUser.userType !== 'Single User') {
+      return res.status(400).json({ message: 'Only Single Users can be converted to Sub Users.' });
+    }
+
     const currentSubUsers = await User.count({
-      where: { parentUserID: owner.userID }
+      where: { parentUserID: owner.userID },
     });
-    
-    if (action === "accept" && currentSubUsers >= owner.maxSubUser) {
-      return res.status(400).json({ message: "Owner has reached maximum sub-user limit." });
-    }
-  
-    if (!owner.cashfreeSubscriptionID || new Date(owner.subscriptionExpiryDate) < new Date()) {
-      return res.status(400).json({ message: "Owner must have an active subscription to add sub-users." });
+
+    if (action === 'accept' && currentSubUsers >= owner.maxSubUser) {
+      return res.status(400).json({ message: 'Owner has reached maximum sub-user limit.' });
     }
 
-    if (action === "accept") {
-    
-      subUser.userType = "Sub User";
+    if (!owner.cashfreeSubscriptionID || new Date(owner.subscriptionExpiryDate) < new Date()) {
+      return res.status(400).json({ message: 'Owner must have an active subscription to add sub-users.' });
+    }
+
+    if (action === 'accept') {
+      subUser.userType = 'Sub User';
       subUser.parentUserID = owner.userID;
       subUser.maxSubUser = 0;
 
       await subUser.save();
-      
-    
+
       logger.info(`User ${userID} successfully converted to Sub User under owner ${ownerID}`);
-      
-      return res.status(200).json({ 
-        message: "User successfully converted to Sub User.",
+
+      return res.status(200).json({
+        message: 'User successfully converted to Sub User.',
         user: {
           userID: subUser.userID,
           userFullname: subUser.userFullname,
           userEmail: subUser.userEmail,
           userType: subUser.userType,
-          parentUserID: subUser.parentUserID
-        }
+          parentUserID: subUser.parentUserID,
+        },
       });
     } else {
-     
       logger.info(`User ${userID} declined Sub User invitation from owner ${ownerID}`);
-      
-      return res.status(200).json({ message: "User declined Sub User invitation." });
+      return res.status(200).json({ message: 'User declined Sub User invitation.' });
     }
-
   } catch (err) {
-    logger.error("Confirm sub-user error:", err);
-    return res.status(500).json({ message: "Error confirming Sub User." });
+    logger.error('Confirm sub-user error:', err);
+    return res.status(500).json({ message: 'Error confirming Sub User.' });
   }
 };

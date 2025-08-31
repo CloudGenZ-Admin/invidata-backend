@@ -1,3 +1,4 @@
+import { generateSubUserToken } from '../utils/tokenUtils.js';
 import axios from 'axios';
 import logger from './logger.js';
 import env from '../config/env.js';
@@ -259,7 +260,9 @@ export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => 
 };
 
 export const sendSubUserConfirmationEmail = async (subUser, owner) => {
-  const confirmUrl = `${env.FRONTEND_URL}/subuser/confirm?userID=${subUser.userID}&ownerID=${owner.userID}`;
+  const token = generateSubUserToken(subUser, owner);
+
+  const confirmUrl = `${env.FRONTEND_URL}/subuser/confirm?token=${token}`;
   const html = `
     <h2>Hello ${subUser.userFullname},</h2>
     <p>${owner.userFullname} wants to add you as a Sub User.</p>
@@ -267,6 +270,8 @@ export const sendSubUserConfirmationEmail = async (subUser, owner) => {
       Click <a href="${confirmUrl}&action=accept">Accept</a> to become a Sub User, 
       or <a href="${confirmUrl}&action=cancel">Cancel</a> to decline.
     </p>
+    <p><small>This link is valid for 24 hours.</small></p>
   `;
-  await sendEmail(subUser.userEmail, "Confirm Sub User Invitation", html);
+
+  await sendEmail(subUser.userEmail, 'Confirm Sub User Invitation', html);
 };

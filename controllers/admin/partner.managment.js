@@ -348,7 +348,6 @@ export const updatePartnerByAdmin = async (req, res) => {
     }
 };
 
-
 // Soft Delete 
 export const deletePartnerByAdmin = async (req, res) => {
   const { id } = req.params;

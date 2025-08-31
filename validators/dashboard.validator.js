@@ -70,13 +70,9 @@ export const addExistingSubUserSchema = Joi.object({
 
 
 export const confirmSubUserSchema = Joi.object({
-  userID: Joi.number().required().messages({
-    'any.required': 'userID is required',
-    'number.base': 'userID must be a number',
-  }),
-  ownerID: Joi.number().required().messages({
-    'any.required': 'ownerID is required',
-    'number.base': 'ownerID must be a number',
+  token: Joi.string().required().messages({
+    'any.required': 'token is required',
+    'string.base': 'token must be a string',
   }),
   action: Joi.string().valid('accept', 'cancel').required().messages({
     'any.required': 'action is required',

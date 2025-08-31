@@ -59,8 +59,7 @@ export const completeProfileSchema = Joi.object({
     'string.base': 'Company name must be a string',
   }),
 
-  businessType: Joi.string()
-    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+  businessType: Joi.string().valid('Proprietorship', 'Partnership', 'Pvt Ltd', 'LLP', 'Other')
     .required()
     .messages({
       'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',

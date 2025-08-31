@@ -96,62 +96,70 @@ export const inviteSubDistributor = async (req, res) => {
 
 export const registerSubDistributor = async (req, res) => {
   try {
-    const { fullName, userName, mobileNumber, password, email, referralCode } = req.body;
+    const { fullName, userName, mobileNumber, password, email } = req.body;
 
-    if (!referralCode) {
-      return res.status(400).json({ message: 'Referral code is required.' });
-    }
-
-    const parentPartner = await Partner.findOne({ where: { referralCode, status: 'Approved' } });
-
-    if (!parentPartner) {
-      return res.status(400).json({ message: 'Invalid referral code.' });
-    }
-
+   
     const invited = await Partner.findOne({
-      where: {
-        email,
-        parentPartnerID: parentPartner.partnerID,
-        status: 'Invited',
-      },
+      where: { email, status: "Invited" },
+      include: [{ model: Partner, as: "ParentPartner" }],
     });
 
     if (!invited) {
-      return res.status(400).json({ message: 'No invitation found for this email.' });
+      return res.status(400).json({ message: "No invitation found for this email." });
+    }
+
+    const parentPartner = invited.ParentPartner;
+    if (!parentPartner || parentPartner.status !== "Approved") {
+      return res.status(400).json({ message: "Invalid or inactive parent partner." });
+    }
+
+    const existingUser = await Partner.findOne({
+      where: { userName, email: { [Op.ne]: email } },
+    });
+    if (existingUser) {
+      return res.status(409).json({ message: "Username already exists." });
+    }
+
+   
+    if (mobileNumber) {
+      const existingMobile = await Partner.findOne({
+        where: { mobileNumber, email: { [Op.ne]: email } },
+      });
+      if (existingMobile) {
+        return res.status(409).json({ message: "Mobile number already exists." });
+      }
     }
 
     
-    if (await Partner.findOne({ where: { userName, email: { [Op.ne]: email } } })) {
-      return res.status(409).json({ message: 'Username already exists.' });
-    }
-    if (await Partner.findOne({ where: { mobileNumber, email: { [Op.ne]: email } } })) {
-      return res.status(409).json({ message: 'Mobile number already exists.' });
-    }
-
     const hashed = await bcrypt.hash(password, 12);
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
+   
     await invited.update({
       fullName,
       userName,
-      mobileNumber,
+      mobileNumber: mobileNumber || null,
       password: hashed,
+      referralCode: parentPartner.referralCode, 
+      parentPartnerID: parentPartner.partnerID,
       status: "Pending",
       emailOtp: hashedOtp,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
 
+   
     await sendVerificationEmail(email, otp);
 
     logger.info(`Sub-distributor registered: ${email} under partner ${parentPartner.partnerID}`);
-    return res.status(201).json({ message: 'Sub-distributor registered. OTP sent for verification.' });
+    return res.status(201).json({
+      message: "Sub-distributor registered. OTP sent for verification.",
+    });
   } catch (err) {
-    logger.error('Sub-distributor registration failed:', err);
-    return res.status(500).json({ message: 'Could not register sub-distributor.' });
+    logger.error("Sub-distributor registration failed:", err);
+    return res.status(500).json({ message: "Could not register sub-distributor." });
   }
 };
-
 
 export const deleteSubDistributor = async (req, res) => {
   const parentPartner = req.partner;
@@ -188,7 +196,6 @@ export const deleteSubDistributor = async (req, res) => {
     res.status(500).json({ message: 'Failed to unlink partner.' });
   }
 };
-
 
 
 export const listSubDistributors = async (req, res) => {
@@ -431,7 +438,6 @@ export const createCoupon = async (req, res) => {
    
     const newCoupon = await DiscountCoupon.create({
       ...validatedData,
-      applicableTo: 'Client',
       creatorID: partnerID,
       creatorType: 'Partner',
     }, { transaction: t });

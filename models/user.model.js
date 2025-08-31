@@ -21,7 +21,7 @@ export default (sequelize, DataTypes) => {
       },
       validate: {
         isUnique: function (value) {
-          // Only validate uniqueness if value is not null/empty
+         
           if (value && value.trim()) {
             return User.findOne({ where: { userMobile: value } })
               .then(user => {

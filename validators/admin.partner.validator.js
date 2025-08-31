@@ -44,11 +44,12 @@ export const updatePartnerSchema = Joi.object({
     'string.base': 'Company name must be a string',
   }),
   businessType: Joi.string()
-    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
-    .optional()
-    .messages({
-      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
-    }),
+  .valid('Proprietorship', 'Partnership', 'Pvt Ltd', 'LLP', 'Other')
+  .optional()
+  .messages({
+    'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt Ltd, LLP, or Other',
+  }),
+
   gstNumber: Joi.string().allow('', null).optional(),
   panNumber: Joi.string().optional(),
   companyWebsite: Joi.string().uri().allow('', null).optional().messages({

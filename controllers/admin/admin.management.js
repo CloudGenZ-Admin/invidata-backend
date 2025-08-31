@@ -11,6 +11,7 @@ const AdminPermission = db.AdminPermission;
 const DiscountCoupon = db.DiscountCoupon;
 const Partner = db.Partner;
 const User = db.User;
+const Invoice = db.Invoice;           
 
 const generateAdminTokens = (userID, userType) => {
   const adminAccessToken = jwt.sign(
@@ -297,19 +298,35 @@ export const getAllPermissions = async (req, res) => {
 };
 
 // Admin Dashboard
-
+  //  here in this controller 
 export const getAdminDashboardStats = async (req, res) => {
   try {
-
     const [totalPartners, totalClients] = await Promise.all([
       Partner.count(),
       User.count(),
     ]);
 
+   
+    const invoices = await Invoice.findAll({
+      attributes: ["amount", "invoiceType"],
+      raw: true,
+    });
 
-    const totalRevenue = "150000.00";
-    const totalCommissionPaid = "15000.00";
+    let totalRevenue = 0;
+    let totalCommission = 0;
 
+   
+    const COMMISSION_RATES = {
+      FirstInvoice: 0.10,
+      Renewal: 0.05,      
+    };
+
+    invoices.forEach((invoice) => {
+      totalRevenue += parseFloat(invoice.amount || 0);
+
+      const rate = COMMISSION_RATES[invoice.invoiceType] || 0;
+      totalCommission += parseFloat(invoice.amount || 0) * rate;
+    });
 
     res.status(200).json({
       success: true,
@@ -317,17 +334,15 @@ export const getAdminDashboardStats = async (req, res) => {
       data: {
         totalPartners,
         totalClients,
-        totalRevenue,
-        totalCommissionPaid,
+        totalRevenue: totalRevenue.toFixed(2),
+        totalCommissionPaid: totalCommission.toFixed(2),
       },
     });
   } catch (error) {
-
-    logger.error('Error fetching admin dashboard stats:', error);
-
+    console.error("Error fetching admin dashboard stats:", error);
     res.status(500).json({
       success: false,
-      message: 'An error occurred while fetching dashboard statistics.'
+      message: "An error occurred while fetching dashboard statistics.",
     });
   }
 };

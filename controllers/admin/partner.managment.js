@@ -223,7 +223,6 @@ export const updatePartnerStatus = async (req, res) => {
 };
 
 export const updatePartnerByAdmin = async (req, res) => {
-
     const { id: partnerId } = req.params;
     let newPanPath = null;
     let newIncPath = null;
@@ -239,24 +238,22 @@ export const updatePartnerByAdmin = async (req, res) => {
         const {
             fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-
+            tier, 
             ...otherUpdateData
         } = req.body;
 
-        // Handle optional mobile number with duplicate checking
-        let finalMobileNumber = mobileNumber;
+           let finalMobileNumber = mobileNumber;
         if (mobileNumber !== undefined) {
             if (mobileNumber && mobileNumber.trim()) {
-                // Only check for duplicates if mobile number is provided and different from current
                 if (mobileNumber.trim() !== partner.mobileNumber) {
                     const existingPartner = await Partner.findOne({
-                        where: { 
+                        where: {
                             mobileNumber: mobileNumber.trim(),
                             partnerID: { [Op.ne]: partnerId }
                         },
                         transaction: t
                     });
-                    
+
                     if (existingPartner) {
                         await t.rollback();
                         return res.status(400).json({ message: 'Mobile number already exists for another partner.' });
@@ -264,20 +261,32 @@ export const updatePartnerByAdmin = async (req, res) => {
                 }
                 finalMobileNumber = mobileNumber.trim();
             } else {
-                // Clear mobile number if empty string or null is provided
                 finalMobileNumber = null;
             }
         } else {
-            // If mobileNumber is not in request, keep existing value
             finalMobileNumber = partner.mobileNumber;
         }
 
+      
         await partner.update({
-            fullName, mobileNumber: finalMobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
-            panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
+            fullName,
+            mobileNumber: finalMobileNumber,
+            altEmail,
+            whatsappNumber,
+            companyName,
+            businessType,
+            gstNumber,
+            panNumber,
+            companyWebsite,
+            addressStreet,
+            addressCity,
+            addressState,
+            addressPincode,
+            tier, 
             ...otherUpdateData
         }, { transaction: t });
 
+       
         if (req.files && (req.files.panFile || req.files.incorporationFile)) {
             try {
                 await checkDiskSpace();
@@ -288,7 +297,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }
         }
 
-        if (req.files && req.files.panFile) {
+        if (req.files?.panFile) {
             const panFileBuffer = req.files.panFile[0];
             newPanPath = await saveFileFromMemory(panFileBuffer, partnerId);
             await validateMagicBytes(newPanPath);
@@ -304,7 +313,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             }, { transaction: t });
         }
 
-        if (req.files && req.files.incorporationFile) {
+        if (req.files?.incorporationFile) {
             const incFileBuffer = req.files.incorporationFile[0];
             newIncPath = await saveFileFromMemory(incFileBuffer, partnerId);
             await validateMagicBytes(newIncPath);
@@ -321,7 +330,7 @@ export const updatePartnerByAdmin = async (req, res) => {
         }
 
         await t.commit();
-        logger.info(`Admin updated details for partner ID ${partnerId}`);
+        logger.info(`Admin updated details (including tier) for partner ID ${partnerId}`);
         res.status(200).json({ message: 'Partner details updated successfully by admin.' });
 
     } catch (err) {
@@ -338,6 +347,7 @@ export const updatePartnerByAdmin = async (req, res) => {
         return res.status(500).json({ message: 'Failed to update partner details.' });
     }
 };
+
 
 // Soft Delete 
 export const deletePartnerByAdmin = async (req, res) => {

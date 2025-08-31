@@ -65,7 +65,7 @@ export default (sequelize) => {
       type: DataTypes.STRING(200)
     },
     businessType: {
-      type: DataTypes.ENUM('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+      type: DataTypes.ENUM('Proprietorship', 'Partnership', 'Pvt Ltd', 'LLP', 'Other')
     },
     gstNumber: {
       type: DataTypes.STRING(50)
@@ -121,7 +121,7 @@ export default (sequelize) => {
     },
 
     subscriptionID: {
-      type: DataTypes.INTEGER,
+      type:DataTypes.STRING,
       comment: 'Subscription ID from Cashfree'
     },
 

@@ -47,6 +47,7 @@ export default (sequelize) => {
     applicableTo: {
       type: DataTypes.ENUM('Client', 'Partner', 'Both'),
       allowNull: false,
+      defaultValue: 'Client',
       comment: 'Specifies which user type can apply this coupon.'
     }
   }, {

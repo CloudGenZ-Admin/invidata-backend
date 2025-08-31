@@ -267,19 +267,48 @@ export const updatePartnerByAdmin = async (req, res) => {
             finalMobileNumber = partner.mobileNumber;
         }
 
-       if (tier !== undefined && tier !== null) {
-          
-            if (partner.role === 'SubDistributor') {
-                const parentPartner = await Partner.findByPk(partner.parentID, { transaction: t });
-                if (parentPartner && tier > parentPartner.tier) {
+      
+        if (tier && partner.parentPartnerID) {
+            const parentPartner = await Partner.findByPk(partner.parentPartnerID, { transaction: t });
+            if (parentPartner && parentPartner.tier) {
+                const tierHierarchy = { 'Silver': 1, 'Gold': 2, 'Platinum': 3 };
+                const parentTierLevel = tierHierarchy[parentPartner.tier];
+                const newTierLevel = tierHierarchy[tier];
+                
+                if (newTierLevel > parentTierLevel) {
                     await t.rollback();
-                    return res.status(400).json({
-                        message: "A sub-distributor's plan cannot be higher than the parent partner's plan."
+                    return res.status(400).json({ 
+                        message: `Sub-distributor tier (${tier}) cannot be higher than parent partner tier (${parentPartner.tier}).` 
                     });
                 }
             }
         }
 
+      
+        if (tier && tier !== partner.tier) {
+            const subDistributors = await Partner.findAll({
+                where: { parentPartnerID: partnerId },
+                transaction: t
+            });
+            
+            if (subDistributors.length > 0) {
+                const tierHierarchy = { 'Silver': 1, 'Gold': 2, 'Platinum': 3 };
+                const newTierLevel = tierHierarchy[tier];
+                
+                const conflictingSubDistributors = subDistributors.filter(sub => {
+                    if (!sub.tier) return false;
+                    return tierHierarchy[sub.tier] > newTierLevel;
+                });
+                
+                if (conflictingSubDistributors.length > 0) {
+                    await t.rollback();
+                    const conflictingTiers = conflictingSubDistributors.map(sub => sub.tier).join(', ');
+                    return res.status(400).json({ 
+                        message: `Cannot downgrade to ${tier}. You have ${conflictingSubDistributors.length} sub-distributor(s) with higher tiers: ${conflictingTiers}. Please update their tiers first.` 
+                    });
+                }
+            }
+        }
 
         await partner.update({
             fullName,

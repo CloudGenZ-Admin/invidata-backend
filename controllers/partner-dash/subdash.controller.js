@@ -96,70 +96,89 @@ export const inviteSubDistributor = async (req, res) => {
 
 export const registerSubDistributor = async (req, res) => {
   try {
-    const { fullName, userName, mobileNumber, password, email } = req.body;
+    const { fullName, userName, mobileNumber, password, email, referralCode } = req.body;
 
-   
+    if (!referralCode) {
+      return res.status(400).json({ message: 'Referral code is required.' });
+    }
+
+    const parentPartner = await Partner.findOne({ where: { referralCode, status: 'Approved' } });
+
+    if (!parentPartner) {
+      return res.status(400).json({ message: 'Invalid referral code.' });
+    }
+
     const invited = await Partner.findOne({
-      where: { email, status: "Invited" },
-      include: [{ model: Partner, as: "ParentPartner" }],
+      where: {
+        email,
+        parentPartnerID: parentPartner.partnerID,
+        status: 'Invited',
+      },
     });
 
     if (!invited) {
-      return res.status(400).json({ message: "No invitation found for this email." });
-    }
-
-    const parentPartner = invited.ParentPartner;
-    if (!parentPartner || parentPartner.status !== "Approved") {
-      return res.status(400).json({ message: "Invalid or inactive parent partner." });
-    }
-
-    const existingUser = await Partner.findOne({
-      where: { userName, email: { [Op.ne]: email } },
-    });
-    if (existingUser) {
-      return res.status(409).json({ message: "Username already exists." });
-    }
-
-   
-    if (mobileNumber) {
-      const existingMobile = await Partner.findOne({
-        where: { mobileNumber, email: { [Op.ne]: email } },
-      });
-      if (existingMobile) {
-        return res.status(409).json({ message: "Mobile number already exists." });
-      }
+      return res.status(400).json({ message: 'No invitation found for this email.' });
     }
 
     
+    if (await Partner.findOne({ where: { userName, email: { [Op.ne]: email } } })) {
+      return res.status(409).json({ message: 'Username already exists.' });
+    }
+    
+    // Handle optional mobile number with duplicate checking
+    let finalMobileNumber = mobileNumber;
+    let isMobileVerified = true; // Default to true for no mobile
+    
+    if (mobileNumber && mobileNumber.trim()) {
+      // Only check for duplicates if mobile number is provided
+      const existingPartner = await Partner.findOne({ 
+        where: { 
+          mobileNumber: mobileNumber.trim(), 
+          email: { [Op.ne]: email } 
+        } 
+      });
+      
+      if (existingPartner) {
+        return res.status(409).json({ message: 'Mobile number already exists.' });
+      }
+      
+      finalMobileNumber = mobileNumber.trim();
+      isMobileVerified = false; // Set to false when mobile is provided
+    } else {
+      // Clear mobile number if empty string or null is provided
+      finalMobileNumber = null;
+      isMobileVerified = true; // Set to true when no mobile
+    }
+
     const hashed = await bcrypt.hash(password, 12);
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
-   
+    // Generate referral code for the sub-distributor
+    const code = short().new().slice(0, 8).toUpperCase();
+
     await invited.update({
       fullName,
       userName,
-      mobileNumber: mobileNumber || null,
+      mobileNumber: finalMobileNumber,
       password: hashed,
-      referralCode: parentPartner.referralCode, 
-      parentPartnerID: parentPartner.partnerID,
       status: "Pending",
       emailOtp: hashedOtp,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      isMobileVerified,
+      referralCode: code,
     });
 
-   
     await sendVerificationEmail(email, otp);
 
     logger.info(`Sub-distributor registered: ${email} under partner ${parentPartner.partnerID}`);
-    return res.status(201).json({
-      message: "Sub-distributor registered. OTP sent for verification.",
-    });
+    return res.status(201).json({ message: 'Sub-distributor registered. OTP sent for verification.' });
   } catch (err) {
-    logger.error("Sub-distributor registration failed:", err);
-    return res.status(500).json({ message: "Could not register sub-distributor." });
+    logger.error('Sub-distributor registration failed:', err);
+    return res.status(500).json({ message: 'Could not register sub-distributor.' });
   }
 };
+
 
 export const deleteSubDistributor = async (req, res) => {
   const parentPartner = req.partner;
@@ -196,6 +215,7 @@ export const deleteSubDistributor = async (req, res) => {
     res.status(500).json({ message: 'Failed to unlink partner.' });
   }
 };
+
 
 
 export const listSubDistributors = async (req, res) => {
@@ -438,6 +458,7 @@ export const createCoupon = async (req, res) => {
    
     const newCoupon = await DiscountCoupon.create({
       ...validatedData,
+      applicableTo: 'Client',
       creatorID: partnerID,
       creatorType: 'Partner',
     }, { transaction: t });

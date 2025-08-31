@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
 import logger from '../../utils/logger.js';
 import { sendSubUserConfirmationEmail } from '../../utils/sendEmail.js';
-
+import { verifySubUserToken } from '../../utils/tokenUtils.js';
 const User = db.User;
 
 

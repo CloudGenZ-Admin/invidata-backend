@@ -62,7 +62,7 @@ export const getAllPartners = async (req, res) => {
                     'partnerEmailOtp', 'partnerMobileOtp',
                     'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt'
                 ]
-                
+
             },
 
             limit: parseInt(limit),
@@ -158,14 +158,14 @@ export const createPartnerByAdmin = async (req, res) => {
     try {
         const { userName, email, mobileNumber, password } = req.body;
         if (await Partner.findOne({ where: { email } })) return res.status(409).json({ message: 'Email already registered.' });
-        
+
         // Only check mobile number duplicates if mobile number is provided
         if (mobileNumber && mobileNumber.trim()) {
             if (await Partner.findOne({ where: { mobileNumber: mobileNumber.trim() } })) {
                 return res.status(409).json({ message: 'Mobile number already registered.' });
             }
         }
-        
+
         if (await Partner.findOne({ where: { userName } })) return res.status(409).json({ message: 'Username already taken.' });
 
         const hashedPassword = await bcrypt.hash(password, 12);
@@ -238,11 +238,11 @@ export const updatePartnerByAdmin = async (req, res) => {
         const {
             fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-            tier, 
+            tier,
             ...otherUpdateData
         } = req.body;
 
-           let finalMobileNumber = mobileNumber;
+        let finalMobileNumber = mobileNumber;
         if (mobileNumber !== undefined) {
             if (mobileNumber && mobileNumber.trim()) {
                 if (mobileNumber.trim() !== partner.mobileNumber) {
@@ -267,7 +267,20 @@ export const updatePartnerByAdmin = async (req, res) => {
             finalMobileNumber = partner.mobileNumber;
         }
 
-      
+       if (tier !== undefined && tier !== null) {
+          
+            if (partner.role === 'SubDistributor') {
+                const parentPartner = await Partner.findByPk(partner.parentID, { transaction: t });
+                if (parentPartner && tier > parentPartner.tier) {
+                    await t.rollback();
+                    return res.status(400).json({
+                        message: "A sub-distributor's plan cannot be higher than the parent partner's plan."
+                    });
+                }
+            }
+        }
+
+
         await partner.update({
             fullName,
             mobileNumber: finalMobileNumber,
@@ -282,11 +295,11 @@ export const updatePartnerByAdmin = async (req, res) => {
             addressCity,
             addressState,
             addressPincode,
-            tier, 
+            tier,
             ...otherUpdateData
         }, { transaction: t });
 
-       
+
         if (req.files && (req.files.panFile || req.files.incorporationFile)) {
             try {
                 await checkDiskSpace();
@@ -350,31 +363,31 @@ export const updatePartnerByAdmin = async (req, res) => {
 
 // Soft Delete 
 export const deletePartnerByAdmin = async (req, res) => {
-  const { id } = req.params;
-  const t = await db.sequelize.transaction();
-  try {
-    const partner = await Partner.findByPk(id, { transaction: t });
-    if (!partner) {
-      await t.rollback();
-      return res.status(404).json({ message: 'Partner not found.' });
+    const { id } = req.params;
+    const t = await db.sequelize.transaction();
+    try {
+        const partner = await Partner.findByPk(id, { transaction: t });
+        if (!partner) {
+            await t.rollback();
+            return res.status(404).json({ message: 'Partner not found.' });
+        }
+
+
+        await partner.destroy({ transaction: t });
+
+
+        await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
+
+
+        await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
+        await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
+
+        await t.commit();
+        logger.info(`Admin soft deleted partner ID ${id}`);
+        res.status(200).json({ message: 'Partner soft deleted successfully.' });
+    } catch (error) {
+        await t.rollback();
+        logger.error(`Error soft deleting partner ID ${req.params.id}:`, error);
+        res.status(500).json({ message: 'Failed to soft delete the partner.' });
     }
-
-   
-    await partner.destroy({ transaction: t });
-
-   
-    await User.update({ partnerID: null }, { where: { partnerID: id }, transaction: t });
-
-    
-    await PartnerRefreshToken.destroy({ where: { partnerId: id }, transaction: t });
-    await PartnerDocument.destroy({ where: { partnerID: id }, transaction: t });
-
-    await t.commit();
-    logger.info(`Admin soft deleted partner ID ${id}`);
-    res.status(200).json({ message: 'Partner soft deleted successfully.' });
-  } catch (error) {
-    await t.rollback();
-    logger.error(`Error soft deleting partner ID ${req.params.id}:`, error);
-    res.status(500).json({ message: 'Failed to soft delete the partner.' });
-  }
 };

@@ -62,7 +62,7 @@ export const completeProfileSchema = Joi.object({
   businessType: Joi.string().valid('Proprietorship', 'Partnership', 'Pvt Ltd', 'LLP', 'Other')
     .required()
     .messages({
-      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
+      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt Ltd, LLP, or Other',
       'any.required': 'Business type is required',
     }),
 
@@ -195,10 +195,10 @@ export const updatePartnerProfileSchema = Joi.object({
     'string.base': 'Company name must be a string',
   }),
   businessType: Joi.string()
-    .valid('Proprietorship', 'Partnership', 'Pvt_Ltd', 'LLP', 'Other')
+    .valid('Proprietorship', 'Partnership', 'Pvt Ltd', 'LLP', 'Other')
     .optional()
     .messages({
-      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt_Ltd, LLP, or Other',
+      'any.only': 'Business type must be one of Proprietorship, Partnership, Pvt Ltd, LLP, or Other',
     }),
   gstNumber: Joi.string().allow('', null).optional(),
   panNumber: Joi.string().optional(),

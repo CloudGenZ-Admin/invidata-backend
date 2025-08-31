@@ -37,6 +37,7 @@ export const verifyToken = async (req, res, next) => {
 
     req.user = user;
     return next();
+    
   } catch (err) {
     logger.error(`User token verification failed: ${err.message}`);
 

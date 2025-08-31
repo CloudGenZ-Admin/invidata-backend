@@ -414,32 +414,65 @@ export const verifyLoginOTP = async (req, res) => {
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer '))
+    if (!authHeader?.startsWith('Bearer ')) {
       return res.status(401).json({ message: 'Refresh token missing.' });
+    }
 
     const token = authHeader.split(' ')[1];
+
+   
     const record = await RefreshToken.findOne({ where: { token } });
-    if (!record) return res.status(403).json({ message: 'Invalid refresh token.' });
+    if (!record) {
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
+
+   
     if (new Date() > record.expiresAt) {
       await record.destroy();
       return res.status(403).json({ message: 'Refresh token expired.' });
     }
 
-    const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
-    const user = await User.findByPk(decoded.userID);
-    if (!user) return res.status(403).json({ message: 'User not found.' });
+  
+    let decoded;
+    try {
+      decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
+    } catch (e) {
+      await record.destroy(); 
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
 
+  
+    const user = await User.findByPk(decoded.userID);
+    if (!user) {
+      await record.destroy();
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
+
+   
     await record.destroy();
-    const newAccessToken = generateAccessToken(user);
-    const newRefreshToken = await createRefreshToken(user.userID);
+
+   
+    const newAccessToken = jwt.sign(
+      {
+        userID: user.userID,
+        userEmail: user.userEmail,
+        userName: user.userName,
+        emailVerified: user.userEmailOTPVerified,
+        mobileVerified: user.userMobileOTPVerified,
+      },
+      env.JWT_SECRET,
+      { expiresIn: '7d' } 
+    );
+
+    const newRefreshToken = jwt.sign({ userID: user.userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
+    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    await RefreshToken.create({ token: newRefreshToken, userId: user.userID, expiresAt });
 
     return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
   } catch (err) {
     logger.error('Refresh token error:', err);
-    if (err instanceof jwt.JsonWebTokenError) {
-      return res.status(403).json({ message: 'Malformed or invalid refresh token.' });
-    }
-    return res.status(500).json({ message: 'Internal server error.' });
+    
+    return res.status(403).json({ message: 'Invalid refresh token.' });
   }
 };
 

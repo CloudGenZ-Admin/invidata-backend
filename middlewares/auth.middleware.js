@@ -8,7 +8,9 @@ const AdminPermission = db.AdminPermission;
 
 const decodeAuthToken = (authHeader) => {
   if (!authHeader?.startsWith('Bearer ')) {
-    throw new Error('No token provided');
+    const e = new Error('No token provided');
+    e.name = 'NoTokenError';
+    throw e;
   }
   const token = authHeader.split(' ')[1];
   return jwt.verify(token, env.JWT_SECRET);
@@ -20,7 +22,7 @@ export const verifyToken = async (req, res, next) => {
     const decoded = decodeAuthToken(req.headers.authorization);
 
     const user = await User.findByPk(decoded.userID, {
-      attributes: { 
+      attributes: {
         exclude: [
           'userPassword', 'otp', 'otpExpiresAt', 'resetToken', 'resetTokenExpiresAt',
           'userEmailOtp', 'userMobileOtp', 'userEmailOtpExpiresAt', 'userMobileOtpExpiresAt'
@@ -30,17 +32,21 @@ export const verifyToken = async (req, res, next) => {
 
     if (!user) {
       logger.warn(`User not found with ID: ${decoded.userID}`);
-      return res.status(401).json({ message: 'Unauthorized: User not found' });
+      return res.status(403).json({ message: 'Invalid token' });
     }
 
     req.user = user;
-    next();
+    return next();
   } catch (err) {
-    logger.error(`Token verification failed: ${err.message}`);
+    logger.error(`User token verification failed: ${err.message}`);
+
     if (err.name === 'TokenExpiredError') {
       return res.status(401).json({ message: 'Token expired' });
     }
-    return res.status(401).json({ message: 'Unauthorized: Invalid token' });
+    if (err.name === 'NoTokenError' || err.message === 'No token provided') {
+      return res.status(401).json({ message: 'No token provided' });
+    }
+    return res.status(403).json({ message: 'Invalid token' });
   }
 };
 
@@ -61,22 +67,31 @@ export const protectPartner = async (req, res, next) => {
   try {
     const decoded = decodeAuthToken(req.headers.authorization);
 
+   
+    if (!decoded?.partnerID) {
+      return res.status(403).json({ message: 'Invalid token' });
+    }
+
     const partner = await Partner.findByPk(decoded.partnerID, {
       attributes: { exclude: ['password', 'mobileOtp', 'emailOtp', 'otpExpiresAt'] }
     });
 
     if (!partner) {
-      return res.status(401).json({ message: 'Not authorized: Partner not found' });
+      return res.status(403).json({ message: 'Invalid token' });
     }
 
     req.partner = partner;
-    next();
+    return next();
   } catch (err) {
     logger.error(`Partner token verification failed: ${err.message}`);
+
     if (err.name === 'TokenExpiredError') {
       return res.status(401).json({ message: 'Token expired' });
     }
-    return res.status(401).json({ message: 'Not authorized: Invalid token' });
+    if (err.name === 'NoTokenError' || err.message === 'No token provided') {
+      return res.status(401).json({ message: 'No token provided' });
+    }
+    return res.status(403).json({ message: 'Invalid token' });
   }
 };
 
@@ -85,26 +100,28 @@ export const verifyAdminAccessToken = async (req, res, next) => {
   try {
     const decoded = decodeAuthToken(req.headers.authorization);
 
-    
     const admin = await Admin.findByPk(decoded.userID, {
       attributes: { exclude: ['userPassword'] }
-     });
+    });
 
     if (!admin) {
-      return res.status(401).json({ message: 'Unauthorized: Admin not found' });
+      return res.status(403).json({ message: 'Invalid token' });
     }
 
-    
     const templatePermissions = await AdminPermission.findAll();
     admin.Permissions = templatePermissions;
     req.admin = admin;
-    next();
+    return next();
   } catch (err) {
     logger.error(`Admin token verification failed: ${err.message}`);
+
     if (err.name === 'TokenExpiredError') {
       return res.status(401).json({ message: 'Token expired' });
     }
-    return res.status(401).json({ message: 'Unauthorized: Invalid token' });
+    if (err.name === 'NoTokenError' || err.message === 'No token provided') {
+      return res.status(401).json({ message: 'No token provided' });
+    }
+    return res.status(403).json({ message: 'Invalid token' });
   }
 };
 
@@ -122,24 +139,22 @@ export const checkPermission = (entityType, action) => {
   return (req, res, next) => {
     const admin = req.admin;
 
-   
     if (admin.userType === 'SuperAdmin') {
       return next();
     }
-    
+
     if (admin.userType === 'Admin') {
       const permissions = admin.Permissions || [];
       const entityPermission = permissions.find(p => p.entityType === entityType);
 
       if (entityPermission) {
-        const actionKey = `can${action.charAt(0).toUpperCase() + action.slice(1)}`; 
+        const actionKey = `can${action.charAt(0).toUpperCase() + action.slice(1)}`;
         if (entityPermission[actionKey] === true) {
-          return next(); 
+          return next();
         }
       }
     }
 
-   
     return res.status(403).json({ message: `Forbidden: You do not have permission to ${action} ${entityType}s.` });
   };
 };

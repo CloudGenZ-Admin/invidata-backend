@@ -465,31 +465,59 @@ export const verifyLoginOtp = async (req, res) => {
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
-    if (!authHeader?.startsWith('Bearer '))
+    if (!authHeader?.startsWith('Bearer ')) {
       return res.status(401).json({ message: 'Refresh token missing.' });
+    }
 
     const token = authHeader.split(' ')[1];
     const record = await PartnerRefreshToken.findOne({ where: { token } });
-    if (!record) return res.status(403).json({ message: 'Invalid refresh token.' });
+    if (!record) {
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
 
     if (new Date() > record.expiresAt) {
       await record.destroy();
-      return res.status(403).json({ message: 'Refresh token expired. Please login again.' });
+      return res.status(403).json({ message: 'Refresh token expired.' });
     }
 
-    const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
+    let decoded;
+    try {
+      decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
+    } catch (e) {
+      await record.destroy().catch(() => {});
+      if (e.name === 'TokenExpiredError') {
+        return res.status(403).json({ message: 'Refresh token expired.' });
+      }
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
+
     const partner = await Partner.findByPk(decoded.partnerID);
-    if (!partner) return res.status(403).json({ message: 'Partner not found.' });
+    if (!partner) {
+      await record.destroy().catch(() => {});
+      return res.status(403).json({ message: 'Invalid refresh token.' });
+    }
 
+   
     await record.destroy();
-    const newAccessToken = generateAccessToken(partner);
-    const newRefreshToken = await createRefreshToken(partner.partnerID);
+    const newAccessToken = jwt.sign(
+      {
+        partnerID: partner.partnerID,
+        email: partner.email,
+        emailVerified: partner.isEmailVerified,
+        mobileVerified: partner.isMobileVerified,
+      },
+      env.JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    const newRefreshToken = jwt.sign({ partnerID: partner.partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
+    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    await PartnerRefreshToken.create({ token: newRefreshToken, partnerId: partner.partnerID, expiresAt });
 
-    res.status(200).json({ partnerAccessToken: newAccessToken, partnerRefreshToken: newRefreshToken });
-
+   
+    return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
   } catch (err) {
     logger.error('Partner refresh error:', err);
-    res.status(500).json({ message: 'Refresh failed.' });
+    return res.status(500).json({ message: 'Internal server error.' });
   }
 };
 

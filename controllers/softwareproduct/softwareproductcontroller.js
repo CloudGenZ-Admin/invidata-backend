@@ -6,11 +6,18 @@ import logger from '../../utils/logger.js';
 const User = db.User;
 const ProductVersion = db.ProductVersion;
 
+const isPaidUser = (subscriptionExpiryDate) => {
+  if (!subscriptionExpiryDate) return false; 
+  
+  const expiry = new Date(subscriptionExpiryDate);
+  const now = new Date();
 
-const isPaidUser = (userType) => {
-  return userType === 'Single User' || userType === 'Multiple User';
+  if (isNaN(expiry.getTime())) {
+    return false;
+  }
+
+  return expiry >= now; 
 };
-
 
 export const login = async (req, res) => {
   try {
@@ -18,7 +25,8 @@ export const login = async (req, res) => {
 
     if (!userName || !password || !userMachineAddress) {
       return res.status(400).json({
-        message: "Username (can be email/mobile/username), password, and machine address are required."
+        message:
+          "Username (can be email/mobile/username), password, and machine address are required.",
       });
     }
 
@@ -27,18 +35,19 @@ export const login = async (req, res) => {
         [Op.or]: [
           { userEmail: userName },
           { userMobile: userName },
-          { userName: userName }
-        ]
-      }
+          { userName: userName },
+        ],
+      },
     });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
       return res.status(401).json({ message: "Invalid credentials." });
     }
 
-   
     if (user.userMachineAddress && user.userMachineAddress !== userMachineAddress) {
-      return res.status(403).json({ message: "User already logged in on another system." });
+      return res
+        .status(403)
+        .json({ message: "User already logged in on another system." });
     }
 
     if (!user.userMachineAddress) {
@@ -46,19 +55,21 @@ export const login = async (req, res) => {
       await user.save();
     }
 
+    const paid = isPaidUser(user.subscriptionExpiryDate);
+
     return res.status(200).json({
       success: true,
       data: {
         userName: user.userName,
-        userType: user.subscriptionStatus === "Active" ? "Paid" : "Free"
-      }
+        userType: paid ? "Paid" : "Free"
+      },
     });
-
   } catch (err) {
     console.error("Login error:", err);
     return res.status(500).json({ message: "Internal server error." });
   }
 };
+
 
 export const logout = async (req, res) => {
   try {

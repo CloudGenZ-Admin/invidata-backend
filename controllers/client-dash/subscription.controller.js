@@ -97,7 +97,7 @@ export const purchaseSubscription = async (req, res) => {
         authorization_amount_refund: false,
       },
       subscription_meta: {
-         return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
         notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
       },
       subscription_first_charge_time: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
@@ -111,7 +111,6 @@ export const purchaseSubscription = async (req, res) => {
       throw new Error("No session ID returned from Cashfree");
     }
 
-    // Store session ID in user record for later lookup
     await user.update({
       cashfreeSubscriptionID: sessionId
     });
@@ -174,22 +173,26 @@ export const addUsers = async (req, res) => {
 
     if (!count || count < 1) {
       logger.warn("Invalid add users request", { userId: user?.userID, count });
-      return res.status(400).json({ message: 'Invalid user count.' });
-    }
-
-    if (user.userType !== 'Multiple User') {
-      return res.status(403).json({ message: 'Only multi-user plans can add users.' });
+      return res.status(400).json({ message: "Invalid user count." });
     }
 
     if ((user.maxSubUser + count) > 9) {
-      return res.status(400).json({ message: `Cannot add more than 9 sub-users. You can add ${9 - user.maxSubUser} more.` });
+      return res.status(400).json({
+        message: `Cannot add more than 9 sub-users. You can add ${9 - user.maxSubUser} more.`
+      });
     }
 
 
+    if (user.userType === "Single User") {
+      user.userType = "Multiple User";
+      user.planName = "Multiple UserPlan";
+      await user.save();
+    }
+
     const cfg = await SystemConfig.findOne();
-    const today = new Date();
-    const subscriptionStart = user.subscriptionExpiryDate ? new Date(user.subscriptionExpiryDate) : today;
-    const monthsLeft = Math.max(1, 12 - (today.getMonth() - subscriptionStart.getMonth()));
+    const currentMonth = today.getMonth(); 
+    let monthsLeft = 12 - (currentMonth + 1);
+    if (monthsLeft <= 0) monthsLeft = 12;
 
     const authAmount = count * cfg.clientMonthlyFee * monthsLeft;
     const recurringAmount = (user.maxSubUser + count) * cfg.clientMonthlyFee;
@@ -197,7 +200,7 @@ export const addUsers = async (req, res) => {
     const orderDetails = {
       order_id: `order_${uuidv4()}`,
       order_amount: authAmount,
-      order_currency: 'INR',
+      order_currency: "INR",
       customer_details: {
         customer_id: String(user.userID),
         customer_email: user.userEmail,
@@ -207,30 +210,30 @@ export const addUsers = async (req, res) => {
         return_url: `${process.env.FRONTEND_URL}/client/dashboard/subscription`,
         notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
       },
-      order_tags: { userID: String(user.userID), purchaseType: 'users', usersCount: String(count) },
+      order_tags: { userID: String(user.userID), purchaseType: "users", usersCount: String(count) },
     };
 
     const sessionId = await createSubscription({
       ...orderDetails,
       plan_details: {
         plan_name: "Multi User Plan",
-        plan_type: 'PERIODIC',
+        plan_type: "PERIODIC",
         plan_amount: recurringAmount,
         plan_max_amount: recurringAmount,
         plan_max_cycles: 0,
         plan_intervals: 1,
-        plan_interval_type: 'YEAR',
-        plan_currency: 'INR'
+        plan_interval_type: "YEAR",
+        plan_currency: "INR"
       },
       authorization_details: { authorization_amount: authAmount, authorization_amount_refund: false },
       subscription_first_charge_time: today.toISOString(),
     });
 
     logger.info("Add users subscription session created", { userId: user.userID, sessionId, newUsers: count });
-    res.status(200).json({ message: 'Subscription created for adding users.', subscription_session_id: sessionId });
+    res.status(200).json({ message: "Subscription created for adding users.", subscription_session_id: sessionId });
   } catch (err) {
-    logger.error('Add users error:', { message: err.message, stack: err.stack });
-    res.status(500).json({ message: err.message || 'Error adding users.' });
+    logger.error("Add users error:", { message: err.message, stack: err.stack });
+    res.status(500).json({ message: err.message || "Error adding users." });
   }
 };
 
@@ -245,8 +248,10 @@ export const handleCashfreeWebhook = async (req, res) => {
     const event = JSON.parse(req.body.toString());
     const { data } = event;
 
-    const purchaseType = data?.subscription?.tags?.purchaseType || data?.order?.tags?.purchaseType;
-    const userId = data?.subscription?.tags?.userId || data?.order?.tags?.userID;
+    const purchaseType =
+      data?.subscription?.tags?.purchaseType || data?.order?.tags?.purchaseType;
+    const userId =
+      data?.subscription?.tags?.userID || data?.order?.tags?.userID;
 
     if (!userId) return res.status(400).send("User ID not found in tags.");
 
@@ -256,14 +261,31 @@ export const handleCashfreeWebhook = async (req, res) => {
     switch (event.type) {
       case "SUBSCRIPTION_PAYMENT_SUCCESS":
         if (purchaseType === "users") {
-
           const newUsersCount = parseInt(data.subscription.tags.usersCount, 10);
           const oldSubscriptionId = user.cashfreeSubscriptionID;
 
 
-          user.maxSubUser += newUsersCount;
-          user.userType = user.maxSubUser > 1 ? "Multiple User" : "Single User";
+          user.maxSubUser = Math.min(9, user.maxSubUser + newUsersCount);
+
+
+          if (user.maxSubUser > 1) {
+            user.userType = "Multiple User";
+            user.planName = "Multiple UserPlan";
+          }
+
+
           user.cashfreeSubscriptionID = data.subscription.subscription_id;
+
+
+          if (
+            !user.subscriptionExpiryDate ||
+            new Date(user.subscriptionExpiryDate) < new Date()
+          ) {
+            user.subscriptionExpiryDate = new Date(
+              new Date().setFullYear(new Date().getFullYear() + 1)
+            );
+          }
+
           await user.save();
 
 
@@ -271,26 +293,41 @@ export const handleCashfreeWebhook = async (req, res) => {
             try {
               await cancelSubscription(oldSubscriptionId);
             } catch (err) {
-              logger.error("Error cancelling old subscription:", { message: err.message, stack: err.stack });
+              logger.error("Error cancelling old subscription:", {
+                message: err.message,
+              });
             }
           }
 
-          logger.info("Add users webhook processed", { userId: user.userID, newUsersCount });
+          logger.info("Add users webhook processed", {
+            userId: user.userID,
+            newUsersCount,
+          });
         } else {
 
           user.subscriptionStatus = "Active";
           user.cashfreeSubscriptionID = data.subscription.subscription_id;
-          user.subscriptionExpiryDate = new Date(new Date().setFullYear(new Date().getFullYear() + 1));
+          user.subscriptionExpiryDate = new Date(
+            new Date().setFullYear(new Date().getFullYear() + 1)
+          );
           user.maxSubUser = parseInt(data.subscription.tags.userCount, 10) || 1;
           user.userType = user.maxSubUser > 1 ? "Multiple User" : "Single User";
+          user.planName =
+            user.maxSubUser > 1 ? "Multiple UserPlan" : "Single UserPlan";
+
           await user.save();
 
+
           if (user.partnerID) {
-            const amount = data.subscription_payment?.payment_amount || data.subscription.plan_amount;
+            const amount =
+              data.subscription_payment?.payment_amount ||
+              data.subscription.plan_amount;
             await calculateCommission(user.userID, amount);
           }
 
-          logger.info("Initial subscription webhook processed", { userId: user.userID });
+          logger.info("Initial subscription webhook processed", {
+            userId: user.userID,
+          });
         }
         break;
 
@@ -299,11 +336,13 @@ export const handleCashfreeWebhook = async (req, res) => {
           const creditsAmount = parseInt(data.order.tags.creditsAmount, 10);
           const currentCredits = user.shareCredit - user.usedCredit;
           const finalCredits = Math.min(currentCredits + creditsAmount, 10);
-          user.shareCredit = user.usedCredit + finalCredits;
+          user.shareCredit = Math.min(user.shareCredit + creditsAmount, user.usedCredit + 10);
           await user.save();
-          logger.info("Credits webhook processed", { userId: user.userID, creditsAmount: finalCredits });
+          logger.info("Credits webhook processed", {
+            userId: user.userID,
+            creditsAmount: finalCredits,
+          });
         }
-
         break;
     }
 
@@ -313,8 +352,6 @@ export const handleCashfreeWebhook = async (req, res) => {
     res.status(500).send("Internal Server Error");
   }
 };
-
-
 
 
 export const handleCashfreeReturn = async (req, res) => {
@@ -330,19 +367,19 @@ export const handleCashfreeReturn = async (req, res) => {
     const { cf_status, cf_subscriptionId } = req.body;
 
 
-   if (cf_status === 'ACTIVE') {
-      
-        const subscriptionIdParts = cf_subscriptionId.split('_');
-        let userId;
-        
-        if (subscriptionIdParts.length >= 2 && subscriptionIdParts[0] === 'sub') {
-          userId = parseInt(subscriptionIdParts[1]);
-        } else {
-          logger.error('Invalid subscription ID format:', cf_subscriptionId);
-          return res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=InvalidData`);
-        }
-  
-        const user = await User.findByPk(userId);
+    if (cf_status === 'ACTIVE') {
+
+      const subscriptionIdParts = cf_subscriptionId.split('_');
+      let userId;
+
+      if (subscriptionIdParts.length >= 2 && subscriptionIdParts[0] === 'sub') {
+        userId = parseInt(subscriptionIdParts[1]);
+      } else {
+        logger.error('Invalid subscription ID format:', cf_subscriptionId);
+        return res.redirect(`${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=InvalidData`);
+      }
+
+      const user = await User.findByPk(userId);
 
       if (!user) {
         logger.error(`User not found for subscription ID: ${cf_subscriptionId}`);
@@ -362,7 +399,7 @@ export const handleCashfreeReturn = async (req, res) => {
       await user.save();
       logger.info(`Successfully activated subscription for user ID: ${user.userID}`);
 
-       await PaymentTransaction.create({
+      await PaymentTransaction.create({
         userID: user.userID,
         subscriptionID: cf_subscriptionId,
         amount: parseFloat(req.body.cf_authAmount),
@@ -370,7 +407,7 @@ export const handleCashfreeReturn = async (req, res) => {
         paymentDate: new Date()
       });
 
-         logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${req.body.cf_authAmount}`);
+      logger.info(`Payment recorded for user ID: ${user.userID}, amount: ${req.body.cf_authAmount}`);
 
       // Create commission for partner if client has one
       if (!user.partnerID) {

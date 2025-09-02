@@ -104,3 +104,15 @@ export const fetchSubscriptionDetails = async (subscriptionId) => {
     throw new Error(error.response?.data?.message || 'Failed to fetch subscription details');
   }
 }
+
+
+export const fetchPaymentLinkDetails = async (linkId) => {
+  try {
+    const response = await cashfreeAxios.get(`/links/${linkId}`);
+    logger.info("Fetched payment link details", { linkId });
+    return response.data;
+  } catch (error) {
+    logger.error("Cashfree Fetch Payment Link Error", { linkId, message: error.message, data: error.response?.data });
+    throw new Error(error.response?.data?.message || 'Failed to fetch payment link details');
+  }
+};

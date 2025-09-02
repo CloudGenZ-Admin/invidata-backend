@@ -6,6 +6,7 @@ import {
   createPaymentLink,
   verifyWebhookSignature,
   fetchSubscriptionDetails,
+  fetchPaymentLinkDetails,
   cancelSubscription,
 } from "../../services/cashfree.service.js";
 import { Op } from "sequelize";
@@ -163,53 +164,42 @@ export const purchaseSubscription = async (req, res) => {
       .json({ message: "Failed to create subscription session." });
   }
 };
-
 export const addCredits = async (req, res) => {
   try {
     const { amount } = req.body;
     const user = req.user;
 
-    if (!amount || typeof amount !== "number" || amount <= 0) {
-      logger.warn("Invalid add credits request", { userId: user?.userID, amount });
+    if (!amount || amount < 1) {
       return res.status(400).json({ message: "Invalid amount." });
     }
 
-    // Payment Link payload
+    const linkUUID = `credit_${uuidv4()}`;
+
     const linkDetails = {
-      link_id: `credit_${uuidv4()}`,
+      link_id: linkUUID,
       link_amount: amount,
       link_currency: "INR",
-      link_purpose: "Purchase extra credits",
       customer_details: {
-        customer_id: String(user.userID),
-        customer_email: user.userEmail,
-        customer_phone: user.userMobile,
-        customer_name: user.userFullname || user.userName || "INVI User",
-      },
-      link_notify: {
-        send_email: true,
-        send_sms: false,
+        customer_id: user.userID,
+        customer_email: user.email,
+        customer_phone: user.phone || "9999999999",
       },
       link_meta: {
-        return_url: `${process.env.FRONTEND_URL}/client/dashboard/subscription`,
-        notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
+        return_url: `${process.env.BACKEND_URL}/api/cashfree/credits/return?link_id=${linkUUID}`,
       },
       link_notes: {
         purchaseType: "credits",
         creditsAmount: String(amount),
+        userId: String(user.userID),
       },
     };
 
     const paymentLink = await createPaymentLink(linkDetails);
 
-    logger.info("Payment link created for credits", { userId: user.userID, amount });
-    res.status(200).json({
-      message: "Payment link created for credits.",
-      paymentLink,
-    });
-  } catch (err) {
-    logger.error("Add credits error:", { message: err.message, stack: err.stack });
-    res.status(500).json({ message: err.message || "Error adding credits." });
+    res.json({ url: paymentLink.link_url });
+  } catch (error) {
+    logger.error("Error creating credits payment link", error);
+    res.status(500).json({ message: "Failed to create payment link." });
   }
 };
 
@@ -433,24 +423,6 @@ export const handleCashfreeWebhook = async (req, res) => {
       //   }
       //   break;
 
-      case "ORDER_PAYMENT_SUCCESS":
-        if (data?.order?.notes?.purchaseType === "credits") {
-          const creditsAmount = parseInt(data.order.notes.creditsAmount, 10);
-
-
-          user.shareCredit = (user.shareCredit || 0) + creditsAmount;
-          await user.save();
-
-          await PaymentTransaction.create({
-            userID: user.userID,
-            subscriptionID: null,
-            amount: parseFloat(data.payment_amount),
-            status: "SUCCESS",
-            paymentDate: new Date(),
-          });
-        }
-
-
 
       default:
         break;
@@ -476,5 +448,53 @@ export const handleCashfreeReturn = async (req, res) => {
     res.redirect(
       `${process.env.FRONTEND_URL}/client/dashboard/subscription?status=error&message=ServerError`
     );
+  }
+};
+
+export const handleCreditReturn = async (req, res) => {
+  try {
+    const { link_id } = req.query;
+
+    if (!link_id) {
+      return res.status(400).json({ message: "Missing link_id in return URL." });
+    }
+
+
+    const paymentLinkDetails = await fetchPaymentLinkDetails(link_id);
+
+    if (paymentLinkDetails.link_status !== "PAID") {
+      return res.status(400).json({ message: "Payment not successful." });
+    }
+
+    
+    const creditsAmount = parseInt(paymentLinkDetails.link_notes.creditsAmount, 10);
+    const userId = paymentLinkDetails.link_notes.userId;
+
+    const user = await User.findOne({ where: { userID: userId } });
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found." });
+    }
+
+
+    user.shareCredit = (user.shareCredit || 0) + creditsAmount;
+    await user.save();
+
+   
+    await PaymentTransaction.create({
+      userID: user.userID,
+      subscriptionID: null,
+      amount: parseFloat(paymentLinkDetails.link_amount),
+      status: "SUCCESS",
+      paymentDate: new Date(),
+    });
+
+    logger.info(`Credits added: ${creditsAmount} to user ${user.userID}`);
+
+   
+    return res.redirect(`${process.env.FRONTEND_URL}/credits/success`);
+  } catch (error) {
+    logger.error("Error in handleCreditReturn", error);
+    res.status(500).json({ message: "Failed to process credit return." });
   }
 };

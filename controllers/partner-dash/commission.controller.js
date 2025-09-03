@@ -5,8 +5,51 @@ import { Op } from 'sequelize';
 
 const { Commission, User, Partner } = db;
 
+const BONUS_THRESHOLDS = {
+  Silver: { 500000: 5000, 1000000: 10000, 2500000: 15000, 5000000: 25000 },
+  Gold: { 500000: 25000, 1000000: 50000, 2500000: 100000, 5000000: 200000 },
+  Platinum: { 500000: 100000, 1000000: 200000, 2500000: 300000, 5000000: 500000 }
+};
 
-export const calculateCommission = async (clientID, paymentAmount) => {
+const checkAndApplyBonus = async (partner, paymentAmount) => {
+  if (!partner.tier || !BONUS_THRESHOLDS[partner.tier]) return [];
+
+  const tierThresholds = BONUS_THRESHOLDS[partner.tier];
+  const achieved = new Set(partner.bonusMilestonesAchieved || []);
+  const cumulative = Number(partner.cumulativeSales || 0) + Number(paymentAmount);
+
+  const newBonuses = [];
+  for (const [limit, bonus] of Object.entries(tierThresholds)) {
+    if (cumulative >= limit && !achieved.has(limit)) {
+      newBonuses.push({ amount: bonus, milestone: limit });
+      achieved.add(limit);
+    }
+  }
+
+  await partner.update({
+    cumulativeSales: cumulative,
+    bonusMilestonesAchieved: Array.from(achieved)
+  });
+
+  const created = [];
+  for (const b of newBonuses) {
+    const commission = await Commission.create({
+      clientID: null,
+      partnerID: partner.partnerID,
+      percentage: 0,
+      amount: b.amount,
+      commissionDate: new Date(),
+      status: 'Pending',
+      invoiceType: 'Bonus',
+      originalAmount: b.amount
+    });
+    created.push(commission);
+  }
+
+  return created;
+};
+
+export const calculateCommission = async (clientID, paymentAmount, couponCode = null) => {
   try {
     const client = await User.findByPk(clientID, {
       include: [{ model: Partner, as: 'Partner' }]
@@ -15,33 +58,49 @@ export const calculateCommission = async (clientID, paymentAmount) => {
     if (!client || !client.Partner) {
       return { commissions: [], message: 'No partner associated with client' };
     }
-
     if (!isPartnerSubscriptionActive(client.Partner)) {
       return { commissions: [], message: 'Partner subscription expired' };
     }
 
-
     await client.increment('paymentFrequency');
     await client.reload();
     const paymentNumber = client.paymentFrequency;
-
     const directPartner = client.Partner;
 
+    
+    let commissionData = calculateCommissionData(paymentAmount, paymentNumber, directPartner);
+    let createdCommissions = [];
 
-    let parentPartner = null;
-    if (directPartner.parentPartnerID) {
-      parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
+  
+    if (couponCode) {
+      const coupon = await db.DiscountCoupon.findOne({ where: { couponCode, isActive: true } });
+      if (coupon) {
+        let discountAmount = 0;
+        if (coupon.discountType === 'Percentage') {
+          discountAmount = (paymentAmount * Number(coupon.discountValue)) / 100;
+        } else {
+          discountAmount = Number(coupon.discountValue);
+        }
+
+        if (coupon.creatorType === 'Partner') {
+
+          const couponCreatorPartner = await Partner.findByPk(coupon.creatorID);
+
+          if (couponCreatorPartner) {
+           
+            commissionData.commissions = commissionData.commissions.map(c => {
+              if (c.partnerID === couponCreatorPartner.partnerID) {
+                const newAmount = Math.max(0, c.amount - discountAmount);
+                return { ...c, amount: newAmount, originalAmount: c.originalAmount };
+              }
+              return c;
+            });
+          }
+        }
+      }
     }
 
-
-    const commissionData = calculateCommissionData(paymentAmount, paymentNumber, directPartner, parentPartner);
-
-    if (commissionData.commissions.length === 0) {
-      return commissionData;
-    }
-
-
-    const createdCommissions = [];
+    // save commissions
     for (const commission of commissionData.commissions) {
       const newCommission = await Commission.create({
         clientID,
@@ -50,9 +109,12 @@ export const calculateCommission = async (clientID, paymentAmount) => {
       createdCommissions.push(newCommission);
     }
 
+    // ---- Bonus commissions ----
+    const bonusCommissions = await checkAndApplyBonus(directPartner, paymentAmount);
+
     return {
-      commissions: createdCommissions,
-      message: `${createdCommissions.length} commission(s) created successfully`
+      commissions: [...createdCommissions, ...bonusCommissions],
+      message: `${createdCommissions.length + bonusCommissions.length} commission(s) created successfully`
     };
 
   } catch (error) {

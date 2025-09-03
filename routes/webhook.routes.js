@@ -1,19 +1,20 @@
 import express from 'express';
 import cors from 'cors';
-import { handleCashfreeWebhook, handleCashfreeReturn } from '../controllers/client-dash/subscription.controller.js';
+import { handleCashfreeWebhook,handleCashfreeReturn , handleCreditReturn } from '../controllers/client-dash/subscription.controller.js';
+import { verifyToken } from '../middlewares/auth.middleware.js';
 
 const router = express.Router();
 
 
-router.use('/cashfree', express.raw({ type: 'application/json' }));
+router.use("/cashfree/webhook", express.raw({ type: "application/json" }));
+router.use("/cashfree/credits", express.json());
+router.use("/cashfree/return", express.urlencoded({ extended: true }));
 
 
-router.use(cors());
+router.post("/cashfree/webhook", handleCashfreeWebhook);
 
+router.post("/cashfree/return", handleCashfreeReturn);
 
-router.post('/cashfree', handleCashfreeWebhook);
-
-
-router.post('/cashfree/return', express.urlencoded({ extended: true }), handleCashfreeReturn);
+router.post("/cashfree/credits/return", handleCreditReturn);
 
 export default router;

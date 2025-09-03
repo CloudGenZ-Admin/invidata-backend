@@ -6,16 +6,38 @@ import {
   createPaymentLink,
   verifyWebhookSignature,
   fetchSubscriptionDetails,
-  fetchPaymentLinkDetails,
   cancelSubscription,
 } from "../../services/cashfree.service.js";
 import { Op } from "sequelize";
 import { calculateCommission } from "../partner-dash/commission.controller.js";
+import semaphore from "semaphore";
 
 const User = db.User;
 const DiscountCoupon = db.DiscountCoupon;
 const SystemConfig = db.SystemConfig;
 const PaymentTransaction = db.PaymentTransaction;
+
+const sem = semaphore(1);
+
+const calculateGST = (amount, state) => {
+  if (state?.toLowerCase() === "maharashtra") {
+    const cgst = (amount * 9) / 100;
+    const sgst = (amount * 9) / 100;
+    return {
+      gstAmount: cgst + sgst,
+      gstType: "CGST+SGST",
+      breakdown: { cgst, sgst }
+    };
+  } else {
+    const igst = (amount * 18) / 100;
+    return {
+      gstAmount: igst,
+      gstType: "IGST",
+      breakdown: { igst }
+    };
+  }
+};
+
 
 const getDiscountDetails = async (basePrice, discountCode) => {
   if (!discountCode)
@@ -91,9 +113,15 @@ export const purchaseSubscription = async (req, res) => {
       discountCode
     );
 
+    const { gstAmount, gstType, breakdown } = calculateGST(authPrice, user.addressState);
+
+    const totalPayable = authPrice + gstAmount;
+
     if (discountCode && !discountInfo.discountApplied) {
       return res.status(400).json({ message: discountInfo.message });
     }
+
+
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -106,8 +134,8 @@ export const purchaseSubscription = async (req, res) => {
       plan_details: {
         plan_name: userCount === 1 ? "Single User Plan" : "Multi User Plan",
         plan_type: "PERIODIC",
-        plan_amount: renewalPrice,
-        plan_max_amount: renewalPrice,
+        plan_amount: totalPayable,
+        plan_max_amount: totalPayable,
         plan_max_cycles: 0,
         plan_intervals: 1,
         plan_interval_type: "YEAR",
@@ -115,12 +143,11 @@ export const purchaseSubscription = async (req, res) => {
         plan_note: "Annual Subscription",
       },
       authorization_details: {
-        authorization_amount: authPrice,
+        authorization_amount: totalPayable,
         authorization_amount_refund: false,
       },
       subscription_meta: {
         return_url: `${process.env.FRONTEND_URL}/client/dashboard/subscription`,
-        // notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
       },
       subscription_first_charge_time: new Date(
         new Date().setFullYear(new Date().getFullYear() + 1)
@@ -128,6 +155,11 @@ export const purchaseSubscription = async (req, res) => {
       subscription_tags: {
         userId: String(user.userID),
         userCount: String(userCount),
+        baseAmount: String(authPrice),
+        gstAmount: String(gstAmount),
+        gstType,
+        breakdown: JSON.stringify(breakdown),
+        discountCode: discountCode || "",
       },
     };
 
@@ -150,8 +182,11 @@ export const purchaseSubscription = async (req, res) => {
     });
     return res.status(200).json({
       subscription_session_id: sessionId,
-      renewalPrice,
-      authPrice,
+      basePrice: renewalPrice,
+      discountedPrice: authPrice,
+      gstAmount,
+      gstType,
+      totalPayable,
       discountInfo,
     });
   } catch (error) {
@@ -166,10 +201,22 @@ export const purchaseSubscription = async (req, res) => {
 };
 export const addCredits = async (req, res) => {
   try {
-    const { amount } = req.body;
+    const { credits, amount } = req.body;
     const user = req.user;
+    logger.info("1.Add credits request", {
+      userId: user?.userID,
+      credits,
+      amount,
+    });
 
-    if (!amount || amount < 1) {
+    // Validate both credits and amount
+    if (!credits || typeof credits !== "number" || credits <= 0) {
+      logger.warn("Invalid credits count", { userId: user?.userID, credits });
+      return res.status(400).json({ message: "Invalid credits count." });
+    }
+
+    if (!amount || typeof amount !== "number" || amount <= 0) {
+      logger.warn("Invalid amount", { userId: user?.userID, amount });
       return res.status(400).json({ message: "Invalid amount." });
     }
 
@@ -179,27 +226,42 @@ export const addCredits = async (req, res) => {
       link_id: linkUUID,
       link_amount: amount,
       link_currency: "INR",
+      link_purpose: "Purchase extra credits",
       customer_details: {
-        customer_id: user.userID,
-        customer_email: user.email,
-        customer_phone: user.phone || "9999999999",
+        customer_id: String(user.userID),
+        customer_email: user.userEmail,
+        customer_phone: user.userMobile,
+        customer_name: user.userFullname || user.userName || "INVI User",
       },
       link_meta: {
-        return_url: `${process.env.BACKEND_URL}/api/cashfree/credits/return?link_id=${linkUUID}`,
+        return_url: `${process.env.FRONTEND_URL}/client/dashboard/subscription`,
+        notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/credits/return`,
       },
+      link_notify: { send_sms: true, send_email: true },
+      link_auto_reminders: true,
       link_notes: {
         purchaseType: "credits",
+        creditsCount: String(credits),
         creditsAmount: String(amount),
-        userId: String(user.userID),
       },
     };
 
-    const paymentLink = await createPaymentLink(linkDetails);
+    const paymentLinkResponse = await createPaymentLink(linkDetails);
 
-    res.json({ url: paymentLink.link_url });
+    logger.info(
+      `Payment link created for user ${user?.userID} amount ${amount}`
+    );
+
+    return res.json({
+      success: true,
+      paymentLink: paymentLinkResponse.link_url,
+      linkId: paymentLinkResponse.link_id,
+    });
   } catch (error) {
-    logger.error("Error creating credits payment link", error);
-    res.status(500).json({ message: "Failed to create payment link." });
+    logger.error("Error in addCredits:", error);
+    return res
+      .status(500)
+      .json({ message: "Failed to initiate credit purchase." });
   }
 };
 
@@ -221,16 +283,15 @@ export const addUsers = async (req, res) => {
     //   });
     // }
 
-
     const cfg = await SystemConfig.findOne();
     const today = new Date();
-    let monthsLeft = (user.subscriptionExpiryDate.getFullYear() - today.getFullYear()) * 12;
+    let monthsLeft =
+      (user.subscriptionExpiryDate.getFullYear() - today.getFullYear()) * 12;
     monthsLeft += user.subscriptionExpiryDate.getMonth() - today.getMonth();
     const totalUser = user.maxSubUser + count;
 
     const authAmount = count * cfg.clientMonthlyFee * monthsLeft;
     const recurringAmount = totalUser * cfg.clientMonthlyFee * 12;
-
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -283,7 +344,6 @@ export const addUsers = async (req, res) => {
       recurringAmount,
       authAmount,
     });
-
   } catch (err) {
     logger.error("Add users error:", {
       message: err.message,
@@ -312,13 +372,23 @@ export const handleCashfreeWebhook = async (req, res) => {
 
     const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
     console.log("fetched subscription data", subscriptionData);
+    const baseAmount = parseFloat(
+      subscriptionData?.subscription_tags?.baseAmount || 0
+    );
+    const gstAmount = parseFloat(
+      subscriptionData?.subscription_tags?.gstAmount || 0
+    );
+    const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
+    const discountCode =
+      subscriptionData?.subscription_tags?.discountCode || null;
+    const breakdown = subscriptionData?.subscription_tags?.breakdown
 
-    // if (!userId){
-    //     logger.warn("User ID not found in webhook tags", { eventData: data });
-    //   return res.status(400).send("User ID not found in tags.");
-    // }
+    const totalAmount = parseFloat(data.payment_amount);
+
+
     const userId = subscriptionData?.subscription_tags?.userId;
     const userCount = subscriptionData?.subscription_tags?.userCount;
+    const authPrice = parseFloat(subscriptionData?.subscription_tags?.baseAmount) || 0;
 
     const user = await User.findOne({ where: { userID: userId } });
     if (!user) {
@@ -337,10 +407,9 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         if (oldSubscriptionId && oldSubscriptionId !== subscriptionId) {
           try {
-            logger.info("Cancelling old subscription")
+            logger.info("Cancelling old subscription");
             await cancelSubscription(oldSubscriptionId);
             console.log("Old subscription cancelled:", oldSubscriptionId);
-
           } catch (err) {
             logger.error("Error cancelling old subscription:", {
               message: err.message,
@@ -379,16 +448,32 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         await PaymentTransaction.create({
           userID: user.userID,
+          partnerID: user.partnerID || null,
           subscriptionID: subscriptionId,
-          amount: parseFloat(data.payment_amount),
+          paymentType: "SUBSCRIPTION",
+          amount: authPrice,                      //  discounted price (without GST)
+          gstAmount,                              //  GST
+          totalAmount: authPrice + gstAmount,     //  final total
+          gstType,
           status: "SUCCESS",
           paymentDate: new Date(),
+          notes: {
+            gstBreakup: breakdown,
+            discountCode,
+            cashfreeAmount: parseFloat(data.payment_amount)
+          },
         });
+
 
         if (user.partnerID) {
           const amount = data.payment_amount;
-          await calculateCommission(user.userID, amount);
+          await calculateCommission(
+            user.userID,
+            amount,
+            discountCode || null
+          );
         }
+
 
         logger.info("Initial subscription webhook processed", {
           userId: user.userID,
@@ -423,7 +508,6 @@ export const handleCashfreeWebhook = async (req, res) => {
       //   }
       //   break;
 
-
       default:
         break;
     }
@@ -452,49 +536,101 @@ export const handleCashfreeReturn = async (req, res) => {
 };
 
 export const handleCreditReturn = async (req, res) => {
-  try {
-    const { link_id } = req.query;
+  return new Promise((resolve) => {
+    sem.take(async () => {
+      const rawData = req.body;
+      if (rawData.type === "PAYMENT_SUCCESS_WEBHOOK") {
+        const eventData = rawData.data;
+        const transaction = await db.sequelize.transaction();
+        try {
+          const link_id = eventData.order.order_tags.link_id;
+          if (!link_id) {
+            sem.leave();
+            return res
+              .status(400)
+              .json({ message: "Missing link_id in return URL." });
+          }
 
-    if (!link_id) {
-      return res.status(400).json({ message: "Missing link_id in return URL." });
-    }
+          // Check if this transaction was already processed with row-level locking
+          const existingTransaction = await PaymentTransaction.findOne({
+            where: {
+              subscriptionID: link_id,
+              status: "SUCCESS",
+            },
+            lock: true,
+            transaction,
+          });
+          if (existingTransaction) {
+            await transaction.commit();
+            sem.leave();
+            logger.info("Transaction already processed, skipping", { link_id });
+            return res
+              .status(200)
+              .json({ message: "Transaction already processed." });
+          }
+          if (eventData.payment.payment_status !== "SUCCESS") {
+            await transaction.commit();
+            sem.leave();
+            return res.status(400).json({ message: "Payment not successful." });
+          }
+          const creditsCount = parseInt(
+            eventData.order.order_tags.creditsCount
+          );
 
+          const user = await User.findOne({
+            where: { userEmail: eventData.customer_details.customer_email },
+            transaction,
+          });
 
-    const paymentLinkDetails = await fetchPaymentLinkDetails(link_id);
+          if (!user) {
+            await transaction.commit();
+            sem.leave();
+            return res.status(404).json({ message: "User not found." });
+          }
 
-    if (paymentLinkDetails.link_status !== "PAID") {
-      return res.status(400).json({ message: "Payment not successful." });
-    }
+          logger.info("4.CUrrent user credits", {
+            userId: user.userID,
+            shreCredit: user.shareCredit,
+            creditsCount,
+          });
+          // Update user credits within transaction
+          await user.update(
+            { shareCredit: user.shareCredit + creditsCount },
+            { transaction }
+          );
+          // Create payment transaction record
+          await PaymentTransaction.create(
+            {
+              userID: user.userID,
+              partnerID: user.partnerID || null,
+              subscriptionID: link_id, // Use link_id as unique identifier
+              amount: parseFloat(eventData.payment.payment_amount),
+              status: "SUCCESS",
+              paymentType: "CREDITS",
+              paymentDate: new Date(),
+            },
+            { transaction }
+          );
+          // Commit the transaction
+          await transaction.commit();
 
-    
-    const creditsAmount = parseInt(paymentLinkDetails.link_notes.creditsAmount, 10);
-    const userId = paymentLinkDetails.link_notes.userId;
-
-    const user = await User.findOne({ where: { userID: userId } });
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found." });
-    }
-
-
-    user.shareCredit = (user.shareCredit || 0) + creditsAmount;
-    await user.save();
-
-   
-    await PaymentTransaction.create({
-      userID: user.userID,
-      subscriptionID: null,
-      amount: parseFloat(paymentLinkDetails.link_amount),
-      status: "SUCCESS",
-      paymentDate: new Date(),
+          logger.info(
+            `5.Credits added: ${creditsCount} to user ${user.userID}`
+          );
+          sem.leave();
+          return res.status(200).json({ message: "Success" });
+        } catch (error) {
+          await transaction.rollback();
+          logger.error("Error in handleCreditReturn", error);
+          sem.leave();
+          return res
+            .status(500)
+            .json({ message: "Failed to process credit return." });
+        }
+      } else {
+        sem.leave();
+        return res.status(200).json({ message: "Skipping webhook type" });
+      }
     });
-
-    logger.info(`Credits added: ${creditsAmount} to user ${user.userID}`);
-
-   
-    return res.redirect(`${process.env.FRONTEND_URL}/credits/success`);
-  } catch (error) {
-    logger.error("Error in handleCreditReturn", error);
-    res.status(500).json({ message: "Failed to process credit return." });
-  }
+  });
 };

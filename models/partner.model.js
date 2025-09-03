@@ -83,6 +83,17 @@ export default (sequelize) => {
       comment: 'Tier of the partner (Silver, Gold, Platinum)'
     },
 
+     cumulativeSales: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0
+    },
+    bonusMilestonesAchieved: {
+      type: DataTypes.JSON,
+      allowNull: false,
+      defaultValue: []
+    },
+
     parentPartnerID: {
       type: DataTypes.INTEGER,
       allowNull: true,

@@ -40,6 +40,7 @@ export const createSubscription = async (subscriptionDetails) => {
 
 export const createPaymentLink = async (linkDetails) => {
   try {
+    logger.info("2.Creating payment link", { linkDetails });
     const response = await cashfreeAxios.post('/links', linkDetails);
 
     if (!response.data.link_url) {
@@ -48,23 +49,58 @@ export const createPaymentLink = async (linkDetails) => {
     }
 
     logger.info("Payment link created successfully", { linkUrl: response.data.link_url });
-    return response.data.link_url;
+    return response.data;
   } catch (error) {
     logger.error("Cashfree Create Payment Link Error", { message: error.message, data: error.response?.data });
     throw new Error(error.response?.data?.message || 'Failed to create payment link');
   }
 };
 
+export const fetchPaymentLinkDetails = async (linkId) => {
+  try {
+    const response = await cashfreeAxios.get(`/links/${linkId}`);
+    logger.info("Fetched payment link details", { linkId });
+    return response.data;
+  } catch (error) {
+    logger.error("Cashfree Fetch Payment Link Error", {
+      linkId,
+      message: error.message,
+      data: error.response?.data,
+    });
+    throw new Error(error.response?.data?.message || "Failed to fetch payment link details");
+  }
+};
+
+
+
+
 
 
 export const cancelSubscription = async (subscriptionId) => {
   try {
-    const response = await cashfreeAxios.post(`/subscriptions/${subscriptionId}/cancel`);
-    logger.info("Subscription cancelled successfully", { subscriptionId, responseData: response.data });
+    logger.info("Cancelling subscription", { subscriptionId });
+    const response = await cashfreeAxios.post(
+      `/subscriptions/${subscriptionId}/manage`,
+      {
+        subscription_id: subscriptionId,
+        action: "CANCEL",
+      }
+    );
+
+    logger.info("Subscription cancelled successfully", {
+      subscriptionId,
+      responseData: response.data,
+    });
     return response.data;
   } catch (error) {
-    logger.error("Cashfree Cancel Subscription Error", { subscriptionId, message: error.message, data: error.response?.data });
-    throw new Error(error.response?.data?.message || 'Failed to cancel subscription');
+    logger.error("Cashfree Cancel Subscription Error", {
+      subscriptionId,
+      message: error.message,
+      data: error.response?.data,
+    });
+    throw new Error(
+      error.response?.data?.message || "Failed to cancel subscription"
+    );
   }
 };
 
@@ -73,14 +109,14 @@ export const verifyWebhookSignature = (headers, rawBody) => {
   const signature = headers['x-webhook-signature'];
   const timestamp = headers['x-webhook-timestamp'];
 
-  if (!signature || !timestamp || !CASHFREE_WEBHOOK_SECRET) {
+  if (!signature || !timestamp || !CASHFREE_CLIENT_SECRET) {
     logger.warn("Webhook signature verification failed: missing data");
     return false;
   }
 
   const dataToSign = `${timestamp}${rawBody}`;
   const expectedSignature = crypto
-    .createHmac('sha256', CASHFREE_WEBHOOK_SECRET)
+    .createHmac('sha256', CASHFREE_CLIENT_SECRET)
     .update(dataToSign)
     .digest('base64');
 
@@ -104,15 +140,3 @@ export const fetchSubscriptionDetails = async (subscriptionId) => {
     throw new Error(error.response?.data?.message || 'Failed to fetch subscription details');
   }
 }
-
-
-export const fetchPaymentLinkDetails = async (linkId) => {
-  try {
-    const response = await cashfreeAxios.get(`/links/${linkId}`);
-    logger.info("Fetched payment link details", { linkId });
-    return response.data;
-  } catch (error) {
-    logger.error("Cashfree Fetch Payment Link Error", { linkId, message: error.message, data: error.response?.data });
-    throw new Error(error.response?.data?.message || 'Failed to fetch payment link details');
-  }
-};

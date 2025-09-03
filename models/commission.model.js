@@ -58,7 +58,7 @@ export default (sequelize, DataTypes) => {
       allowNull: true
     },
     invoiceType: {
-      type: DataTypes.ENUM('First', 'Subsequent'),
+      type: DataTypes.ENUM('First', 'Subsequent', 'Bonus'),
       allowNull: false
     },
     originalAmount: {

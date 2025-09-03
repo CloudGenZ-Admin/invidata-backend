@@ -551,7 +551,7 @@ export const handleCreditReturn = async (req, res) => {
             return res.status(404).json({ message: "User not found." });
           }
 
-          // 💡 Split amount into base + GST
+          //  Split amount into base + GST
           const totalAmount = parseFloat(eventData.payment.payment_amount);
           const baseAmount = +(totalAmount / 1.18).toFixed(2);
           const gstAmount = +(totalAmount - baseAmount).toFixed(2);

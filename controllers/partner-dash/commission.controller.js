@@ -155,56 +155,30 @@ export const validatePartnerEligibility = async (partnerID) => {
 export const getPartnerCommissions = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
-    const { page = 1, limit = 10, status, search } = req.query;
 
-    const offset = (page - 1) * limit;
-    const whereClause = { partnerID: partnerId };
-
-    if (status && status !== 'all') {
-      whereClause.status = status;
-    }
-
-    const includeClause = [{
-      model: User,
-      as: 'Client',
-      attributes: ['userID', 'userFullname', 'userName', 'userEmail'],
-      where: search ? {
-        [Op.or]: [
-          { userFullname: { [Op.like]: `%${search}%` } },
-          { userName: { [Op.like]: `%${search}%` } },
-          { userEmail: { [Op.like]: `%${search}%` } }
-        ]
-      } : undefined
-    }];
-
-    const { count, rows: commissions } = await Commission.findAndCountAll({
-      where: whereClause,
-      include: includeClause,
-      order: [['commissionDate', 'DESC']],
-      limit: parseInt(limit),
-      offset: parseInt(offset)
+    // Fetch all commissions for this partner - no filtering, no pagination
+    const commissions = await Commission.findAll({
+      where: { partnerID: partnerId },
+      include: [{
+        model: User,
+        as: 'Client',
+        attributes: ['userID', 'userFullname', 'userName', 'userEmail']
+      }],
+      order: [['commissionDate', 'DESC']]
     });
 
     res.status(200).json({
       success: true,
-      data: {
-        commissions,
-        pagination: {
-          currentPage: parseInt(page),
-          totalPages: Math.ceil(count / limit),
-          totalRecords: count,
-          limit: parseInt(limit)
-        }
-      }
+      data: commissions,
+      total: commissions.length
     });
-
   } catch (error) {
-    logger.error('Error fetching partner commissions:', {
-      partnerId: req.partner?.partnerID,
-      error: error.message,
-      stack: error.stack
+    console.error('Error fetching partner commissions:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch commissions',
+      error: error.message
     });
-    res.status(500).json({ success: false, message: 'Failed to fetch commissions' });
   }
 };
 
@@ -277,4 +251,3 @@ export const submitReceipt = async (req, res) => {
     res.status(400).json({ success: false, message: error.message || 'Failed to submit receipt' });
   }
 };
-

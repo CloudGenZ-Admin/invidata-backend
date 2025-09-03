@@ -26,26 +26,21 @@ const calculateGST = (amount, state) => {
     return {
       gstAmount: cgst + sgst,
       gstType: "CGST+SGST",
-      breakdown: { cgst, sgst }
+      breakdown: { cgst, sgst },
     };
   } else {
     const igst = (amount * 18) / 100;
     return {
       gstAmount: igst,
       gstType: "IGST",
-      breakdown: { igst }
+      breakdown: { igst },
     };
   }
 };
 
-
 const getDiscountDetails = async (basePrice, discountCode) => {
   if (!discountCode)
-    return {
-      finalPrice: basePrice,
-      discountApplied: false,
-      message: "No coupon provided.",
-    };
+    return { finalPrice: basePrice, discountApplied: false, message: "No coupon provided." };
 
   const coupon = await DiscountCoupon.findOne({
     where: {
@@ -57,11 +52,7 @@ const getDiscountDetails = async (basePrice, discountCode) => {
   });
 
   if (!coupon)
-    return {
-      finalPrice: basePrice,
-      discountApplied: false,
-      message: "Invalid or expired coupon.",
-    };
+    return { finalPrice: basePrice, discountApplied: false, message: "Invalid or expired coupon." };
 
   let finalPrice = basePrice;
   if (coupon.discountType === "Percentage")
@@ -86,6 +77,7 @@ const calculatePrice = async (userCount, discountCode) => {
     userCount === 1
       ? cfg.clientAnnualFee
       : cfg.clientMonthlyFee * 12 * userCount;
+
   const discountInfo = await getDiscountDetails(basePrice, discountCode);
 
   return {
@@ -101,27 +93,16 @@ export const purchaseSubscription = async (req, res) => {
     const user = req.user;
 
     if (!user || !userCount || userCount < 1) {
-      logger.warn("Invalid purchase subscription request", {
-        userId: user?.userID,
-        userCount,
-      });
       return res.status(400).json({ message: "User count must be positive." });
     }
 
-    const { authPrice, renewalPrice, discountInfo } = await calculatePrice(
-      userCount,
-      discountCode
-    );
-
+    const { authPrice, renewalPrice, discountInfo } = await calculatePrice(userCount, discountCode);
     const { gstAmount, gstType, breakdown } = calculateGST(authPrice, user.addressState);
-
     const totalPayable = authPrice + gstAmount;
 
     if (discountCode && !discountInfo.discountApplied) {
       return res.status(400).json({ message: discountInfo.message });
     }
-
-
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -164,22 +145,8 @@ export const purchaseSubscription = async (req, res) => {
     };
 
     const sessionId = await createSubscription(subscriptionPayload);
+    if (!sessionId) throw new Error("No session ID returned from Cashfree");
 
-    if (!sessionId) {
-      logger.error("No session ID returned from Cashfree", {
-        userId: user.userID,
-      });
-      throw new Error("No session ID returned from Cashfree");
-    }
-
-    // await user.update({
-    //   cashfreeSubscriptionID: sessionId,
-    // });
-
-    logger.info("Subscription session created", {
-      userId: user.userID,
-      sessionId,
-    });
     return res.status(200).json({
       subscription_session_id: sessionId,
       basePrice: renewalPrice,
@@ -190,41 +157,40 @@ export const purchaseSubscription = async (req, res) => {
       discountInfo,
     });
   } catch (error) {
-    logger.error("Error purchasing subscription:", {
-      message: error.message,
-      stack: error.stack,
-    });
-    return res
-      .status(500)
-      .json({ message: "Failed to create subscription session." });
+    logger.error("Error purchasing subscription:", error);
+    return res.status(500).json({ message: "Failed to create subscription session." });
   }
 };
 export const addCredits = async (req, res) => {
   try {
     const { credits, amount } = req.body;
     const user = req.user;
-    logger.info("1.Add credits request", {
-      userId: user?.userID,
-      credits,
-      amount,
-    });
 
-    // Validate both credits and amount
     if (!credits || typeof credits !== "number" || credits <= 0) {
-      logger.warn("Invalid credits count", { userId: user?.userID, credits });
       return res.status(400).json({ message: "Invalid credits count." });
     }
-
     if (!amount || typeof amount !== "number" || amount <= 0) {
-      logger.warn("Invalid amount", { userId: user?.userID, amount });
       return res.status(400).json({ message: "Invalid amount." });
     }
 
+    // GST Calculation
+    const { gstAmount, gstType, breakdown } = calculateGST(amount, user.addressState);
+    const totalPayable = amount + gstAmount;
+
     const linkUUID = `credit_${uuidv4()}`;
+
+    // ✅ Keep notes within 5 items, no JSON.stringify
+    const notes = {
+      purchaseType: "credits",
+      creditsCount: String(credits),
+      baseAmount: String(amount),
+      gstAmount: String(gstAmount),
+      gstType,
+    };
 
     const linkDetails = {
       link_id: linkUUID,
-      link_amount: amount,
+      link_amount: totalPayable,
       link_currency: "INR",
       link_purpose: "Purchase extra credits",
       customer_details: {
@@ -239,23 +205,18 @@ export const addCredits = async (req, res) => {
       },
       link_notify: { send_sms: true, send_email: true },
       link_auto_reminders: true,
-      link_notes: {
-        purchaseType: "credits",
-        creditsCount: String(credits),
-        creditsAmount: String(amount),
-      },
+      link_notes: notes,
     };
 
     const paymentLinkResponse = await createPaymentLink(linkDetails);
-
-    logger.info(
-      `Payment link created for user ${user?.userID} amount ${amount}`
-    );
 
     return res.json({
       success: true,
       paymentLink: paymentLinkResponse.link_url,
       linkId: paymentLinkResponse.link_id,
+      gstAmount,
+      gstType,
+      totalPayable,
     });
   } catch (error) {
     logger.error("Error in addCredits:", error);
@@ -275,14 +236,6 @@ export const addUsers = async (req, res) => {
       return res.status(400).json({ message: "Invalid user count." });
     }
 
-    // if (user.maxSubUser + count > 9) {
-    //   return res.status(400).json({
-    //     message: `Cannot add more than 9 sub-users. You can add ${
-    //       9 - user.maxSubUser
-    //     } more.`,
-    //   });
-    // }
-
     const cfg = await SystemConfig.findOne();
     const today = new Date();
     let monthsLeft =
@@ -290,8 +243,12 @@ export const addUsers = async (req, res) => {
     monthsLeft += user.subscriptionExpiryDate.getMonth() - today.getMonth();
     const totalUser = user.maxSubUser + count;
 
-    const authAmount = count * cfg.clientMonthlyFee * monthsLeft;
-    const recurringAmount = totalUser * cfg.clientMonthlyFee * 12;
+    const baseAuthAmount = count * cfg.clientMonthlyFee * monthsLeft;
+    const baseRecurringAmount = totalUser * cfg.clientMonthlyFee * 12;
+
+    // GST Calculation
+    const { gstAmount, gstType, breakdown } = calculateGST(baseAuthAmount, user.addressState);
+    const totalAuthAmount = baseAuthAmount + gstAmount;
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -304,8 +261,8 @@ export const addUsers = async (req, res) => {
       plan_details: {
         plan_name: totalUser === 1 ? "Single User Plan" : "Multi User Plan",
         plan_type: "PERIODIC",
-        plan_amount: recurringAmount,
-        plan_max_amount: recurringAmount,
+        plan_amount: baseRecurringAmount,
+        plan_max_amount: baseRecurringAmount,
         plan_max_cycles: 0,
         plan_intervals: 1,
         plan_interval_type: "YEAR",
@@ -313,7 +270,7 @@ export const addUsers = async (req, res) => {
         plan_note: "Annual Subscription",
       },
       authorization_details: {
-        authorization_amount: authAmount,
+        authorization_amount: totalAuthAmount,
         authorization_amount_refund: false,
       },
       subscription_meta: {
@@ -323,6 +280,10 @@ export const addUsers = async (req, res) => {
       subscription_tags: {
         userId: String(user.userID),
         userCount: String(totalUser),
+        baseAmount: String(baseAuthAmount),
+        gstAmount: String(gstAmount),
+        gstType,
+        breakdown: JSON.stringify(breakdown),
       },
     };
 
@@ -341,8 +302,11 @@ export const addUsers = async (req, res) => {
     });
     return res.status(200).json({
       subscription_session_id: sessionId,
-      recurringAmount,
-      authAmount,
+      recurringAmount: baseRecurringAmount,
+      authAmount: baseAuthAmount,
+      gstAmount,
+      gstType,
+      totalAuthAmount,
     });
   } catch (err) {
     logger.error("Add users error:", {
@@ -588,7 +552,12 @@ export const handleCreditReturn = async (req, res) => {
             return res.status(404).json({ message: "User not found." });
           }
 
-          logger.info("4.CUrrent user credits", {
+          // 💡 Split amount into base + GST
+          const totalAmount = parseFloat(eventData.payment.payment_amount);
+          const baseAmount = +(totalAmount / 1.18).toFixed(2);
+          const gstAmount = +(totalAmount - baseAmount).toFixed(2);
+
+          logger.info("4.Current user credits", {
             userId: user.userID,
             shreCredit: user.shareCredit,
             creditsCount,
@@ -604,7 +573,9 @@ export const handleCreditReturn = async (req, res) => {
               userID: user.userID,
               partnerID: user.partnerID || null,
               subscriptionID: link_id, // Use link_id as unique identifier
-              amount: parseFloat(eventData.payment.payment_amount),
+              amount: baseAmount,
+              gstAmount,
+              totalAmount,
               status: "SUCCESS",
               paymentType: "CREDITS",
               paymentDate: new Date(),

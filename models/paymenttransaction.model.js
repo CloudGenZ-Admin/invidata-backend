@@ -14,45 +14,45 @@ export default (sequelize, DataTypes) => {
       allowNull: true,
     },
     subscriptionID: {
-      type: DataTypes.UUID,
+      type: DataTypes.STRING(255),
       allowNull: true,
     },
     paymentType: {
-      type: DataTypes.ENUM("SUBSCRIPTION", "CREDITS", "OTHER"),
-      allowNull: false,
-    },
+    type: DataTypes.ENUM("SUBSCRIPTION", "CREDITS", "OTHER"),
+    allowNull: false,
+  },
     amount: {
-      type: DataTypes.FLOAT, //  Discounted price without GST
-      allowNull: false,
-    },
+    type: DataTypes.FLOAT, //  Discounted price without GST
+    allowNull: false,
+  },
     gstAmount: {
-      type: DataTypes.FLOAT,
-      allowNull: false,
-      defaultValue: 0,
-    },
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
     totalAmount: {
-      type: DataTypes.FLOAT, //  amount + gstAmount
-      allowNull: false,
-    },
+    type: DataTypes.FLOAT, //  amount + gstAmount
+    allowNull: false,
+  },
     gstType: {
-      type: DataTypes.STRING,
-      allowNull: true,
-    },
+    type: DataTypes.STRING,
+    allowNull: true,
+  },
     status: {
-      type: DataTypes.ENUM("PENDING", "SUCCESS", "FAILED"),
-      allowNull: false,
-    },
+    type: DataTypes.ENUM("PENDING", "SUCCESS", "FAILED"),
+    allowNull: false,
+  },
     paymentDate: {
-      type: DataTypes.DATE,
-      allowNull: false,
-    },
+    type: DataTypes.DATE,
+    allowNull: false,
+  },
     notes: {
-      type: DataTypes.JSON,
-      allowNull: true,
-    },
+    type: DataTypes.JSON,
+    allowNull: true,
+  },
   });
 
-  return PaymentTransaction;
+return PaymentTransaction;
 };
 
 

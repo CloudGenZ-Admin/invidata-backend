@@ -179,7 +179,6 @@ export const addCredits = async (req, res) => {
 
     const linkUUID = `credit_${uuidv4()}`;
 
-    // ✅ Keep notes within 5 items, no JSON.stringify
     const notes = {
       purchaseType: "credits",
       creditsCount: String(credits),

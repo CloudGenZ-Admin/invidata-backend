@@ -233,7 +233,8 @@ export const upsertPermissions = async (req, res) => {
       'Partner',
       'Coupon',
       'SystemConfiguration',
-      'Admin'
+      'Admin',
+      'Commission'
     ];
 
 

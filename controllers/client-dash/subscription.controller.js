@@ -554,9 +554,9 @@ export const handleCreditReturn = async (req, res) => {
           }
 
           const totalAmount = parseFloat(eventData.payment.payment_amount);
-          const baseAmount = +(totalAmount / 1.18).toFixed(2);
-          const gstAmount = +(totalAmount - baseAmount).toFixed(2);
-          const gstType = user.addressState === "Karnataka" ? "CGST+SGST" : "IGST";
+          const baseAmount = parseFloat(orderTags.baseAmount)
+          const gstAmount = parseFloat(orderTags.gstAmount)
+          const gstType = orderTags.gstType;
 
           logger.info("4.Current user credits", {
             userId: user.userID,

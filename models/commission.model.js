@@ -7,7 +7,7 @@ export default (sequelize, DataTypes) => {
     },
     clientID: {
       type: DataTypes.INTEGER,
-      allowNull: false,
+      allowNull: true,
       references: {
         model: 'Users',
         key: 'userID'

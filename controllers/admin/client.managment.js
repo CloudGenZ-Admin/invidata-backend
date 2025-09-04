@@ -80,6 +80,13 @@ export const createClientByAdmin = async (req, res) => {
       return res.status(409).json({ message: 'Username already exists.' });
     }
 
+    // Only check mobile number duplicates if mobile number is provided
+    if (userMobile && userMobile.trim()) {
+      if (await User.findOne({ where: { userMobile: userMobile.trim() } })) {
+        return res.status(409).json({ message: 'Mobile number already exists.' });
+      }
+    }
+
     
     let planName;
     let finalMaxSubUser = 0;
@@ -105,13 +112,16 @@ export const createClientByAdmin = async (req, res) => {
   
     const hashedPassword = await bcrypt.hash(userPassword, 12);
 
+    // Handle optional mobile number
+    const finalUserMobile = userMobile && userMobile.trim() ? userMobile.trim() : null;
+
     
     const newClient = await User.create({
       ...rest,
       userFullname,
       userName,
       userEmail,
-      userMobile,
+      userMobile: finalUserMobile,
       addressStreet,
       addressCity,
       addressState,
@@ -121,7 +131,7 @@ export const createClientByAdmin = async (req, res) => {
       planName,
       maxSubUser: finalMaxSubUser,
       userEmailOTPVerified: 'No', 
-      userMobileOTPVerified: 'No',
+      userMobileOTPVerified: finalUserMobile ? 'No' : 'Yes', 
       isVerified: true, 
       registrationStatus: 'Completed',
     });
@@ -233,6 +243,8 @@ export const assignClientToPartner = async (req, res) => {
   }
 };
 
+
+
 export const unassignClientFromPartner = async (req, res) => {
   try {
     const { clientId } = req.params;
@@ -251,32 +263,38 @@ export const unassignClientFromPartner = async (req, res) => {
   }
 };
 
+
+// Client Softdelete Done
 export const deleteClientByAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();
   try {
     const { id } = req.params;
     const client = await User.findByPk(id, { transaction: t });
+
     if (!client) {
       await t.rollback();
       return res.status(404).json({ message: 'Client not found.' });
     }
 
-    
+   
     await User.update(
       { parentUserID: null },
       { where: { parentUserID: id }, transaction: t }
     );
 
-   
+  
     await client.destroy({ transaction: t });
 
     await t.commit();
-    logger.info(`Admin (${req.admin.userEmail}) deleted Client ID ${id} and detached their sub-users.`);
-    res.status(200).json({ message: 'Client deleted and sub-users are now independent.' });
+    logger.info(
+      `Admin (${req.admin.userEmail}) soft-deleted Client ID ${id} and detached their sub-users.`
+    );
+    res
+      .status(200)
+      .json({ message: 'Client soft-deleted and sub-users are now independent.' });
   } catch (error) {
     await t.rollback();
-    logger.error(`Error deleting client ID ${req.params.id}:`, error);
+    logger.error(`Error soft-deleting client ID ${req.params.id}:`, error);
     res.status(500).json({ message: 'Failed to delete client.' });
   }
 };
-

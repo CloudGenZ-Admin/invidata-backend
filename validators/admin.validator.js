@@ -37,4 +37,24 @@ export const updateAdminSchema = Joi.object({
   userType: Joi.string().valid('Admin', 'SuperAdmin').optional()
 });
 
+export const blockUnblockSchema = Joi.object({
+  action: Joi.string()
+    .valid("block", "unblock")
+    .required()
+    .messages({
+      "any.only": "Action must be either 'block' or 'unblock'",
+      "string.empty": "Action is required",
+    }),
+});
 
+
+
+
+export const idParamSchema = Joi.object({
+  id: Joi.number().integer().positive().required().messages({
+    'number.base': 'ID must be a number',
+    'number.integer': 'ID must be an integer',
+    'number.positive': 'ID must be a positive number',
+    'any.required': 'ID is required',
+  }),
+});

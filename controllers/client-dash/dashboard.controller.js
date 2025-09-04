@@ -2,7 +2,8 @@ import db from '../../models/index.js';
 import bcrypt from 'bcrypt';
 import { Op } from 'sequelize';
 import logger from '../../utils/logger.js';
-
+import { sendSubUserConfirmationEmail } from '../../utils/sendEmail.js';
+import { verifySubUserToken } from '../../utils/tokenUtils.js';
 const User = db.User;
 
 
@@ -31,7 +32,7 @@ export const updateProfile = async (req, res) => {
       currentUser.userEmail = userEmail;
     }
 
-    if (userMobile) {
+    if (userMobile && userMobile.trim()) {
       const existingUser = await User.findOne({
         where: {
           userMobile: userMobile,
@@ -41,7 +42,17 @@ export const updateProfile = async (req, res) => {
       if (existingUser) {
         return res.status(409).json({ message: `Mobile number '${userMobile}' is already in use by another account.` });
       }
+      
+   
+      const isNewMobile = currentUser.userMobile !== userMobile.trim();
       currentUser.userMobile = userMobile;
+      if (isNewMobile) {
+        currentUser.userMobileOTPVerified = 'No';
+      }
+    } else if (userMobile === '' || userMobile === null) {
+     
+      currentUser.userMobile = null;
+      currentUser.userMobileOTPVerified = 'Yes'; 
     }
 
     
@@ -191,11 +202,23 @@ export const addSubUser = async (req, res) => {
     }
 
    
+    const finalUserMobile = userMobile && userMobile.trim() ? userMobile.trim() : null;
+    
+   
+    const duplicateConditions = [{ userName }, { userEmail }];
+    if (finalUserMobile) {
+      duplicateConditions.push({ userMobile: finalUserMobile });
+    }
+
     const existingUser = await User.findOne({
-      where: { [Op.or]: [{ userName }, { userEmail }, { userMobile }] }
+      where: { [Op.or]: duplicateConditions }
     });
     if (existingUser) {
-      return res.status(409).json({ message: 'Username, email, or mobile already in use.' });
+      let message = 'Username or email already in use.';
+      if (finalUserMobile && existingUser.userMobile === finalUserMobile) {
+        message = 'Username, email, or mobile already in use.';
+      }
+      return res.status(409).json({ message });
     }
     
    
@@ -209,7 +232,7 @@ export const addSubUser = async (req, res) => {
       userFullname,
       userName,
       userEmail,
-      userMobile,
+      userMobile: finalUserMobile,
       userPassword: hashedPassword,
      
 
@@ -220,7 +243,7 @@ export const addSubUser = async (req, res) => {
 
       isVerified: true, 
       userEmailOTPVerified: 'Yes',
-      userMobileOTPVerified: 'Yes',
+      userMobileOTPVerified: finalUserMobile ? 'Yes' : 'Yes', // Always 'Yes' for sub-users
     
 
       planName: owner.planName,
@@ -264,27 +287,31 @@ export const updateSubUser = async (req, res) => {
   }
 };
 
-
+// Soft Delete
 export const deleteSubUser = async (req, res) => {
-    try {
-        const { id } = req.params;        
-        const result = await User.destroy({
-            where: {
-                userID: id,
-                parentUserID: req.user.userID,
-                userType: 'Sub User'
-            }
-        });
+  try {
+    const { id } = req.params;
 
-        if (result === 0) {
-            return res.status(404).json({ message: 'Sub-user not found or you do not have permission to delete them.' });
-        }
+    const result = await User.destroy({
+      where: {
+        userID: id,
+        parentUserID: req.user.userID,
+        userType: "Sub User",
+      },
+     
+    });
 
-        res.status(200).json({ message: 'Sub-user deleted successfully.' });
-    } catch (err) {
-        logger.error('Delete sub-user error:', err);
-        res.status(500).json({ message: 'Error deleting sub-user.' });
+    if (result === 0) {
+      return res.status(404).json({
+        message: "Sub-user not found or you do not have permission to delete them.",
+      });
     }
+
+    res.status(200).json({ message: "Sub-user soft deleted successfully." });
+  } catch (err) {
+    logger.error("Delete sub-user error:", err);
+    res.status(500).json({ message: "Error soft deleting sub-user." });
+  }
 };
 
 
@@ -318,5 +345,161 @@ export const upgradeUser = async (req, res) => {
   } catch (err) {
     logger.error('Upgrade user error:', err);
     res.status(500).json({ message: 'Error upgrading user to multi-user plan.' });
+  }
+};
+
+
+// Block user from Master user to sub user
+export const toggleBlockSubUser = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { id } = req.params;
+    const { action } = req.body;
+
+    if (!["block", "unblock"].includes(action)) {
+      return res.status(400).json({ message: "Invalid action. Use 'block' or 'unblock'." });
+    }
+
+   
+    const subUser = await User.findOne({
+      where: {
+        userID: id,
+        parentUserID: owner.userID,
+        userType: "Sub User",
+      },
+    });
+
+    if (!subUser) {
+      return res.status(404).json({ message: "Sub-user not found or unauthorized." });
+    }
+
+  
+    subUser.isBlocked = action === "block";
+    await subUser.save();
+
+    res.status(200).json({
+      message: `Sub-user ${action === "block" ? "blocked" : "unblocked"} successfully.`,
+      user: {
+        userID: subUser.userID,
+        userFullname: subUser.userFullname,
+        userEmail: subUser.userEmail,
+        userMobile: subUser.userMobile,
+        isBlocked: subUser.isBlocked,
+      },
+    });
+  } catch (err) {
+    logger.error(`Block/unblock sub-user error by owner ${req.user.userID}:`, err);
+    res.status(500).json({ message: "Failed to update sub-user block status." });
+  }
+};
+
+// Exists User Making Sub-User
+
+export const addExistingSubUser = async (req, res) => {
+  try {
+    const owner = req.user;
+    const { userEmail } = req.body;
+
+    if (!userEmail) return res.status(400).json({ message: "userEmail is required." });
+
+    const subUser = await User.findOne({ where: { userEmail } });
+    if (!subUser) return res.status(404).json({ message: "User with this email not found." });
+
+
+
+    if (subUser.userID === owner.userID)
+      return res.status(400).json({ message: "Cannot assign yourself." });
+    if (subUser.userType === "Sub User")
+      return res.status(400).json({ message: "User is already a Sub User." });
+    if (subUser.userType !== "Single User")
+      return res.status(400).json({ message: "Only Single Users can be converted." });
+
+   
+    await sendSubUserConfirmationEmail(subUser, owner);
+
+    return res.status(200).json({ message: "Confirmation email sent to existing user." });
+
+  } catch (err) {
+    logger.error("Add existing sub-user error:", err);
+    return res.status(500).json({ message: "Error sending confirmation email." });
+  }
+};
+
+export const confirmSubUser = async (req, res) => {
+  try {
+    const { token, action } = req.body;
+
+    if (!token || !action) {
+      return res.status(400).json({ message: 'token and action are required.' });
+    }
+    if (!['accept', 'cancel'].includes(action)) {
+      return res.status(400).json({ message: 'Invalid action.' });
+    }
+
+   
+    const decoded = verifySubUserToken(token);
+    if (!decoded) {
+      return res.status(400).json({ message: 'Invalid or expired token.' });
+    }
+
+    const { userID, ownerID } = decoded;
+
+    const subUser = await User.findByPk(userID);
+    const owner = await User.findByPk(ownerID);
+
+    if (!subUser || !owner) {
+      return res.status(404).json({ message: 'User or Owner not found.' });
+    }
+
+    if (subUser.userID === owner.userID) {
+      return res.status(400).json({ message: 'Cannot assign yourself as sub-user.' });
+    }
+
+    if (subUser.userType === 'Sub User') {
+      return res.status(400).json({ message: 'User is already a Sub User.' });
+    }
+
+    if (subUser.userType !== 'Single User') {
+      return res.status(400).json({ message: 'Only Single Users can be converted to Sub Users.' });
+    }
+
+    const currentSubUsers = await User.count({
+      where: { parentUserID: owner.userID },
+    });
+
+    if (action === 'accept' && currentSubUsers >= owner.maxSubUser) {
+      return res.status(400).json({ message: 'Owner has reached maximum sub-user limit.' });
+    }
+
+    if (!owner.cashfreeSubscriptionID || new Date(owner.subscriptionExpiryDate) < new Date()) {
+      return res.status(400).json({ message: 'Owner must have an active subscription to add sub-users.' });
+    }
+
+    if (action === 'accept') {
+      subUser.userType = 'Sub User';
+      subUser.parentUserID = owner.userID;
+      subUser.maxSubUser = 0;
+
+      await subUser.save();
+
+      logger.info(`User ${userID} successfully converted to Sub User under owner ${ownerID}`);
+
+      return res.status(200).json({
+        message: 'User successfully converted to Sub User.',
+        user: {
+          userID: subUser.userID,
+          userFullname: subUser.userFullname,
+          userEmail: subUser.userEmail,
+          userType: subUser.userType,
+          parentUserID: subUser.parentUserID,
+        },
+      });
+    } else {
+      logger.info(`User ${userID} declined Sub User invitation from owner ${ownerID}`);
+      return res.status(200).json({ message: 'User declined Sub User invitation.' });
+    }
+  } catch (err) {
+    logger.error('Confirm sub-user error:', err);
+    return res.status(500).json({ message: 'Error confirming Sub User.' });
   }
 };

@@ -4,7 +4,10 @@ export const createClientSchema = Joi.object({
   userFullname: Joi.string().required(),
   userName: Joi.string().alphanum().min(3).max(30).required(),
   userEmail: Joi.string().email().required(),
-  userMobile: Joi.string().pattern(/^[0-9]{10,15}$/).required(),
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).allow('', null).optional().messages({
+    'string.pattern.base': 'Mobile number must be exactly 10 digits',
+    'string.base': 'Mobile number must be a string',
+  }),
   userPassword: Joi.string().min(6).required(),
   partnerID: Joi.number().integer().optional().allow(null), 
   addressStreet: Joi.string().optional().allow('', null),
@@ -40,7 +43,10 @@ export const createClientSchema = Joi.object({
 export const updateClientSchema = Joi.object({
   userFullname: Joi.string().optional(),
   userName: Joi.string().alphanum().min(3).max(30).optional(),
-  userMobile: Joi.string().pattern(/^[0-9]{10,15}$/).optional(),
+  userMobile: Joi.string().pattern(/^[0-9]{10}$/).allow('', null).optional().messages({
+    'string.pattern.base': 'Mobile number must be exactly 10 digits',
+    'string.base': 'Mobile number must be a string',
+  }),
   addressStreet: Joi.string().optional().allow('', null),
   addressCity: Joi.string().optional().allow('', null),
   addressState: Joi.string().optional().allow('', null),

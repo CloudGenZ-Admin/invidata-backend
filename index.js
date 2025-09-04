@@ -29,6 +29,9 @@ import systemConfigRoutes from "./routes/admin/systemconfig.routes.js"
 import adminPayoutRoutes from './routes/admin/adminpayout.routes.js';
 
 import webhookRoutes from './routes/webhook.routes.js';
+import softwareProductRoutes from './routes/softwareproduct/softwareauth.routes.js'
+
+
 
 const app = express();
 
@@ -114,6 +117,11 @@ app.use('/api/admin', adminPayoutRoutes);
 // API Routes for Software Products
 // API Routes for Authentication
 app.use('/api/Productauth', authRoutes);
+// API Routes for SoftwareProduct
+app.use('/api/software',softwareProductRoutes)
+
+
+
 
 
 app.use((req, res, next) => {

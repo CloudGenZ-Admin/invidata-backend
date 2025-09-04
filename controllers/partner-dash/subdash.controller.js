@@ -124,34 +124,50 @@ export const registerSubDistributor = async (req, res) => {
     if (await Partner.findOne({ where: { userName, email: { [Op.ne]: email } } })) {
       return res.status(409).json({ message: 'Username already exists.' });
     }
-    if (await Partner.findOne({ where: { mobileNumber, email: { [Op.ne]: email } } })) {
-      return res.status(409).json({ message: 'Mobile number already exists.' });
+
+    // Handle optional mobile number with duplicate checking
+    let finalMobileNumber = mobileNumber;
+    let isMobileVerified = true; // Default to true for no mobile
+
+    if (mobileNumber && mobileNumber.trim()) {
+      // Only check for duplicates if mobile number is provided
+      const existingPartner = await Partner.findOne({
+        where: {
+          mobileNumber: mobileNumber.trim(),
+          email: { [Op.ne]: email }
+        }
+      });
+
+      if (existingPartner) {
+        return res.status(409).json({ message: 'Mobile number already exists.' });
+      }
+
+      finalMobileNumber = mobileNumber.trim();
+      isMobileVerified = false; // Set to false when mobile is provided
+    } else {
+      // Clear mobile number if empty string or null is provided
+      finalMobileNumber = null;
+      isMobileVerified = true; // Set to true when no mobile
     }
 
     const hashed = await bcrypt.hash(password, 12);
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
-    // Generate unique referral code for sub-distributor
-    let code;
-    let isCodeUnique = false;
-    while (!isCodeUnique) {
-      code = short().new().slice(0, 8).toUpperCase();
-      const existingPartnerWithCode = await Partner.findOne({ where: { referralCode: code } });
-      if (!existingPartnerWithCode) {
-        isCodeUnique = true;
-      }
-    }
+    // Generate referral code for the sub-distributor
+    const code = short().new().slice(0, 8).toUpperCase();
 
     await invited.update({
       fullName,
       userName,
-      mobileNumber,
+      mobileNumber: finalMobileNumber,
       password: hashed,
       referralCode: code,
       status: "Pending",
       emailOtp: hashedOtp,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      isMobileVerified,
+      referralCode: code,
     });
 
     await sendVerificationEmail(email, otp);

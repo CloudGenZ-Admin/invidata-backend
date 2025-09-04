@@ -12,13 +12,33 @@ export default (sequelize, DataTypes) => {
 
     userEmail: { type: DataTypes.STRING, allowNull: false, unique: true },
 
-    userMobile: { type: DataTypes.STRING, allowNull: false, unique: true },
+    userMobile: {
+      type: DataTypes.STRING,
+      allowNull: true,
+      unique: {
+        name: 'unique_mobile',
+        msg: 'Mobile number already exists'
+      },
+      validate: {
+        isUnique: function (value) {
+         
+          if (value && value.trim()) {
+            return User.findOne({ where: { userMobile: value } })
+              .then(user => {
+                if (user && user.userID !== this.userID) {
+                  throw new Error('Mobile number already exists');
+                }
+              });
+          }
+        }
+      }
+    },
     userPassword: { type: DataTypes.STRING, allowNull: false },
 
 
-  
+
     parentUserID: {
-      type: DataTypes.INTEGER, 
+      type: DataTypes.INTEGER,
       allowNull: true,
       references: {
         model: 'Users',
@@ -31,27 +51,27 @@ export default (sequelize, DataTypes) => {
 
 
     partnerID: {
-      type: DataTypes.INTEGER, 
+      type: DataTypes.INTEGER,
       allowNull: true,
       references: {
-        model: 'partner_partners', 
+        model: 'partner_partners',
         key: 'partnerID'
       },
       onDelete: 'SET NULL'
     },
 
-    
+
     referral: { type: DataTypes.STRING, allowNull: true },
-   
+
     registrationStatus: {
       type: DataTypes.ENUM('Invited', 'Completed'),
       allowNull: false,
-      defaultValue: 'Completed', 
+      defaultValue: 'Completed',
       comment: 'Tracks if the user was pre-registered via partner invitation or fully signed up.'
     },
 
 
-   
+
     cashfreeSubscriptionID: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -73,9 +93,10 @@ export default (sequelize, DataTypes) => {
 
     userType: {
       type: DataTypes.ENUM(
-        'Single User', 
-        'Multiple User', 
-        'Sub User' 
+        'Free User',
+        'Single User',
+        'Multiple User',
+        'Sub User'
       ),
       allowNull: false,
       defaultValue: 'Single User'
@@ -97,7 +118,7 @@ export default (sequelize, DataTypes) => {
       comment: 'Price of the user plan'
     },
 
-  
+
     shareCredit: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -142,31 +163,39 @@ export default (sequelize, DataTypes) => {
     },
 
 
-    
+
     userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' },
     userMobileOTPVerified: { type: DataTypes.STRING, defaultValue: 'No' },
 
 
-    
     otp: { type: DataTypes.STRING },
     otpExpiresAt: { type: DataTypes.DATE },
     isVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
     is2FACompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
 
-   
+
     lastOtpRequestIp: { type: DataTypes.STRING },
     lastOtpRequestUA: { type: DataTypes.STRING },
 
     resetToken: { type: DataTypes.STRING },
     resetTokenExpiresAt: { type: DataTypes.DATE },
 
-    
+
     userEmailOtp: { type: DataTypes.STRING },
     userMobileOtp: { type: DataTypes.STRING },
     userEmailOtpExpiresAt: { type: DataTypes.DATE },
     userMobileOtpExpiresAt: { type: DataTypes.DATE },
 
+
+    isBlocked: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      allowNull: false,
+    }
+
   }, {
+    paranoid: true,  
+    timestamps: true,
     tableName: 'Users'
   });
 
@@ -178,7 +207,7 @@ export default (sequelize, DataTypes) => {
       onDelete: 'CASCADE'
     });
 
-  
+
     User.hasMany(models.User, {
       as: 'TeamUsers',
       foreignKey: 'parentUserID',
@@ -191,7 +220,7 @@ export default (sequelize, DataTypes) => {
       onDelete: 'CASCADE'
     });
 
-  
+
     User.belongsTo(models.Partner, {
       foreignKey: 'partnerID',
       onDelete: 'SET NULL'
@@ -203,12 +232,12 @@ export default (sequelize, DataTypes) => {
     });
   };
 
-   User.associate = (models) => {
-  User.belongsTo(models.Partner, { foreignKey: 'partnerID', onDelete: 'SET NULL', as: 'Partner' });
-  User.hasMany(models.User, { as: 'TeamUsers', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
-  User.belongsTo(models.User, { as: 'ParentUser', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
-  User.hasMany(models.RefreshToken, { foreignKey: 'userId', onDelete: 'CASCADE' });
-};
+  User.associate = (models) => {
+    User.belongsTo(models.Partner, { foreignKey: 'partnerID', onDelete: 'SET NULL', as: 'Partner' });
+    User.hasMany(models.User, { as: 'TeamUsers', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
+    User.belongsTo(models.User, { as: 'ParentUser', foreignKey: 'parentUserID', onDelete: 'CASCADE' });
+    User.hasMany(models.RefreshToken, { foreignKey: 'userId', onDelete: 'CASCADE' });
+  };
 
 
 

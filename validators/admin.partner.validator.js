@@ -60,4 +60,7 @@ export const updatePartnerSchema = Joi.object({
   addressState: Joi.string().optional(),
   addressPincode: Joi.string().optional(),
   tier: Joi.string().valid('Silver', 'Gold', 'Platinum').optional(),
+   subscriptionExpiryDate: Joi.date().allow(null, '').optional().messages({
+    'date.base': 'Subscription expiry date must be a valid date',
+  }),
 }).options({ abortEarly: false });

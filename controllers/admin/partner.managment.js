@@ -62,7 +62,7 @@ export const getAllPartners = async (req, res) => {
                     'partnerEmailOtp', 'partnerMobileOtp',
                     'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt'
                 ]
-
+                
             },
 
             limit: parseInt(limit),
@@ -238,7 +238,7 @@ export const updatePartnerByAdmin = async (req, res) => {
         const {
             fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-            tier,
+            tier,subscriptionExpiryDate,
             ...otherUpdateData
         } = req.body;
 
@@ -325,6 +325,7 @@ export const updatePartnerByAdmin = async (req, res) => {
             addressState,
             addressPincode,
             tier,
+            subscriptionExpiryDate,
             ...otherUpdateData
         }, { transaction: t });
 
@@ -390,7 +391,7 @@ export const updatePartnerByAdmin = async (req, res) => {
     }
 };
 
-// Soft Delete 
+
 export const deletePartnerByAdmin = async (req, res) => {
     const { id } = req.params;
     const t = await db.sequelize.transaction();

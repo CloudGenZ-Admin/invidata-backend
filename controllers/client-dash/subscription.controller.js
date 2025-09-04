@@ -161,6 +161,7 @@ export const purchaseSubscription = async (req, res) => {
     return res.status(500).json({ message: "Failed to create subscription session." });
   }
 };
+
 export const addCredits = async (req, res) => {
   try {
     const { credits, amount } = req.body;
@@ -506,7 +507,9 @@ export const handleCreditReturn = async (req, res) => {
         const eventData = rawData.data;
         const transaction = await db.sequelize.transaction();
         try {
-          const link_id = eventData.order.order_tags.link_id;
+          const orderTags = eventData?.order?.order_tags || {};
+          const link_id = orderTags.link_id || eventData.order.order_id;
+
           if (!link_id) {
             sem.leave();
             return res
@@ -514,7 +517,6 @@ export const handleCreditReturn = async (req, res) => {
               .json({ message: "Missing link_id in return URL." });
           }
 
-          // Check if this transaction was already processed with row-level locking
           const existingTransaction = await PaymentTransaction.findOne({
             where: {
               subscriptionID: link_id,
@@ -531,14 +533,14 @@ export const handleCreditReturn = async (req, res) => {
               .status(200)
               .json({ message: "Transaction already processed." });
           }
+
           if (eventData.payment.payment_status !== "SUCCESS") {
             await transaction.commit();
             sem.leave();
             return res.status(400).json({ message: "Payment not successful." });
           }
-          const creditsCount = parseInt(
-            eventData.order.order_tags.creditsCount
-          );
+
+          const creditsCount = parseInt(orderTags.creditsCount || 0);
 
           const user = await User.findOne({
             where: { userEmail: eventData.customer_details.customer_email },
@@ -551,37 +553,48 @@ export const handleCreditReturn = async (req, res) => {
             return res.status(404).json({ message: "User not found." });
           }
 
-          //  Split amount into base + GST
           const totalAmount = parseFloat(eventData.payment.payment_amount);
           const baseAmount = +(totalAmount / 1.18).toFixed(2);
           const gstAmount = +(totalAmount - baseAmount).toFixed(2);
+          const gstType = user.addressState === "Karnataka" ? "CGST+SGST" : "IGST";
 
           logger.info("4.Current user credits", {
             userId: user.userID,
-            shreCredit: user.shareCredit,
+            shareCredit: user.shareCredit,
             creditsCount,
           });
-          // Update user credits within transaction
+
           await user.update(
             { shareCredit: user.shareCredit + creditsCount },
             { transaction }
           );
-          // Create payment transaction record
+
+          const notes = {
+            purchaseType: "credits",
+            creditsCount,
+            baseAmount,
+            gstAmount,
+            totalAmount,
+            gstType,
+          };
+
           await PaymentTransaction.create(
             {
               userID: user.userID,
               partnerID: user.partnerID || null,
-              subscriptionID: link_id, // Use link_id as unique identifier
+              subscriptionID: link_id,
               amount: baseAmount,
               gstAmount,
               totalAmount,
+              gstType,
               status: "SUCCESS",
               paymentType: "CREDITS",
               paymentDate: new Date(),
+              notes,
             },
             { transaction }
           );
-          // Commit the transaction
+
           await transaction.commit();
 
           logger.info(

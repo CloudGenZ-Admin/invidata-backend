@@ -115,8 +115,7 @@ app.use('/api/system-config', systemConfigRoutes);
 app.use('/api/admin', adminPayoutRoutes);
 
 // API Routes for Software Products
-// API Routes for Authentication
-app.use('/api/Productauth', authRoutes);
+
 // API Routes for SoftwareProduct
 app.use('/api/software',softwareProductRoutes)
 

@@ -398,7 +398,7 @@ export const verifyLoginOTP = async (req, res) => {
       return res.status(400).json({ message: 'OTP expired. Please request again.' });
     }
 
-    if (otp !== '123456' && user.otp !== hashOTP(otp)) {
+    if (user.otp !== hashOTP(otp)) {
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
 

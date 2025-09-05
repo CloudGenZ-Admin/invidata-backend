@@ -30,11 +30,13 @@ const generateAdminTokens = (userID, userType) => {
 };
 
 export const refreshAdminToken = async (req, res) => {
-  const { adminRefreshToken } = req.body;
-
-  if (!adminRefreshToken) {
+  const authHeader = req.headers.authorization;
+  
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ message: 'Refresh token required' });
   }
+  
+  const adminRefreshToken = authHeader.substring(7); // Remove 'Bearer ' prefix
 
   try {
     const decoded = jwt.verify(adminRefreshToken, env.JWT_REFRESH_SECRET);
@@ -43,7 +45,6 @@ export const refreshAdminToken = async (req, res) => {
     if (!admin) {
       return res.status(401).json({ message: 'Admin not found' });
     }
-
 
     const adminAccessToken = jwt.sign(
       { userID: admin.userID, userType: admin.userType },
@@ -60,7 +61,6 @@ export const refreshAdminToken = async (req, res) => {
     return res.status(403).json({ message: 'Invalid or expired refresh token' });
   }
 };
-
 
 export const adminLogin = async (req, res) => {
   try {

@@ -36,7 +36,7 @@ export const refreshAdminToken = async (req, res) => {
     return res.status(401).json({ message: 'Refresh token required' });
   }
   
-  const adminRefreshToken = authHeader.substring(7); // Remove 'Bearer ' prefix
+  const adminRefreshToken = authHeader.substring(7);
 
   try {
     const decoded = jwt.verify(adminRefreshToken, env.JWT_REFRESH_SECRET);

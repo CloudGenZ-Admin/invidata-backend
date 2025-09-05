@@ -11,7 +11,7 @@ const BONUS_THRESHOLDS = {
   Platinum: { 500000: 100000, 1000000: 200000, 2500000: 300000, 5000000: 500000 }
 };
 
-const checkAndApplyBonus = async (partner, paymentAmount) => {
+export const checkAndApplyBonus = async (partner, paymentAmount) => {
   if (!partner.tier || !BONUS_THRESHOLDS[partner.tier]) return [];
 
   const tierThresholds = BONUS_THRESHOLDS[partner.tier];

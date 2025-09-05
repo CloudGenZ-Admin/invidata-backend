@@ -3,6 +3,9 @@ import jwt from 'jsonwebtoken';
 import env from '../../config/env.js';
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js'
+import {isPartnerSubscriptionActive,} from '../../utils/commissionCalculator.js';
+import {checkAndApplyBonus} from '../../controllers/partner-dash/commission.controller.js';
+
 
 import { Op } from 'sequelize';
 
@@ -308,6 +311,10 @@ export const getAdminDashboardStats = async (req, res) => {
     const partners = await Partner.findAll({
       include: [{ model: Partner, as: 'SubDistributors' }]
     });
+    const [totalPartners, totalClients] = await Promise.all([
+      Partner.count(),
+      User.count(),
+    ]);
 
    
     const allPartnerIDs = [];
@@ -390,6 +397,8 @@ export const getAdminDashboardStats = async (req, res) => {
       data: {
         totalRevenue,
         totalCommissionPaid,
+        totalPartners,
+        totalClients,
         partnerStats: partnerStats.filter(Boolean) // remove nulls
       }
     });

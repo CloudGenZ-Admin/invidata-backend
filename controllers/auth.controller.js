@@ -617,7 +617,6 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
 
 
 
-
 export const registerWithReferral = async (req, res) => {
   try {
     const {

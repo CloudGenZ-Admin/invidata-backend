@@ -36,7 +36,6 @@ export const sendEmailUsingTemplate = async (to, templateId, params = {}) => {
 };
 
 
-
 // 1️ Email Verification (OTP)
 export const sendVerificationEmail = async (email, otp, userName) => {
   await sendEmailUsingTemplate(email, 1, { userName, otp, expiryTime: '10 minutes' });
@@ -87,17 +86,15 @@ export const sendClientAssignedToPartnerEmail = async (clientEmail, clientName, 
   await sendEmailUsingTemplate(clientEmail, 9, { partnerName, clientName, loginUrl: `${env.FRONTEND_URL}/signin` });
 };
 
-// 10 Client Created by Admin
+//  Client Created by Admin
 export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => {
   await sendEmailUsingTemplate(clientEmail, 10, { clientName, loginUrl: `${env.FRONTEND_URL}/signin` });
 };
 
-
+// Sub-User Confirmation
 export const sendSubUserConfirmationEmail = async (subUser, owner) => {
   const token = generateSubUserToken(subUser, owner);
   const confirmUrl = `${env.FRONTEND_URL}/subuser/confirm?token=${token}`;
-
- 
   await sendEmailUsingTemplate(subUser.userEmail, 1, {
     subUserName: subUser.userFullname,
     ownerName: owner.userFullname,
@@ -105,3 +102,9 @@ export const sendSubUserConfirmationEmail = async (subUser, owner) => {
     cancelUrl: `${confirmUrl}&action=cancel`,
   });
 };
+
+
+
+
+export const sendPartnerStatusEmail = sendPartnerStatusApprovedEmail;
+export const sendPartnerCreatedByAdminEmailAlias = sendPartnerCreatedByAdminEmail; // optional alias if needed

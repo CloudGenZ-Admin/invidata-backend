@@ -14,7 +14,8 @@ export default (sequelize) => {
         'Partner',
         'Coupon',
         'SystemConfiguration',
-        'Admin'
+        'Admin',
+        'Commission'
       ),
       allowNull: false,
       unique: true

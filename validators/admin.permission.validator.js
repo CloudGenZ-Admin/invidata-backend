@@ -10,7 +10,8 @@ export const createOrUpdatePermissionSchema = Joi.object({
           'Partner', 
           'Coupon', 
           'SystemConfiguration', 
-          'Admin'
+          'Admin',
+          'Commission'
         ).required(),
         canCreate: Joi.boolean().default(false),
         canUpdate: Joi.boolean().default(false),

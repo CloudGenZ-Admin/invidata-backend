@@ -30,6 +30,10 @@ export const verifyToken = async (req, res, next) => {
       }
     });
 
+    if (user.passwordChangedAt && decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()) {
+      return res.status(401).json({ message: 'Password changed. Please login again.' });
+    }
+
     if (!user) {
       logger.warn(`User not found with ID: ${decoded.userID}`);
       return res.status(403).json({ message: 'Invalid token' });
@@ -37,7 +41,7 @@ export const verifyToken = async (req, res, next) => {
 
     req.user = user;
     return next();
-    
+
   } catch (err) {
     logger.error(`User token verification failed: ${err.message}`);
 
@@ -68,7 +72,7 @@ export const protectPartner = async (req, res, next) => {
   try {
     const decoded = decodeAuthToken(req.headers.authorization);
 
-   
+
     if (!decoded?.partnerID) {
       return res.status(403).json({ message: 'Invalid token' });
     }
@@ -81,6 +85,9 @@ export const protectPartner = async (req, res, next) => {
       return res.status(403).json({ message: 'Invalid token' });
     }
 
+    if (partner.passwordChangedAt && decoded.pwdChangedAt < partner.passwordChangedAt.getTime()) {
+      return res.status(401).json({ message: 'Token expired due to password change.' });
+    }
     req.partner = partner;
     return next();
   } catch (err) {

@@ -21,7 +21,7 @@ export default (sequelize, DataTypes) => {
       },
       validate: {
         isUnique: function (value) {
-         
+
           if (value && value.trim()) {
             return User.findOne({ where: { userMobile: value } })
               .then(user => {
@@ -85,7 +85,7 @@ export default (sequelize, DataTypes) => {
       comment: 'Subscription expiry date from Cashfree'
     },
 
-     subscriptionStatus: {
+    subscriptionStatus: {
       type: DataTypes.ENUM('NotSubscribed', 'Active', 'Failed', 'Cancelled'),
       defaultValue: 'NotSubscribed',
       allowNull: false,
@@ -101,8 +101,8 @@ export default (sequelize, DataTypes) => {
       allowNull: false,
       defaultValue: 'Single User'
     },
-     
-     userSubscribedManager: { type: DataTypes.BOOLEAN, defaultValue: false },
+
+    userSubscribedManager: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     planName: {
       type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),
@@ -191,10 +191,18 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
       allowNull: false,
+    },
+
+    passwordChangedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Tracks when user last changed password'
     }
 
+
+
   }, {
-    paranoid: true,  
+    paranoid: true,
     timestamps: true,
     tableName: 'Users'
   });

@@ -11,7 +11,10 @@ const AdminPermission = db.AdminPermission;
 const DiscountCoupon = db.DiscountCoupon;
 const Partner = db.Partner;
 const User = db.User;
-const Invoice = db.Invoice;           
+const Invoice = db.Invoice;
+
+const { Commission } = db;
+
 
 const generateAdminTokens = (userID, userType) => {
   const adminAccessToken = jwt.sign(
@@ -31,11 +34,11 @@ const generateAdminTokens = (userID, userType) => {
 
 export const refreshAdminToken = async (req, res) => {
   const authHeader = req.headers.authorization;
-  
+
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ message: 'Refresh token required' });
   }
-  
+
   const adminRefreshToken = authHeader.substring(7);
 
   try {
@@ -299,51 +302,118 @@ export const getAllPermissions = async (req, res) => {
 };
 
 // Admin Dashboard
-  //  here in this controller 
+//  here in this controller 
 export const getAdminDashboardStats = async (req, res) => {
   try {
-    const [totalPartners, totalClients] = await Promise.all([
-      Partner.count(),
-      User.count(),
-    ]);
-
-   
-    const invoices = await Invoice.findAll({
-      attributes: ["amount", "invoiceType"],
-      raw: true,
+    const partners = await Partner.findAll({
+      include: [
+        {
+          model: User,
+          as: 'Clients',
+          attributes: ['userID', 'userFullname', 'userEmail']
+        },
+        {
+          model: Partner,
+          as: 'SubPartners',
+          include: [
+            {
+              model: User,
+              as: 'Clients',
+              attributes: ['userID', 'userFullname', 'userEmail']
+            }
+          ]
+        }
+      ]
     });
 
     let totalRevenue = 0;
     let totalCommission = 0;
 
-   
-    const COMMISSION_RATES = {
-      FirstInvoice: 0.10,
-      Renewal: 0.05,      
-    };
+    const partnerStats = [];
 
-    invoices.forEach((invoice) => {
-      totalRevenue += parseFloat(invoice.amount || 0);
+    for (const partner of partners) {
+      if (!isPartnerSubscriptionActive(partner)) continue;
 
-      const rate = COMMISSION_RATES[invoice.invoiceType] || 0;
-      totalCommission += parseFloat(invoice.amount || 0) * rate;
-    });
+      let partnerRevenue = 0;
+      let partnerCommission = 0;
+
+     
+      const partnerInvoices = await Invoice.findAll({
+        where: { partnerID: partner.partnerID },
+        attributes: ['amount', 'invoiceType'],
+        raw: true
+      });
+
+      for (const invoice of partnerInvoices) {
+        const amount = parseFloat(invoice.amount || 0);
+        partnerRevenue += amount;
+
+        const commissionRate = invoice.invoiceType === 'FirstInvoice' ? 0.1 : invoice.invoiceType === 'Renewal' ? 0.05 : 0;
+        partnerCommission += amount * commissionRate;
+      }
+
+     
+      const bonusCommissions = await checkAndApplyBonus(partner, partnerRevenue);
+      for (const bonus of bonusCommissions) {
+        partnerCommission += parseFloat(bonus.amount || 0);
+      }
+
+      
+      let subPartnerRevenue = 0;
+      let subPartnerCommission = 0;
+      for (const sub of partner.SubPartners || []) {
+        if (!isPartnerSubscriptionActive(sub)) continue;
+
+        const subInvoices = await Invoice.findAll({
+          where: { partnerID: sub.partnerID },
+          attributes: ['amount', 'invoiceType'],
+          raw: true
+        });
+
+        for (const invoice of subInvoices) {
+          const amount = parseFloat(invoice.amount || 0);
+          subPartnerRevenue += amount;
+
+          const commissionRate = invoice.invoiceType === 'FirstInvoice' ? 0.1 : invoice.invoiceType === 'Renewal' ? 0.05 : 0;
+          subPartnerCommission += amount * commissionRate;
+        }
+
+        const subBonusCommissions = await checkAndApplyBonus(sub, subPartnerRevenue);
+        for (const bonus of subBonusCommissions) {
+          subPartnerCommission += parseFloat(bonus.amount || 0);
+        }
+      }
+
+      const partnerTotalRevenue = partnerRevenue + subPartnerRevenue;
+      const partnerTotalCommission = partnerCommission + subPartnerCommission;
+
+      totalRevenue += partnerTotalRevenue;
+      totalCommission += partnerTotalCommission;
+
+      partnerStats.push({
+        partnerID: partner.partnerID,
+        name: partner.partnerName || partner.userFullname,
+        revenue: partnerTotalRevenue.toFixed(2),
+        commission: partnerTotalCommission.toFixed(2)
+      });
+    }
 
     res.status(200).json({
       success: true,
-      message: "Dashboard statistics fetched successfully.",
+      message: "Dashboard statistics fetched successfully",
       data: {
-        totalPartners,
-        totalClients,
         totalRevenue: totalRevenue.toFixed(2),
         totalCommissionPaid: totalCommission.toFixed(2),
-      },
+        partnerStats
+      }
     });
+
   } catch (error) {
-    console.error("Error fetching admin dashboard stats:", error);
+    logger.error('Error fetching admin dashboard stats:', error);
     res.status(500).json({
       success: false,
-      message: "An error occurred while fetching dashboard statistics.",
+      message: 'Error fetching dashboard stats',
+      error: error.message
     });
   }
 };

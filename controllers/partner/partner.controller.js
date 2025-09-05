@@ -32,6 +32,7 @@ const generateAccessToken = (partner) => {
       email: partner.email,
       emailVerified: partner.isEmailVerified,
       mobileVerified: partner.isMobileVerified,
+       pwdChangedAt: partner.passwordChangedAt?.getTime() || null,
     },
     env.JWT_SECRET,
     { expiresIn: '7d' }
@@ -889,8 +890,13 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partnerEmailOtp: null,
       partnerMobileOtp: null,
       partnerEmailOtpExpiresAt: null,
-      partnerMobileOtpExpiresAt: null
+      partnerMobileOtpExpiresAt: null,
+
+       passwordChangedAt: new Date()
     });
+
+    await PartnerRefreshToken.destroy({ where: { partnerId: partner.partnerID } });
+
 
     return res.status(200).json({ message: 'Password reset successful.' });
   } catch (err) {

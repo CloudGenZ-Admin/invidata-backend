@@ -98,7 +98,7 @@ export default (sequelize) => {
       comment: 'Tier of the partner (Silver, Gold, Platinum)'
     },
 
-     cumulativeSales: {
+    cumulativeSales: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
       defaultValue: 0
@@ -132,7 +132,7 @@ export default (sequelize) => {
     },
 
     subscriptionID: {
-      type:DataTypes.STRING,
+      type: DataTypes.STRING,
       comment: 'Subscription ID from Cashfree'
     },
 
@@ -194,21 +194,28 @@ export default (sequelize) => {
       type: DataTypes.STRING(10),
       allowNull: true,
       unique: true,
-     
+
     },
 
     isBlocked: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
       allowNull: false,
+
+    },
+
+    passwordChangedAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
      
     }
+
 
 
   }, {
     tableName: 'partner_partners',
     timestamps: true,
-     paranoid: true,  
+    paranoid: true,
   });
 
   Partner.associate = (models) => {

@@ -411,7 +411,6 @@ export const verifyLoginOTP = async (req, res) => {
 };
 
 
-
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
@@ -427,18 +426,18 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-   
+    
     if (new Date() > record.expiresAt) {
       await record.destroy();
       return res.status(403).json({ message: 'Refresh token expired.' });
     }
 
-  
+   
     let decoded;
     try {
       decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
     } catch (e) {
-      await record.destroy(); 
+      await record.destroy();
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
@@ -450,9 +449,16 @@ export const refresh = async (req, res) => {
     }
 
    
-    await record.destroy();
+    const passwordChangedAt = user.updatedAt;
+    if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {
+      await RefreshToken.destroy({ where: { userId: user.userID } });
+      return res.status(403).json({ message: 'Password changed. Please login again.' });
+    }
 
    
+    await record.destroy();
+
+    
     const newAccessToken = jwt.sign(
       {
         userID: user.userID,
@@ -462,7 +468,7 @@ export const refresh = async (req, res) => {
         mobileVerified: user.userMobileOTPVerified,
       },
       env.JWT_SECRET,
-      { expiresIn: '7d' } 
+      { expiresIn: '7d' }
     );
 
     const newRefreshToken = jwt.sign({ userID: user.userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
@@ -472,7 +478,6 @@ export const refresh = async (req, res) => {
     return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
   } catch (err) {
     logger.error('Refresh token error:', err);
-    
     return res.status(403).json({ message: 'Invalid refresh token.' });
   }
 };
@@ -577,11 +582,14 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await user.update({
       userPassword: hashedPassword,
+      passwordChangedAt: new Date(),
       userEmailOtp: null,
       userMobileOtp: null,
       userEmailOtpExpiresAt: null,
       userMobileOtpExpiresAt: null
     });
+     
+     await RefreshToken.destroy({ where: { userId: user.userID } });
 
     return res.status(200).json({ message: 'Password reset successful.' });
   } catch (err) {

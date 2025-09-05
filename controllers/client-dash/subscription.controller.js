@@ -109,7 +109,7 @@ export const purchaseSubscription = async (req, res) => {
       customer_details: {
         customer_id: String(user.userID),
         customer_email: user.userEmail,
-        customer_phone: user.userMobile,
+        customer_phone: user.userMobile || '1111111111',
         customer_name: user.userFullname || user.userName || "INVI User",
       },
       plan_details: {
@@ -128,7 +128,7 @@ export const purchaseSubscription = async (req, res) => {
         authorization_amount_refund: false,
       },
       subscription_meta: {
-        return_url: `${process.env.FRONTEND_URL}/client/dashboard/subscription`,
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
       },
       subscription_first_charge_time: new Date(
         new Date().setFullYear(new Date().getFullYear() + 1)

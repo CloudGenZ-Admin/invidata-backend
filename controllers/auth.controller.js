@@ -150,9 +150,6 @@ export const verifyEmailOTP = async (req, res) => {
       });
     }
 
-
-
-
     else {
       // No mobile number, complete verification and return tokens
       await user.update({ isVerified: true });
@@ -314,10 +311,13 @@ export const resendMobileOTP = async (req, res) => {
 
     const otp = generateOTP();
     await user.update({
-      otp: hashOTP(otp),
-      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      userMobileOtp: hashOTP(otp),
+      userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 min expiry
     });
+
     await sendOTPSMS(user.userMobile, otp);
+    logger.info(`Resent Mobile OTP for ${user.userMobile}: ${otp}`);
+
     return res.status(200).json({ message: 'Mobile OTP resent.' });
   } catch (err) {
     logger.error('Resend Mobile OTP error:', err);

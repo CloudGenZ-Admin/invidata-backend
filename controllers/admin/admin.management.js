@@ -301,8 +301,7 @@ export const getAllPermissions = async (req, res) => {
   }
 };
 
-// Admin Dashboard
-//  here in this controller 
+
 export const getAdminDashboardStats = async (req, res) => {
   try {
     const partners = await Partner.findAll({

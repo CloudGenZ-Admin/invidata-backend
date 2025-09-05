@@ -304,106 +304,93 @@ export const getAllPermissions = async (req, res) => {
 
 export const getAdminDashboardStats = async (req, res) => {
   try {
+   
     const partners = await Partner.findAll({
-      include: [
-        {
-          model: User,
-          as: 'Clients',
-          attributes: ['userID', 'userFullname', 'userEmail']
-        },
-        {
-          model: Partner,
-          as: 'SubPartners',
-          include: [
-            {
-              model: User,
-              as: 'Clients',
-              attributes: ['userID', 'userFullname', 'userEmail']
-            }
-          ]
-        }
-      ]
+      include: [{ model: Partner, as: 'SubDistributors' }]
+    });
+
+   
+    const allPartnerIDs = [];
+    partners.forEach(p => {
+      allPartnerIDs.push(p.partnerID);
+      (p.SubDistributors || []).forEach(sub => allPartnerIDs.push(sub.partnerID));
+    });
+
+  
+    const allCommissions = await Commission.findAll({
+      where: { partnerID: allPartnerIDs },
+      raw: true
+    });
+
+    
+    const commissionsByPartner = {};
+    allCommissions.forEach(c => {
+      if (!commissionsByPartner[c.partnerID]) commissionsByPartner[c.partnerID] = [];
+      commissionsByPartner[c.partnerID].push(c);
     });
 
     let totalRevenue = 0;
-    let totalCommission = 0;
+    let totalCommissionPaid = 0;
 
-    const partnerStats = [];
+    const partnerStats = await Promise.all(
+      partners.map(async (partner) => {
+        if (!isPartnerSubscriptionActive(partner)) return null;
 
-    for (const partner of partners) {
-      if (!isPartnerSubscriptionActive(partner)) continue;
+        
+        const calcStats = async (p) => {
+          const partnerComms = commissionsByPartner[p.partnerID] || [];
+          let revenue = 0;
+          let commission = 0;
 
-      let partnerRevenue = 0;
-      let partnerCommission = 0;
+          partnerComms.forEach(c => {
+            const amt = parseFloat(c.amount || 0);
+            revenue += c.invoiceType !== 'Bonus' ? amt : 0;
+            commission += amt;
+          });
 
-     
-      const partnerInvoices = await Invoice.findAll({
-        where: { partnerID: partner.partnerID },
-        attributes: ['amount', 'invoiceType'],
-        raw: true
-      });
+          
+          const bonusComms = await checkAndApplyBonus(p, revenue);
+          bonusComms.forEach(b => {
+            commission += parseFloat(b.amount || 0);
+          });
 
-      for (const invoice of partnerInvoices) {
-        const amount = parseFloat(invoice.amount || 0);
-        partnerRevenue += amount;
+          return { revenue, commission };
+        };
 
-        const commissionRate = invoice.invoiceType === 'FirstInvoice' ? 0.1 : invoice.invoiceType === 'Renewal' ? 0.05 : 0;
-        partnerCommission += amount * commissionRate;
-      }
+        const mainStats = await calcStats(partner);
 
-     
-      const bonusCommissions = await checkAndApplyBonus(partner, partnerRevenue);
-      for (const bonus of bonusCommissions) {
-        partnerCommission += parseFloat(bonus.amount || 0);
-      }
+        
+        const subStatsArr = await Promise.all(
+          (partner.SubDistributors || []).map(sub => isPartnerSubscriptionActive(sub) ? calcStats(sub) : { revenue: 0, commission: 0 })
+        );
 
-      
-      let subPartnerRevenue = 0;
-      let subPartnerCommission = 0;
-      for (const sub of partner.SubPartners || []) {
-        if (!isPartnerSubscriptionActive(sub)) continue;
+        const subStats = subStatsArr.reduce(
+          (acc, cur) => ({ revenue: acc.revenue + cur.revenue, commission: acc.commission + cur.commission }),
+          { revenue: 0, commission: 0 }
+        );
 
-        const subInvoices = await Invoice.findAll({
-          where: { partnerID: sub.partnerID },
-          attributes: ['amount', 'invoiceType'],
-          raw: true
-        });
+        const partnerRevenue = mainStats.revenue + subStats.revenue;
+        const partnerCommission = mainStats.commission + subStats.commission;
 
-        for (const invoice of subInvoices) {
-          const amount = parseFloat(invoice.amount || 0);
-          subPartnerRevenue += amount;
+        totalRevenue += partnerRevenue;
+        totalCommissionPaid += partnerCommission;
 
-          const commissionRate = invoice.invoiceType === 'FirstInvoice' ? 0.1 : invoice.invoiceType === 'Renewal' ? 0.05 : 0;
-          subPartnerCommission += amount * commissionRate;
-        }
-
-        const subBonusCommissions = await checkAndApplyBonus(sub, subPartnerRevenue);
-        for (const bonus of subBonusCommissions) {
-          subPartnerCommission += parseFloat(bonus.amount || 0);
-        }
-      }
-
-      const partnerTotalRevenue = partnerRevenue + subPartnerRevenue;
-      const partnerTotalCommission = partnerCommission + subPartnerCommission;
-
-      totalRevenue += partnerTotalRevenue;
-      totalCommission += partnerTotalCommission;
-
-      partnerStats.push({
-        partnerID: partner.partnerID,
-        name: partner.partnerName || partner.userFullname,
-        revenue: partnerTotalRevenue.toFixed(2),
-        commission: partnerTotalCommission.toFixed(2)
-      });
-    }
+        return {
+          partnerID: partner.partnerID,
+          name: partner.partnerName || partner.fullName,
+          revenue: partnerRevenue,
+          commission: partnerCommission
+        };
+      })
+    );
 
     res.status(200).json({
       success: true,
-      message: "Dashboard statistics fetched successfully",
+      message: 'Dashboard statistics fetched successfully',
       data: {
-        totalRevenue: totalRevenue.toFixed(2),
-        totalCommissionPaid: totalCommission.toFixed(2),
-        partnerStats
+        totalRevenue,
+        totalCommissionPaid,
+        partnerStats: partnerStats.filter(Boolean) // remove nulls
       }
     });
 
@@ -416,6 +403,8 @@ export const getAdminDashboardStats = async (req, res) => {
     });
   }
 };
+
+
 
 // Coupon Management
 export const createCoupon = async (req, res) => {

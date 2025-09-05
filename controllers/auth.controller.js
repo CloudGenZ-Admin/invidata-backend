@@ -617,33 +617,69 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
 
 
 
+import Joi from 'joi';
+import bcrypt from 'bcrypt';
+import { Op } from 'sequelize';
+import { generateOTP, hashOTP } from '../utils/otp.js';
+import { sendVerificationEmail, sendPartnerReferralSuccessEmail } from '../utils/sendEmail.js';
+import { User, Partner } from '../models/index.js';
+import logger from '../utils/logger.js';
+
+// Validation schema
+export const registerWithReferralSchema = Joi.object({
+  userFullname: Joi.string().min(3).required(),
+  userName: Joi.string().alphanum().min(3).max(30).required(),
+  userEmail: Joi.string().email().required(),
+  userMobile: Joi.string()
+    .pattern(/^[0-9]{10}$/)
+    .optional()
+    .messages({
+      'string.pattern.base': 'Mobile number must be 10 digits.'
+    }),
+  userPassword: Joi.string().min(8).required().messages({
+    'string.min': 'Password must be at least 8 characters long.'
+  }),
+  addressStreet: Joi.string().required(),
+  addressCity: Joi.string().required(),
+  addressState: Joi.string().required(),
+  addressPincode: Joi.string().required(),
+  referral: Joi.string().length(8).alphanum().required().messages({
+    'string.length': 'Referral code must be 8 characters long.',
+    'any.required': 'A valid referral code is required.'
+  })
+});
+
+
 export const registerWithReferral = async (req, res) => {
   try {
-    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
-
+    const {
+      userFullname,
+      userName,
+      userEmail,
+      userMobile,
+      userPassword,
+      addressStreet,
+      addressCity,
+      addressState,
+      addressPincode,
+      referral
+    } = req.body;
 
     if (!referral) {
       return res.status(400).json({ message: 'Referral code is required for this registration.' });
     }
 
-
     const referringPartner = await Partner.findOne({
-      where: {
-        referralCode: referral,
-        status: 'Approved'
-      }
+      where: { referralCode: referral, status: 'Approved' }
     });
 
     if (!referringPartner) {
       return res.status(400).json({ message: 'Invalid or expired referral code.' });
     }
 
-
     const existingUser = await User.findOne({ where: { userEmail } });
 
-
     if (existingUser && existingUser.registrationStatus === 'Invited') {
-
       if (existingUser.partnerID !== referringPartner.partnerID) {
         return res.status(400).json({ message: 'Email mismatch. Please use the original invitation link.' });
       }
@@ -651,7 +687,6 @@ export const registerWithReferral = async (req, res) => {
         return res.status(400).json({ message: 'Referral code mismatch. Please use the original invitation link.' });
       }
     }
-
 
     const invitedUser = await User.findOne({
       where: {
@@ -665,7 +700,6 @@ export const registerWithReferral = async (req, res) => {
       return res.status(400).json({ message: 'This email was invited by a different partner. Please use the correct invitation link.' });
     }
 
-
     const originalInvitation = await User.findOne({
       where: {
         referral: referral,
@@ -673,7 +707,6 @@ export const registerWithReferral = async (req, res) => {
         registrationStatus: 'Invited'
       }
     });
-
 
     logger.info(`Email validation check:`, {
       requestedEmail: userEmail,
@@ -694,17 +727,18 @@ export const registerWithReferral = async (req, res) => {
       });
     }
 
-
     if (existingUser && existingUser.registrationStatus === 'Completed') {
       return res.status(409).json({ message: 'Email already exists and is fully registered.' });
     }
 
-
     if (await User.findOne({ where: { userName, userEmail: { [Op.ne]: userEmail } } })) {
       return res.status(409).json({ message: 'Username already exists.' });
     }
-    if (await User.findOne({ where: { userMobile, userEmail: { [Op.ne]: userEmail } } })) {
-      return res.status(409).json({ message: 'Mobile number already exists.' });
+
+    if (userMobile) {
+      if (await User.findOne({ where: { userMobile, userEmail: { [Op.ne]: userEmail } } })) {
+        return res.status(409).json({ message: 'Mobile number already exists.' });
+      }
     }
 
     const hashed = await bcrypt.hash(userPassword, 12);
@@ -713,58 +747,71 @@ export const registerWithReferral = async (req, res) => {
 
     let finalUser;
 
-
     if (existingUser && existingUser.registrationStatus === 'Invited') {
       logger.info(`Completing registration for invited user: ${userEmail} with partner: ${referringPartner.partnerID}`);
 
-      await existingUser.update({
+      const updateData = {
         userFullname,
         userName,
-        userMobile,
         userPassword: hashed,
-        addressStreet, addressCity, addressState, addressPincode,
-
-
+        addressStreet,
+        addressCity,
+        addressState,
+        addressPincode,
         registrationStatus: 'Completed',
-
-
         otp: hashedOTP,
-        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      });
+        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
+      };
+
+      if (userMobile) updateData.userMobile = userMobile;
+
+      await existingUser.update(updateData);
       finalUser = existingUser;
 
     } else {
-
       logger.info(`Creating new user with referral: ${userEmail} for partner: ${referringPartner.partnerID}`);
 
-      finalUser = await User.create({
-        userFullname, userName, userEmail, userMobile,
+      const createData = {
+        userFullname,
+        userName,
+        userEmail,
         userPassword: hashed,
-        addressStreet, addressCity, addressState, addressPincode,
-        referral: referral,
+        addressStreet,
+        addressCity,
+        addressState,
+        addressPincode,
+        referral,
         partnerID: referringPartner.partnerID,
-        registrationStatus: 'Completed', // Explicitly set
+        registrationStatus: 'Completed',
         userEmailOTPVerified: 'No',
         userMobileOTPVerified: 'No',
         isVerified: false,
         otp: hashedOTP,
-        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      });
-    }
+        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
+      };
 
+      if (userMobile) createData.userMobile = userMobile;
+
+      finalUser = await User.create(createData);
+    }
 
     await sendVerificationEmail(userEmail, otp);
     logger.info(`Signup Email OTP for referred user ${userEmail}: ${otp}`);
 
     const partner = await Partner.findByPk(finalUser.partnerID);
     if (partner) {
-      await sendPartnerReferralSuccessEmail(partner.email, partner.fullName, finalUser.userFullname, finalUser.userEmail);
+      await sendPartnerReferralSuccessEmail(
+        partner.email,
+        partner.fullName,
+        finalUser.userFullname,
+        finalUser.userEmail
+      );
       logger.info(`Notified partner ${partner.email} about referral registration completion for ${finalUser.userEmail}.`);
     }
 
     return res.status(201).json({
       message: 'Registration details received. An OTP has been sent to your email to complete the process.',
-      nextStep: 'EMAIL_VERIFICATION',
+      nextStep: 'EMAIL_VERIFICATION'
     });
 
   } catch (err) {

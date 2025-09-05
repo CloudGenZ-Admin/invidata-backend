@@ -125,12 +125,11 @@ export const registerSubDistributor = async (req, res) => {
       return res.status(409).json({ message: 'Username already exists.' });
     }
 
-    // Handle optional mobile number with duplicate checking
     let finalMobileNumber = mobileNumber;
-    let isMobileVerified = true; // Default to true for no mobile
+    let isMobileVerified = true;
 
     if (mobileNumber && mobileNumber.trim()) {
-      // Only check for duplicates if mobile number is provided
+      
       const existingPartner = await Partner.findOne({
         where: {
           mobileNumber: mobileNumber.trim(),
@@ -143,18 +142,18 @@ export const registerSubDistributor = async (req, res) => {
       }
 
       finalMobileNumber = mobileNumber.trim();
-      isMobileVerified = false; // Set to false when mobile is provided
+      isMobileVerified = false; 
     } else {
-      // Clear mobile number if empty string or null is provided
+     
       finalMobileNumber = null;
-      isMobileVerified = true; // Set to true when no mobile
+      isMobileVerified = true; 
     }
 
     const hashed = await bcrypt.hash(password, 12);
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
-    // Generate referral code for the sub-distributor
+  
     const code = short().new().slice(0, 8).toUpperCase();
 
     await invited.update({
@@ -408,7 +407,7 @@ export const listSubDistributorsWithSales = async (req, res) => {
   try {
     const subDistributors = await Partner.findAll({
       where: { parentPartnerID: parentPartnerId },
-      attributes: ['partnerID', 'userName', 'fullName', 'email', 'tierID', 'status'],
+      attributes: ['partnerID', 'userName', 'fullName', 'email', 'tier', 'status'],
       order: [['createdAt', 'DESC']],
       raw: true
     });

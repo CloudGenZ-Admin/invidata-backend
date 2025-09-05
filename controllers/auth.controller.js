@@ -138,18 +138,18 @@ export const verifyEmailOTP = async (req, res) => {
     if (user.userMobile) {
       const mobOtp = generateOTP();
       await user.update({
-        otp: hashOTP(mobOtp),
-        otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        userMobileOtp: hashOTP(mobOtp),
+        userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
       await sendOTPSMS(user.userMobile, mobOtp);
       logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
-
 
       return res.status(200).json({
         message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
       });
     }
+
 
 
 

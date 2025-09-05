@@ -617,38 +617,6 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
 
 
 
-import Joi from 'joi';
-import bcrypt from 'bcrypt';
-import { Op } from 'sequelize';
-import { generateOTP, hashOTP } from '../utils/otp.js';
-import { sendVerificationEmail, sendPartnerReferralSuccessEmail } from '../utils/sendEmail.js';
-import { User, Partner } from '../models/index.js';
-import logger from '../utils/logger.js';
-
-// Validation schema
-export const registerWithReferralSchema = Joi.object({
-  userFullname: Joi.string().min(3).required(),
-  userName: Joi.string().alphanum().min(3).max(30).required(),
-  userEmail: Joi.string().email().required(),
-  userMobile: Joi.string()
-    .pattern(/^[0-9]{10}$/)
-    .optional()
-    .messages({
-      'string.pattern.base': 'Mobile number must be 10 digits.'
-    }),
-  userPassword: Joi.string().min(8).required().messages({
-    'string.min': 'Password must be at least 8 characters long.'
-  }),
-  addressStreet: Joi.string().required(),
-  addressCity: Joi.string().required(),
-  addressState: Joi.string().required(),
-  addressPincode: Joi.string().required(),
-  referral: Joi.string().length(8).alphanum().required().messages({
-    'string.length': 'Referral code must be 8 characters long.',
-    'any.required': 'A valid referral code is required.'
-  })
-});
-
 
 export const registerWithReferral = async (req, res) => {
   try {

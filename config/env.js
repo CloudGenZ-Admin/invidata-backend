@@ -37,6 +37,9 @@ const envSchema = Joi.object({
   CASHFREE_CLIENT_SECRET: Joi.string().required(),
   CASHFREE_WEBHOOK_SECRET: Joi.string().required(),
 
+  FAST2SMS_API_KEY: Joi.string().required(),
+  FAST2SMS_SENDER_ID: Joi.string().required(),
+
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),
   DB_PASS: Joi.string().required(),

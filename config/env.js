@@ -39,6 +39,7 @@ const envSchema = Joi.object({
 
   FAST2SMS_API_KEY: Joi.string().required(),
   FAST2SMS_SENDER_ID: Joi.string().required(),
+  FAST2SMS_MESSAGE_ID:Joi.string().required(),
 
   DB_HOST: Joi.string().required(),
   DB_USER: Joi.string().required(),

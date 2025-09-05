@@ -32,7 +32,7 @@ const generateAccessToken = (partner) => {
       email: partner.email,
       emailVerified: partner.isEmailVerified,
       mobileVerified: partner.isMobileVerified,
-       pwdChangedAt: partner.passwordChangedAt?.getTime() || null,
+      pwdChangedAt: partner.passwordChangedAt?.getTime() || null,
     },
     env.JWT_SECRET,
     { expiresIn: '7d' }
@@ -62,7 +62,7 @@ export const register = async (req, res) => {
       return res.status(409).json({ message: 'Email already registered.' });
     }
 
-   
+
     if (mobileNumber && await Partner.findOne({ where: { mobileNumber } })) {
       return res.status(409).json({ message: 'Mobile number already registered.' });
     }
@@ -92,7 +92,7 @@ export const register = async (req, res) => {
       password: hashedPassword,
       referralCode: referralCode,
       isEmailVerified: false,
-      isMobileVerified: mobileNumber ? false : true, 
+      isMobileVerified: mobileNumber ? false : true,
       emailOtp: emailOtpHashed,
       mobileOtp: null,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -137,14 +137,14 @@ export const verifyEmailOtp = async (req, res) => {
     await partner.update({ isEmailVerified: true, emailOtp: null });
 
     if (partner.mobileNumber) {
-     
-      const mobileOtpRaw = '123456'
+      const mobileOtpRaw = generateOTP();
       await partner.update({
         mobileOtp: hashOTP(mobileOtpRaw),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
       await sendOTPSMS(partner.mobileNumber, mobileOtpRaw);
       logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
+
 
       return res.status(200).json({
         message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
@@ -188,9 +188,10 @@ export const verifyMobileOtp = async (req, res) => {
     if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
 
 
-    if ((otp !== '123456' && partner.mobileOtp !== hashOTP(otp)) || new Date() > partner.otpExpiresAt) {
+    if (!partner.mobileOtp || partner.mobileOtp !== hashOTP(otp) || new Date() > partner.otpExpiresAt) {
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
+
 
     await partner.update({
       isMobileVerified: true,
@@ -250,7 +251,7 @@ export const resendMobileOtp = async (req, res) => {
     const partner = await Partner.findOne({ where: { mobileNumber } });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
 
-   
+
     if (!partner.mobileNumber) {
       return res.status(400).json({ message: 'This partner account does not have a mobile number.' });
     }
@@ -258,12 +259,14 @@ export const resendMobileOtp = async (req, res) => {
     if (partner.isMobileVerified)
       return res.status(400).json({ message: 'Mobile already verified.' });
 
-    const otp = '123456'
+    const otp = generateOTP();
     await partner.update({
       mobileOtp: hashOTP(otp),
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
     });
     await sendOTPSMS(mobileNumber, otp);
+    logger.info(`Resent Partner Mobile OTP for ${mobileNumber}: ${otp}`);
+
     res.status(200).json({ message: 'New mobile OTP sent.' });
   } catch (err) {
     logger.error('Resend Mobile OTP error:', err);
@@ -312,20 +315,23 @@ export const login = async (req, res) => {
       });
     }
 
-    
+
     if (partner.mobileNumber && partner.isMobileVerified !== true) {
-      const mobOtp = '123456'
+      const mobOtp = generateOTP();
       await partner.update({
         mobileOtp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
       await sendOTPSMS(partner.mobileNumber, mobOtp);
+      logger.info(`Login Partner Mobile OTP for ${partner.mobileNumber}: ${mobOtp}`);
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
         identifier: partner.mobileNumber
       });
     }
+
+
 
     if (partner.isBlocked) {
       return res.status(403).json({ message: "Your account is blocked. Please contact support." });
@@ -367,7 +373,7 @@ export const requestLoginOtp = async (req, res) => {
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
 
- 
+
     if (partner.isBlocked) {
       return res.status(403).json({ message: "Your account is blocked. Please contact support." });
     }
@@ -485,7 +491,7 @@ export const refresh = async (req, res) => {
     try {
       decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
     } catch (e) {
-      await record.destroy().catch(() => {});
+      await record.destroy().catch(() => { });
       if (e.name === 'TokenExpiredError') {
         return res.status(403).json({ message: 'Refresh token expired.' });
       }
@@ -494,11 +500,11 @@ export const refresh = async (req, res) => {
 
     const partner = await Partner.findByPk(decoded.partnerID);
     if (!partner) {
-      await record.destroy().catch(() => {});
+      await record.destroy().catch(() => { });
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-   
+
     await record.destroy();
     const newAccessToken = jwt.sign(
       {
@@ -514,7 +520,7 @@ export const refresh = async (req, res) => {
     const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
     await PartnerRefreshToken.create({ token: newRefreshToken, partnerId: partner.partnerID, expiresAt });
 
-   
+
     return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
   } catch (err) {
     logger.error('Partner refresh error:', err);
@@ -593,7 +599,7 @@ export const completeProfile = async (req, res) => {
         tier,
       } = req.body;
 
-     
+
       const originalMobile = partner.mobileNumber;
       const isMobileAdded = mobileNumber && mobileNumber.trim() && !originalMobile;
 
@@ -621,10 +627,10 @@ export const completeProfile = async (req, res) => {
         status: "Pending",
       };
 
-    
+
       if (mobileNumber && mobileNumber.trim()) {
         updateData.mobileNumber = mobileNumber.trim();
-        updateData.isMobileVerified = false; 
+        updateData.isMobileVerified = false;
         console.log('Adding mobile to updateData:', mobileNumber.trim());
       }
 
@@ -639,7 +645,7 @@ export const completeProfile = async (req, res) => {
       });
 
       if (isMobileAdded) {
-        const mobileOtpRaw = '123456';
+        const mobileOtpRaw = generateOTP();
         await partner.update({
           mobileOtp: hashOTP(mobileOtpRaw),
           otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -647,6 +653,7 @@ export const completeProfile = async (req, res) => {
         await sendOTPSMS(mobileNumber, mobileOtpRaw);
         logger.info(`Signup Partner Mobile OTP for ${mobileNumber}: ${mobileOtpRaw}`);
       }
+
 
       // Update documents
       const panPrev = await db.PartnerDocument.findOne({
@@ -803,14 +810,14 @@ export const requestPartnerResetOtp = async (req, res) => {
     partner.partnerEmailOtp = await hashOTP(emailOtp);
     partner.partnerEmailOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-   
+
     let message = 'OTP sent to your email.';
     if (partner.mobileNumber) {
-      const mobileOtp = '123456';
+      const mobileOtp = generateOTP();
       partner.partnerMobileOtp = await hashOTP(mobileOtp);
       partner.partnerMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
       await sendOTPSMS(partner.mobileNumber, mobileOtp);
-      message = 'OTP sent to email and mobile.';
+      logger.info(`Password Reset OTP sent to mobile: ${partner.mobileNumber}`);
     }
 
     await partner.save();
@@ -856,7 +863,7 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
 
     const now = new Date();
 
-  
+
     const isEmailOtpValid =
       partner.partnerEmailOtp &&
       partner.partnerEmailOtpExpiresAt &&
@@ -867,7 +874,7 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired email OTP.' });
     }
 
-   
+
     if (partner.mobileNumber) {
       if (!mobileOtp) {
         return res.status(400).json({ message: 'Mobile OTP is required for this account.' });
@@ -892,7 +899,7 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partnerEmailOtpExpiresAt: null,
       partnerMobileOtpExpiresAt: null,
 
-       passwordChangedAt: new Date()
+      passwordChangedAt: new Date()
     });
 
     await PartnerRefreshToken.destroy({ where: { partnerId: partner.partnerID } });
@@ -1187,29 +1194,29 @@ export const updatePartnerProfile = async (req, res) => {
       addressPincode
     } = req.body;
 
-   
+
     let finalMobileNumber = mobileNumber;
     if (mobileNumber && mobileNumber.trim()) {
-    
+
       if (mobileNumber.trim() !== partner.mobileNumber) {
         const existingPartner = await Partner.findOne({
-          where: { 
+          where: {
             mobileNumber: mobileNumber.trim(),
             partnerID: { [Op.ne]: partnerId }
           },
           transaction: t
         });
-        
+
         if (existingPartner) {
           await t.rollback();
           return res.status(400).json({ message: 'Mobile number already exists for another partner.' });
         }
       }
-      
-    
+
+
       const isNewMobile = partner.mobileNumber !== mobileNumber.trim();
       finalMobileNumber = mobileNumber.trim();
-      
+
       await partner.update({
         fullName,
         mobileNumber: finalMobileNumber,
@@ -1227,13 +1234,13 @@ export const updatePartnerProfile = async (req, res) => {
         addressPincode,
       }, { transaction: t });
     } else {
-     
+
       finalMobileNumber = null;
-      
+
       await partner.update({
         fullName,
         mobileNumber: finalMobileNumber,
-        isMobileVerified: true, 
+        isMobileVerified: true,
         altEmail,
         whatsappNumber,
         companyName,

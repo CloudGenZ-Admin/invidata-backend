@@ -136,8 +136,7 @@ export const verifyEmailOTP = async (req, res) => {
 
 
     if (user.userMobile) {
-
-      const mobOtp = '123456'
+      const mobOtp = generateOTP();
       await user.update({
         otp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
@@ -145,11 +144,16 @@ export const verifyEmailOTP = async (req, res) => {
       await sendOTPSMS(user.userMobile, mobOtp);
       logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
 
+
       return res.status(200).json({
         message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
       });
-    } else {
+    }
+
+
+
+    else {
       // No mobile number, complete verification and return tokens
       await user.update({ isVerified: true });
 
@@ -169,27 +173,35 @@ export const verifyEmailOTP = async (req, res) => {
   }
 };
 
-
 export const verifyMobileOTP = async (req, res) => {
   try {
     const { identifier, otp } = req.body;
-    if (!identifier || !otp) return res.status(400).json({ message: 'Identifier and OTP required.' });
+    if (!identifier || !otp)
+      return res.status(400).json({ message: 'Identifier and OTP required.' });
 
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
+
+    if (!user.userMobile)
+      return res.status(400).json({ message: 'No mobile number registered for this user.' });
+
     if (user.userMobileOTPVerified === 'Yes')
       return res.status(400).json({ message: 'Mobile already verified.' });
 
+    const now = new Date();
+    if (!user.userMobileOtp || !user.userMobileOtpExpiresAt || now > user.userMobileOtpExpiresAt) {
+      return res.status(400).json({ message: 'OTP expired. Please request a new one.' });
+    }
 
-    if ((otp !== '123456' && user.otp !== hashOTP(otp)) || new Date() > user.otpExpiresAt) {
-      return res.status(400).json({ message: 'Invalid or expired OTP.' });
+    if (user.userMobileOtp !== hashOTP(otp)) {
+      return res.status(400).json({ message: 'Invalid OTP.' });
     }
 
     await user.update({
       userMobileOTPVerified: 'Yes',
       isVerified: true,
-      otp: null,
-      otpExpiresAt: null,
+      userMobileOtp: null,
+      userMobileOtpExpiresAt: null,
     });
 
     const accessToken = generateAccessToken(user);
@@ -205,6 +217,7 @@ export const verifyMobileOTP = async (req, res) => {
     return res.status(500).json({ message: 'Internal server error.' });
   }
 };
+
 
 
 export const login = async (req, res) => {
@@ -235,12 +248,14 @@ export const login = async (req, res) => {
 
     // Only check mobile verification if user has a mobile number
     if (user.userMobile && user.userMobileOTPVerified !== 'Yes') {
-      const mobOtp = '123456'
+      const mobOtp = generateOTP();
       await user.update({
         otp: hashOTP(mobOtp),
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
       });
       await sendOTPSMS(user.userMobile, mobOtp);
+      logger.info(`Login Mobile OTP for ${user.userMobile}: ${mobOtp}`);
+
       return res.status(403).json({
         message: 'Mobile not verified. OTP sent to your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
@@ -420,19 +435,19 @@ export const refresh = async (req, res) => {
 
     const token = authHeader.split(' ')[1];
 
-   
+
     const record = await RefreshToken.findOne({ where: { token } });
     if (!record) {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-    
+
     if (new Date() > record.expiresAt) {
       await record.destroy();
       return res.status(403).json({ message: 'Refresh token expired.' });
     }
 
-   
+
     let decoded;
     try {
       decoded = jwt.verify(token, env.JWT_REFRESH_SECRET);
@@ -441,24 +456,24 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-  
+
     const user = await User.findByPk(decoded.userID);
     if (!user) {
       await record.destroy();
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-   
+
     const passwordChangedAt = user.updatedAt;
     if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {
       await RefreshToken.destroy({ where: { userId: user.userID } });
       return res.status(403).json({ message: 'Password changed. Please login again.' });
     }
 
-   
+
     await record.destroy();
 
-    
+
     const newAccessToken = jwt.sign(
       {
         userID: user.userID,
@@ -521,12 +536,14 @@ export const requestResetOTP = async (req, res) => {
     let message = 'OTP sent to your email.';
 
     if (user.userMobile) {
-      const mobileOtp = '123456';
+      const mobileOtp = generateOTP();
       updateData.userMobileOtp = hashOTP(mobileOtp);
       updateData.userMobileOtpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
       await sendOTPSMS(user.userMobile, mobileOtp);
+      logger.info(`Password Reset Mobile OTP for ${user.userMobile}: ${mobileOtp}`);
       message = 'OTP sent to email and mobile.';
     }
+
 
     await user.update(updateData);
     await sendVerificationEmail(user.userEmail, emailOtp);
@@ -588,8 +605,8 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
       userEmailOtpExpiresAt: null,
       userMobileOtpExpiresAt: null
     });
-     
-     await RefreshToken.destroy({ where: { userId: user.userID } });
+
+    await RefreshToken.destroy({ where: { userId: user.userID } });
 
     return res.status(200).json({ message: 'Password reset successful.' });
   } catch (err) {

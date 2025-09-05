@@ -158,7 +158,7 @@ const startServer = async () => {
     await db.sequelize.authenticate();
     logger.info("Database connection has been established successfully.");
 
-    await db.sequelize.sync({ alter: true });
+    await db.sequelize.sync({ alter: false });
     logger.info("Database schema synced (tables altered to match models).");
 
     const PORT = process.env.PORT || 3001;

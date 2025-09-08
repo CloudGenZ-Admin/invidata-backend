@@ -75,7 +75,7 @@ const calculatePrice = async (userCount, discountCode) => {
 
   const basePrice =
     userCount === 1
-      ? cfg.clientAnnualFee
+      ? cfg.clientAnnualFee * 12 
       : cfg.clientMonthlyFee * 12 * userCount;
 
   const discountInfo = await getDiscountDetails(basePrice, discountCode);

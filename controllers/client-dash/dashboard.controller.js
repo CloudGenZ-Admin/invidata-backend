@@ -520,7 +520,7 @@ export const validateCoupon = async (req, res) => {
         couponCode: couponCode.toUpperCase().trim(),
         isActive: true,
         expiryDate: { [Op.gt]: new Date() },
-        applicableTo: { [Op.in]: ['Client'] },
+        applicableTo: { [Op.in]: ['Client','Both'] },
       },
       attributes: ['couponCode', 'discountType', 'discountValue', 'creatorID', 'creatorType'],
     });

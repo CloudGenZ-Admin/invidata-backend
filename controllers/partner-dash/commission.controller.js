@@ -48,9 +48,9 @@ export const checkAndApplyBonus = async (partner, paymentAmount) => {
 
   return created;
 };
-
 export const calculateCommission = async (clientID, paymentAmount, couponCode = null) => {
   try {
+    //  Fetch client + direct partner
     const client = await User.findByPk(clientID, {
       include: [{ model: Partner, as: 'Partner' }]
     });
@@ -58,22 +58,38 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     if (!client || !client.Partner) {
       return { commissions: [], message: 'No partner associated with client' };
     }
-    if (!isPartnerSubscriptionActive(client.Partner)) {
+
+    const directPartner = client.Partner;
+
+    //  Check if direct partner subscription is active
+    if (!isPartnerSubscriptionActive(directPartner)) {
       return { commissions: [], message: 'Partner subscription expired' };
     }
 
+    //  Increment paymentFrequency to determine payment number
     await client.increment('paymentFrequency');
     await client.reload();
     const paymentNumber = client.paymentFrequency;
-    const directPartner = client.Partner;
 
-    
-    let commissionData = calculateCommissionData(paymentAmount, paymentNumber, directPartner);
+    //  Fetch parent partner if exists
+    let parentPartner = null;
+    if (directPartner.parentPartnerID) {
+      parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
+    }
+
+    //  Calculate commission for direct + parent partner
+    let commissionData = calculateCommissionData(
+      paymentAmount,
+      paymentNumber,
+      directPartner,
+      parentPartner // ✅ parent commission included
+    );
+
     let createdCommissions = [];
 
-  
+   
     if (couponCode) {
-      const coupon = await db.DiscountCoupon.findOne({ where: { couponCode, isActive: true } });
+      const coupon = await DiscountCoupon.findOne({ where: { couponCode, isActive: true } });
       if (coupon) {
         let discountAmount = 0;
         if (coupon.discountType === 'Percentage') {
@@ -83,11 +99,8 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
         }
 
         if (coupon.creatorType === 'Partner') {
-
           const couponCreatorPartner = await Partner.findByPk(coupon.creatorID);
-
           if (couponCreatorPartner) {
-           
             commissionData.commissions = commissionData.commissions.map(c => {
               if (c.partnerID === couponCreatorPartner.partnerID) {
                 const newAmount = Math.max(0, c.amount - discountAmount);
@@ -100,7 +113,7 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       }
     }
 
-    // save commissions
+    //  Save all calculated commissions to DB
     for (const commission of commissionData.commissions) {
       const newCommission = await Commission.create({
         clientID,
@@ -109,9 +122,10 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       createdCommissions.push(newCommission);
     }
 
-    // ---- Bonus commissions ----
+    
     const bonusCommissions = await checkAndApplyBonus(directPartner, paymentAmount);
 
+   
     return {
       commissions: [...createdCommissions, ...bonusCommissions],
       message: `${createdCommissions.length + bonusCommissions.length} commission(s) created successfully`
@@ -122,7 +136,6 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     throw error;
   }
 };
-
 
 export const validatePartnerEligibility = async (partnerID) => {
   try {

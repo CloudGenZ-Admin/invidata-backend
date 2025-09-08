@@ -75,7 +75,7 @@ const calculatePrice = async (userCount, discountCode) => {
 
   const basePrice =
     userCount === 1
-      ? cfg.clientAnnualFee * 12 
+      ? cfg.clientAnnualFee * 12
       : cfg.clientMonthlyFee * 12 * userCount;
 
   const discountInfo = await getDiscountDetails(basePrice, discountCode);
@@ -255,7 +255,7 @@ export const addUsers = async (req, res) => {
       customer_details: {
         customer_id: String(user.userID),
         customer_email: user.userEmail,
-        customer_phone: user.userMobile|| '1111111111',
+        customer_phone: user.userMobile || '1111111111',
         customer_name: user.userFullname || user.userName || "INVI User",
       },
       plan_details: {
@@ -429,13 +429,18 @@ export const handleCashfreeWebhook = async (req, res) => {
         });
 
 
-        if (user.partnerID) {
-          const amount = data.payment_amount;
-          await calculateCommission(
-            user.userID,
-            amount,
-            discountCode || null
-          );
+        const client = await User.findByPk(user.userID, {
+          include: [{
+            model: Partner,
+            as: 'Partner',
+            include: [{ model: Partner, as: 'ParentPartner' }]
+          }]
+        });
+        const paymentAmount = parseFloat(data.payment_amount);
+
+        if (client && client.Partner) {
+          const parentPartner = client.Partner.ParentPartner || null;
+          await calculateCommission(client.userID, paymentAmount, discountCode || null, parentPartner);
         }
 
 

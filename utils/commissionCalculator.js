@@ -42,40 +42,35 @@ export const calculateCommissionData = (
   const invoiceType = isFirstPayment ? "First" : "Subsequent";
   const commissions = [];
 
+  // 1️⃣ Direct partner subscription and tenure check
   if (!isPartnerSubscriptionActive(directPartner)) {
     return { commissions: [], message: "Direct partner subscription inactive" };
   }
   if (!isWithinTenure(directPartner, paymentNumber)) {
-    return {
-      commissions: [],
-      message: `Direct partner tenure expired for ${directPartner.tier}`
-    };
+    return { commissions: [], message: `Direct partner tenure expired for ${directPartner.tier}` };
   }
 
-  if (parentPartner) {
-    const subRates = COMMISSION_RATES.SubDistributor[directPartner.tier];
-    if (!subRates) {
-      return { commissions: [], message: "Invalid sub-distributor tier" };
-    }
+  // 2️⃣ Direct partner commission
+  const directRates = COMMISSION_RATES.SubDistributor[directPartner.tier] || COMMISSION_RATES[directPartner.tier];
+  if (!directRates) {
+    return { commissions: [], message: "Invalid partner tier" };
+  }
 
-    const subRate = isFirstPayment ? subRates.first : subRates.subsequent;
-    commissions.push({
-      partnerID: directPartner.partnerID,
-      percentage: subRate,
-      amount: (paymentAmount * subRate) / 100,
-      invoiceType,
-      originalAmount: paymentAmount,
-      status: "Pending"
-    });
+  const directRate = isFirstPayment ? directRates.first : directRates.subsequent;
+  commissions.push({
+    partnerID: directPartner.partnerID,
+    percentage: directRate,
+    amount: (paymentAmount * directRate) / 100,
+    invoiceType,
+    originalAmount: paymentAmount,
+    status: "Pending"
+  });
 
-    if (
-      isPartnerSubscriptionActive(parentPartner) &&
-      isWithinTenure(parentPartner, paymentNumber)
-    ) {
-      const parentRates = COMMISSION_RATES.ParentPartner[parentPartner.tier];
-      const parentRate = isFirstPayment
-        ? parentRates.first
-        : parentRates.subsequent;
+  // 3️⃣ Parent partner commission
+  if (parentPartner && isPartnerSubscriptionActive(parentPartner) && isWithinTenure(parentPartner, paymentNumber)) {
+    const parentRates = COMMISSION_RATES.ParentPartner[parentPartner.tier];
+    if (parentRates) {
+      const parentRate = isFirstPayment ? parentRates.first : parentRates.subsequent;
       if (parentRate > 0) {
         commissions.push({
           partnerID: parentPartner.partnerID,
@@ -87,23 +82,6 @@ export const calculateCommissionData = (
         });
       }
     }
-  } else {
-    const directRates = COMMISSION_RATES[directPartner.tier];
-    if (!directRates) {
-      return { commissions: [], message: "Invalid partner tier" };
-    }
-
-    const directRate = isFirstPayment
-      ? directRates.first
-      : directRates.subsequent;
-    commissions.push({
-      partnerID: directPartner.partnerID,
-      percentage: directRate,
-      amount: (paymentAmount * directRate) / 100,
-      invoiceType,
-      originalAmount: paymentAmount,
-      status: "Pending"
-    });
   }
 
   return {
@@ -111,7 +89,6 @@ export const calculateCommissionData = (
     message: `${commissions.length} commission(s) calculated successfully`
   };
 };
-
 
 
 export const validatePartnerTier = (tier) => {

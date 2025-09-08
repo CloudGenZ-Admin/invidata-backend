@@ -16,7 +16,7 @@ const User = db.User;
 const DiscountCoupon = db.DiscountCoupon;
 const SystemConfig = db.SystemConfig;
 const PaymentTransaction = db.PaymentTransaction;
-
+const Partner = db.Partner;
 const sem = semaphore(1);
 
 const calculateGST = (amount, state) => {

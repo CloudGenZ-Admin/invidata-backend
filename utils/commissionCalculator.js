@@ -42,7 +42,7 @@ export const calculateCommissionData = (
   const invoiceType = isFirstPayment ? "First" : "Subsequent";
   const commissions = [];
 
-  // 1️⃣ Direct partner subscription and tenure check
+  //  Direct partner subscription and tenure check
   if (!isPartnerSubscriptionActive(directPartner)) {
     return { commissions: [], message: "Direct partner subscription inactive" };
   }
@@ -50,7 +50,7 @@ export const calculateCommissionData = (
     return { commissions: [], message: `Direct partner tenure expired for ${directPartner.tier}` };
   }
 
-  // 2️⃣ Direct partner commission
+  //  Direct partner commission
   const directRates = COMMISSION_RATES.SubDistributor[directPartner.tier] || COMMISSION_RATES[directPartner.tier];
   if (!directRates) {
     return { commissions: [], message: "Invalid partner tier" };
@@ -66,7 +66,7 @@ export const calculateCommissionData = (
     status: "Pending"
   });
 
-  // 3️⃣ Parent partner commission
+  // Parent partner commission
   if (parentPartner && isPartnerSubscriptionActive(parentPartner) && isWithinTenure(parentPartner, paymentNumber)) {
     const parentRates = COMMISSION_RATES.ParentPartner[parentPartner.tier];
     if (parentRates) {

@@ -82,7 +82,7 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       paymentAmount,
       paymentNumber,
       directPartner,
-      parentPartner // ✅ parent commission included
+      parentPartner //  parent commission included
     );
 
     let createdCommissions = [];

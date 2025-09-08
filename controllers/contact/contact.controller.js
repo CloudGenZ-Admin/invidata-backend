@@ -1,5 +1,5 @@
 import { contactFormSchema } from '../../validators/contact.validator.js';
-// import { sendEmail } from '../../utils/sendEmail.js';
+import { sendEmail } from '../../utils/sendEmail.js';
 
 export const handleContactForm = async (req, res) => {
   try {
@@ -29,7 +29,7 @@ export const handleContactForm = async (req, res) => {
       <p><strong>Message:</strong><br>${message}</p>
     `;
 
-    // await sendEmail('dev.cloudgenz.growth91@gmail.com', subject, html); 
+    await sendEmail('dev.cloudgenz.growth91@gmail.com', subject, html); 
 
     res.status(200).json({ message: 'Message sent successfully.' });
   } catch (err) {

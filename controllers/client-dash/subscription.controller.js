@@ -196,7 +196,7 @@ export const addCredits = async (req, res) => {
       customer_details: {
         customer_id: String(user.userID),
         customer_email: user.userEmail,
-        customer_phone: user.userMobile,
+        customer_phone: user.userMobile || '1111111111',
         customer_name: user.userFullname || user.userName || "INVI User",
       },
       link_meta: {
@@ -255,7 +255,7 @@ export const addUsers = async (req, res) => {
       customer_details: {
         customer_id: String(user.userID),
         customer_email: user.userEmail,
-        customer_phone: user.userMobile,
+        customer_phone: user.userMobile|| '1111111111',
         customer_name: user.userFullname || user.userName || "INVI User",
       },
       plan_details: {

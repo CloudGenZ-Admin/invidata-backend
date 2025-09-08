@@ -5,6 +5,41 @@ import env from '../config/env.js';
 
 const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
 
+
+export const sendEmail = async (to, subject, html) => {
+  if (!env.BREVO_SENDER_EMAIL) {
+    logger.error("Brevo API key or sender email not configured.");
+    throw new Error("Email service is not configured.");
+  }
+
+  const payload = {
+    sender: {
+      name: env.BREVO_SENDER_NAME || "Website Contact Form",
+      email: env.BREVO_SENDER_EMAIL, 
+    },
+    to: [{ email: to }], 
+    subject,
+    htmlContent: html,
+  };
+
+  const headers = {
+    accept: "application/json",
+    "api-key": env.BREVO_API_KEY,
+    "content-type": "application/json",
+  };
+
+  try {
+    await axios.post(BREVO_API_URL, payload, { headers });
+    logger.info(`Email sent to ${to} with subject "${subject}"`);
+    return true;
+  } catch (error) {
+    const errorMessage = error.response?.data?.message || error.message;
+    logger.error(`Error sending email to ${to}: ${errorMessage}`, error.response?.data);
+    throw new Error("Could not send email.");
+  }
+};
+
+
 export const sendEmailUsingTemplate = async (to, templateId, params = {}) => {
   if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) {
     logger.error('Brevo API key or sender email not configured.');

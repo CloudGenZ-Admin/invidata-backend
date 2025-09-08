@@ -35,13 +35,13 @@ const generateAccessToken = (partner) => {
       pwdChangedAt: partner.passwordChangedAt?.getTime() || null,
     },
     env.JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '15m' }
   );
 };
 
 const createRefreshToken = async (partnerID) => {
-  const token = jwt.sign({ partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
-  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const token = jwt.sign({ partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   await PartnerRefreshToken.create({ token, partnerId: partnerID, expiresAt });
   return token;
 };
@@ -505,7 +505,6 @@ export const refresh = async (req, res) => {
     }
 
 
-    await record.destroy();
     const newAccessToken = jwt.sign(
       {
         partnerID: partner.partnerID,
@@ -514,14 +513,12 @@ export const refresh = async (req, res) => {
         mobileVerified: partner.isMobileVerified,
       },
       env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '15m' }
     );
-    const newRefreshToken = jwt.sign({ partnerID: partner.partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-    await PartnerRefreshToken.create({ token: newRefreshToken, partnerId: partner.partnerID, expiresAt });
+   
 
 
-    return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+    return res.status(200).json({ accessToken: newAccessToken, refreshToken: token });
   } catch (err) {
     logger.error('Partner refresh error:', err);
     return res.status(500).json({ message: 'Internal server error.' });

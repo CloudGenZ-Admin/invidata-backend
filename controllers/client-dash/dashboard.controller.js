@@ -5,6 +5,7 @@ import logger from '../../utils/logger.js';
 import { sendSubUserConfirmationEmail } from '../../utils/sendEmail.js';
 import { verifySubUserToken } from '../../utils/tokenUtils.js';
 const User = db.User;
+const DiscountCoupon = db.DiscountCoupon;
 
 
 export const getProfile = async (req, res) => {
@@ -501,5 +502,44 @@ export const confirmSubUser = async (req, res) => {
   } catch (err) {
     logger.error('Confirm sub-user error:', err);
     return res.status(500).json({ message: 'Error confirming Sub User.' });
+  }
+};
+
+// validate coupons 
+
+export const validateCoupon = async (req, res) => {
+  try {
+    const { couponCode } = req.body;
+
+    if (!couponCode) {
+      return res.status(400).json({ message: 'Coupon code is required.' });
+    }
+
+    const coupon = await DiscountCoupon.findOne({
+      where: {
+        couponCode: couponCode.toUpperCase().trim(),
+        isActive: true,
+        expiryDate: { [Op.gt]: new Date() },
+        applicableTo: { [Op.in]: ['Client'] },
+      },
+      attributes: ['couponCode', 'discountType', 'discountValue', 'creatorID', 'creatorType'],
+    });
+
+    if (!coupon) {
+      return res.status(404).json({ message: 'Invalid or expired coupon.' });
+    }
+
+    return res.status(200).json({
+      couponCode: coupon.couponCode,
+      discountType: coupon.discountType,
+      discountValue: coupon.discountValue,
+      creatorID: coupon.creatorID,
+      creatorType: coupon.creatorType,
+      message: `Coupon '${coupon.couponCode}' is valid!`
+    });
+
+  } catch (err) {
+    logger.error('Error validating coupon:', err);
+    return res.status(500).json({ message: 'Internal server error.' });
   }
 };

@@ -523,6 +523,3 @@ export const deleteMyCoupon = async (req, res) => {
     res.status(500).json({ message: 'An internal server error occurred while deleting the coupon.' });
   }
 };
-
-
-

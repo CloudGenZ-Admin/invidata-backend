@@ -73,8 +73,7 @@ export const registerWithReferralSchema = Joi.object({
   userName: Joi.string().alphanum().min(3).max(30).required(),
   userEmail: Joi.string().email().required(),
   userMobile: Joi.string()
-    .pattern(/^[0-9]{10}$/)
-    .optional()
+    .pattern(/^[0-9]{10}$/).allow(null, '').optional()
     .messages({
       'string.pattern.base': 'Mobile number must be 10 digits.'
     }),

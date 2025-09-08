@@ -947,7 +947,7 @@ export const generateReferral = async (req, res) => {
 
       userFullname: 'Invited User',
       userName: uniquePlaceholder,
-      userMobile: uniquePlaceholder,
+      userMobile:null,
       userPassword: placeholderPassword,
 
 

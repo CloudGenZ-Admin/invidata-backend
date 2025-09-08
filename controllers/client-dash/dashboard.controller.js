@@ -9,8 +9,37 @@ const DiscountCoupon = db.DiscountCoupon;
 
 
 export const getProfile = async (req, res) => {
- 
-  res.status(200).json(req.user);
+  try {
+    const currentUser = req.user;
+    
+    // If user is a Sub User, we need to get parent user's complete info
+    if (currentUser.userType === 'Sub User' && currentUser.parentUserID) {
+      const parentUser = await User.findByPk(currentUser.parentUserID, {
+        attributes: [
+       'subscriptionExpiryDate','shareCredit'
+        ]
+      });
+      
+      if (!parentUser) {
+        return res.status(404).json({ message: 'Parent user not found.' });
+      }
+      
+      // Combine Sub User's personal info with parent's subscription info
+      const profileData = {
+        ...currentUser.get({ plain: true }),
+        subscriptionExpiryDate: parentUser.subscriptionExpiryDate,
+        shareCredit: parentUser.shareCredit,
+      };
+      
+      return res.status(200).json(profileData);
+    }
+    
+    // For Single User and Multiple User, return as is
+    res.status(200).json(currentUser);
+  } catch (err) {
+    logger.error('Get profile error:', err);
+    res.status(500).json({ message: 'Error fetching profile.' });
+  }
 };
 
 

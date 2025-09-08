@@ -29,7 +29,7 @@ const generateAccessToken = (user) => {
       mobileVerified: user.userMobileOTPVerified,
     },
     env.JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '15m' }
   );
 };
 
@@ -38,8 +38,8 @@ const createRefreshToken = async (userID) => {
     logger.error('createRefreshToken: userID missing!');
     throw new Error('userID missing for refresh token');
   }
-  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
-  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   await RefreshToken.create({ token, userId: userID, expiresAt });
   return token;
 };
@@ -312,7 +312,7 @@ export const resendMobileOTP = async (req, res) => {
     const otp = generateOTP();
     await user.update({
       userMobileOtp: hashOTP(otp),
-      userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 min expiry
+      userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000), 
     });
 
     await sendOTPSMS(user.userMobile, otp);
@@ -470,10 +470,6 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Password changed. Please login again.' });
     }
 
-
-    await record.destroy();
-
-
     const newAccessToken = jwt.sign(
       {
         userID: user.userID,
@@ -483,14 +479,11 @@ export const refresh = async (req, res) => {
         mobileVerified: user.userMobileOTPVerified,
       },
       env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '15m' }
     );
 
-    const newRefreshToken = jwt.sign({ userID: user.userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-    await RefreshToken.create({ token: newRefreshToken, userId: user.userID, expiresAt });
-
-    return res.status(200).json({ accessToken: newAccessToken, refreshToken: newRefreshToken });
+   
+    return res.status(200).json({ accessToken: newAccessToken, refreshToken: token });
   } catch (err) {
     logger.error('Refresh token error:', err);
     return res.status(403).json({ message: 'Invalid refresh token.' });

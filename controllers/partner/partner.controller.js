@@ -1151,7 +1151,8 @@ export const resendReferralInvitation = async (req, res) => {
 
     const registrationUrl = `${env.FRONTEND_URL}/signup?email=${encodeURIComponent(clientEmail)}&referral_code=${referralCode}`;
 
-    await sendReferralInvitationEmail(clientEmail, partner.fullName, registrationUrl);
+    const genericClientName = 'there';
+    await sendReferralInvitationEmail(clientEmail, genericClientName, partner.fullName, registrationUrl);
 
     logger.info(`Resent referral invitation to ${clientEmail} by Partner ID: ${partnerId}`);
 

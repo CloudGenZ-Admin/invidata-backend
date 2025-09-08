@@ -129,15 +129,15 @@ export const sendClientCreatedByAdminEmail = async (clientEmail, clientName) => 
 // Sub-User Confirmation
 export const sendSubUserConfirmationEmail = async (subUser, owner) => {
   const token = generateSubUserToken(subUser, owner);
-  const confirmUrl = `${env.FRONTEND_URL}/subuser/confirm?token=${token}`;
-  await sendEmailUsingTemplate(subUser.userEmail, 1, {
-    subUserName: subUser.userFullname,
-    ownerName: owner.userFullname,
-    acceptUrl: `${confirmUrl}&action=accept`,
-    cancelUrl: `${confirmUrl}&action=cancel`,
+  const baseUrl = `${env.FRONTEND_URL}/subuser/confirm?token=${token}`;
+
+  await sendEmailUsingTemplate(subUser.userEmail, 9, {
+    partnerName: owner.userFullname,      
+    clientName: subUser.userFullname,    
+    acceptUrl: `${baseUrl}&action=accept`,
+    cancelUrl: `${baseUrl}&action=cancel`,
   });
 };
-
 
 
 

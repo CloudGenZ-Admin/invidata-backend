@@ -187,6 +187,13 @@ export default (sequelize, DataTypes) => {
     userMobileOtpExpiresAt: { type: DataTypes.DATE },
 
 
+    
+    userMachineAddress: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
+
+
     isBlocked: {
       type: DataTypes.BOOLEAN,
       defaultValue: false,

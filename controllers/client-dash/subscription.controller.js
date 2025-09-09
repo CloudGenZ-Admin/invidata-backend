@@ -431,8 +431,7 @@ export const handleCashfreeWebhook = async (req, res) => {
           (!user.subscriptionExpiryDate ||
             user.subscriptionExpiryDate < new Date())
         ) {
-          user.shareCredit =
-            user.shareCredit + (newUsersCount - existingUserCount) * 10;
+          user.shareCredit = user.shareCredit = newUsersCount * 10;
           user.subscriptionExpiryDate = new Date(
             new Date().setFullYear(new Date().getFullYear() + 1)
           );

@@ -273,6 +273,7 @@ export const addUsers = async (req, res) => {
     let monthsLeft =
       (user.subscriptionExpiryDate.getFullYear() - today.getFullYear()) * 12;
     monthsLeft += user.subscriptionExpiryDate.getMonth() - today.getMonth();
+
     const totalUser = user.maxSubUser + count;
 
     const baseAuthAmount = count * cfg.clientMonthlyFee * monthsLeft;
@@ -431,7 +432,7 @@ export const handleCashfreeWebhook = async (req, res) => {
           (!user.subscriptionExpiryDate ||
             user.subscriptionExpiryDate < new Date())
         ) {
-          user.shareCredit = user.shareCredit = newUsersCount * 10;
+           user.shareCredit = newUsersCount * 10;
           user.subscriptionExpiryDate = new Date(
             new Date().setFullYear(new Date().getFullYear() + 1)
           );

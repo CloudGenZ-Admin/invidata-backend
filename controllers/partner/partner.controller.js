@@ -512,7 +512,7 @@ export const refresh = async (req, res) => {
         mobileVerified: partner.isMobileVerified,
       },
       env.JWT_SECRET,
-      { expiresIn: '15m' }
+      { expiresIn: '7d' }
     );
    
 

@@ -20,7 +20,7 @@ const decodeAuthToken = (authHeader) => {
 export const verifyToken = async (req, res, next) => {
   try {
     const decoded = decodeAuthToken(req.headers.authorization);
-
+     
     const user = await User.findByPk(decoded.userID, {
       attributes: {
         exclude: [

@@ -34,9 +34,7 @@ export const login = async (req, res) => {
     });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
-      return res.status(401).json({ message: "Invalid credentials." ,
-         p:  password,
-          Ps: user.userPassword,
+      return res.status(401).json({ message: "Invalid credentials." 
       });
     }
 

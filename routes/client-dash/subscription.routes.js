@@ -10,7 +10,7 @@ router.post('/credits', verifyToken, addCredits);
 router.post('/users', verifyToken, addUsers);
 
 
-router.post('/validate-coupon', validateCoupon);
+router.post('/validate-coupon',  verifyToken, validateCoupon);
 
 
 router.post('/subscription', handleCashfreeWebhook);

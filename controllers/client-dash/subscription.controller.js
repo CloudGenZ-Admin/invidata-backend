@@ -37,6 +37,37 @@ const calculateGST = (amount, state) => {
     };
   }
 };
+const calculateGSTByType = (amount, type) => {
+  if (type?.toUpperCase() === "CGST+SGST") {
+    const cgst = (amount * 9) / 100;
+    const sgst = (amount * 9) / 100;
+    return {
+      gstAmount: cgst + sgst,
+      gstType: "CGST+SGST",
+      breakdown: { cgst, sgst },
+    };
+  } else {
+    const igst = (amount * 18) / 100;
+    return {
+      gstAmount: igst,
+      gstType: "IGST",
+      breakdown: { igst },
+    };
+  }
+};
+
+const calculateGSTFromTotal = (totalPrice, gstType) => {
+    let baseAmount, gstDetails;
+
+    baseAmount = totalPrice / 1.18;
+    gstDetails = calculateGSTByType(baseAmount, gstType);
+
+    return {
+        baseAmount: Number(baseAmount.toFixed(2)),
+        ...gstDetails,
+        totalAmount: Number(totalPrice.toFixed(2))
+    };
+};
 
 const getDiscountDetails = async (basePrice, discountCode) => {
   if (!discountCode)
@@ -99,6 +130,7 @@ export const purchaseSubscription = async (req, res) => {
     const { authPrice, renewalPrice, discountInfo } = await calculatePrice(userCount, discountCode);
     const { gstAmount, gstType, breakdown } = calculateGST(authPrice, user.addressState);
     const totalPayable = authPrice + gstAmount;
+    const finalRenewalPrice=calculateGSTByType(renewalPrice, gstType).gstAmount + renewalPrice
 
     if (discountCode && !discountInfo.discountApplied) {
       return res.status(400).json({ message: discountInfo.message });
@@ -115,8 +147,8 @@ export const purchaseSubscription = async (req, res) => {
       plan_details: {
         plan_name: userCount === 1 ? "Single User Plan" : "Multi User Plan",
         plan_type: "PERIODIC",
-        plan_amount: totalPayable,
-        plan_max_amount: totalPayable,
+        plan_amount: finalRenewalPrice,
+        plan_max_amount: finalRenewalPrice,
         plan_max_cycles: 0,
         plan_intervals: 1,
         plan_interval_type: "YEAR",
@@ -136,10 +168,10 @@ export const purchaseSubscription = async (req, res) => {
       subscription_tags: {
         userId: String(user.userID),
         userCount: String(userCount),
-        baseAmount: String(authPrice),
-        gstAmount: String(gstAmount),
+        // baseAmount: String(authPrice),
+        // gstAmount: String(gstAmount),
         gstType,
-        breakdown: JSON.stringify(breakdown),
+        // breakdown: JSON.stringify(breakdown),
         discountCode: discountCode || "",
       },
     };
@@ -248,7 +280,9 @@ export const addUsers = async (req, res) => {
 
     // GST Calculation
     const { gstAmount, gstType, breakdown } = calculateGST(baseAuthAmount, user.addressState);
+    const { gstAmount:recurringAmountgstAmount, gstType:recurringAmountgstType, breakdown:recurringAmountBreakdown } = calculateGST(baseRecurringAmount, user.addressState);
     const totalAuthAmount = baseAuthAmount + gstAmount;
+    const finalRecurringAmount= baseRecurringAmount + recurringAmountgstAmount;
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -261,8 +295,8 @@ export const addUsers = async (req, res) => {
       plan_details: {
         plan_name: totalUser === 1 ? "Single User Plan" : "Multi User Plan",
         plan_type: "PERIODIC",
-        plan_amount: baseRecurringAmount,
-        plan_max_amount: baseRecurringAmount,
+        plan_amount: finalRecurringAmount,
+        plan_max_amount: finalRecurringAmount,
         plan_max_cycles: 0,
         plan_intervals: 1,
         plan_interval_type: "YEAR",
@@ -280,10 +314,10 @@ export const addUsers = async (req, res) => {
       subscription_tags: {
         userId: String(user.userID),
         userCount: String(totalUser),
-        baseAmount: String(baseAuthAmount),
-        gstAmount: String(gstAmount),
+        // baseAmount: String(baseAuthAmount),
+        // gstAmount: String(gstAmount),
         gstType,
-        breakdown: JSON.stringify(breakdown),
+        // breakdown: JSON.stringify(breakdown),
       },
     };
 
@@ -326,42 +360,41 @@ export const handleCashfreeWebhook = async (req, res) => {
 
     const event = JSON.parse(req.body.toString());
     const { data } = event;
-
-    // const purchaseType =
-    //   data?.subscription?.tags?.purchaseType || data?.order?.tags?.purchaseType;
-    // const userId =
-    //   data?.subscription_details?.subscription_tags?.userId || data?.order?.tags?.userID;
-
-    const subscriptionId = data?.subscription_id;
-
-    const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
-    console.log("fetched subscription data", subscriptionData);
-    const baseAmount = parseFloat(
-      subscriptionData?.subscription_tags?.baseAmount || 0
-    );
-    const gstAmount = parseFloat(
-      subscriptionData?.subscription_tags?.gstAmount || 0
-    );
-    const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
-    const discountCode =
-      subscriptionData?.subscription_tags?.discountCode || null;
-    const breakdown = subscriptionData?.subscription_tags?.breakdown
-
-    const totalAmount = parseFloat(data.payment_amount);
-
-
-    const userId = subscriptionData?.subscription_tags?.userId;
-    const userCount = subscriptionData?.subscription_tags?.userCount;
-    const authPrice = parseFloat(subscriptionData?.subscription_tags?.baseAmount) || 0;
-
-    const user = await User.findOne({ where: { userID: userId } });
-    if (!user) {
-      logger.warn("User not found for webhook event", { userId });
-      return res.status(404).send("User not found");
-    }
+    logger.info("Received webhook event", { type: event.type, data });
 
     switch (event.type) {
       case "SUBSCRIPTION_PAYMENT_SUCCESS":
+        const subscriptionId = data?.subscription_id;
+
+        const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
+
+        const gstType =
+        subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
+        const discountCode =
+          subscriptionData?.subscription_tags?.discountCode || null;
+        const userId = subscriptionData?.subscription_tags?.userId;
+        const userCount = subscriptionData?.subscription_tags?.userCount;
+        const totalPrice =
+          parseFloat(data.payment_amount) || 0;
+
+        const { baseAmount,gstAmount,breakdown }=calculateGSTFromTotal(totalPrice, gstType)
+        const authPrice = baseAmount;
+        logger.info("Calculated amounts from webhook", {
+          totalPrice,
+          baseAmount,
+          gstAmount,
+          gstType,
+          breakdown
+        });
+
+        const user = await User.findOne({ where: { userID: userId } });
+        if (!user) {
+          logger.warn("User not found for webhook event", { userId });
+          return res.status(404).send("User not found");
+        }
+
+        const existingUserCount = user.maxSubUser;
+
         const newUsersCount = parseInt(userCount);
         const oldSubscriptionId = user.cashfreeSubscriptionID;
         const payment_type = data?.payment_type;
@@ -398,10 +431,15 @@ export const handleCashfreeWebhook = async (req, res) => {
           (!user.subscriptionExpiryDate ||
             user.subscriptionExpiryDate < new Date())
         ) {
+          user.shareCredit =
+            user.shareCredit + (newUsersCount - existingUserCount) * 10;
           user.subscriptionExpiryDate = new Date(
             new Date().setFullYear(new Date().getFullYear() + 1)
           );
-        } else if (payment_type !== "AUTH") {
+        } 
+        
+          else if (payment_type !== "AUTH") {
+          user.shareCredit = user.shareCredit + newUsersCount * 10;
           user.subscriptionExpiryDate = new Date(
             new Date().setFullYear(new Date().getFullYear() + 1)
           );
@@ -431,7 +469,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         const client = await User.findByPk(user.userID, {
           include: [{
-            model: Partner,
+              model: Partner,
             as: 'Partner',
             include: [{ model: Partner, as: 'ParentPartner' }]
           }]
@@ -462,20 +500,6 @@ export const handleCashfreeWebhook = async (req, res) => {
           subscriptionStatus: "Cancelled",
         });
         break;
-
-      // case "ORDER_PAYMENT_SUCCESS":
-      //   if (purchaseType === "credits") {
-      //     const creditsAmount = parseInt(data.order.tags.creditsAmount, 10);
-      //     const currentCredits = user.shareCredit - user.usedCredit;
-      //     const finalCredits = Math.min(currentCredits + creditsAmount, 10);
-      //     user.shareCredit = Math.min(user.shareCredit + creditsAmount, user.usedCredit + 10);
-      //     await user.save();
-      //     logger.info("Credits webhook processed", {
-      //       userId: user.userID,
-      //       creditsAmount: finalCredits,
-      //     });
-      //   }
-      //   break;
 
       default:
         break;

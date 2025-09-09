@@ -304,92 +304,23 @@ export const getAllPermissions = async (req, res) => {
   }
 };
 
-
 export const getAdminDashboardStats = async (req, res) => {
   try {
    
-    const partners = await Partner.findAll({
-      include: [{ model: Partner, as: 'SubDistributors' }]
-    });
     const [totalPartners, totalClients] = await Promise.all([
       Partner.count(),
       User.count(),
     ]);
 
    
-    const allPartnerIDs = [];
-    partners.forEach(p => {
-      allPartnerIDs.push(p.partnerID);
-      (p.SubDistributors || []).forEach(sub => allPartnerIDs.push(sub.partnerID));
-    });
+    const [allTransactions, allCommissions] = await Promise.all([
+      PaymentTransaction.findAll({ raw: true }),
+      Commission.findAll({ raw: true })
+    ]);
 
-  
-    const allCommissions = await Commission.findAll({
-      where: { partnerID: allPartnerIDs },
-      raw: true
-    });
-
-    
-    const commissionsByPartner = {};
-    allCommissions.forEach(c => {
-      if (!commissionsByPartner[c.partnerID]) commissionsByPartner[c.partnerID] = [];
-      commissionsByPartner[c.partnerID].push(c);
-    });
-
-    let totalRevenue = 0;
-    let totalCommissionPaid = 0;
-
-    const partnerStats = await Promise.all(
-      partners.map(async (partner) => {
-        if (!isPartnerSubscriptionActive(partner)) return null;
-
-        
-        const calcStats = async (p) => {
-          const partnerComms = commissionsByPartner[p.partnerID] || [];
-          let revenue = 0;
-          let commission = 0;
-
-          partnerComms.forEach(c => {
-            const amt = parseFloat(c.amount || 0);
-            revenue += c.invoiceType !== 'Bonus' ? amt : 0;
-            commission += amt;
-          });
-
-          
-          const bonusComms = await checkAndApplyBonus(p, revenue);
-          bonusComms.forEach(b => {
-            commission += parseFloat(b.amount || 0);
-          });
-
-          return { revenue, commission };
-        };
-
-        const mainStats = await calcStats(partner);
-
-        
-        const subStatsArr = await Promise.all(
-          (partner.SubDistributors || []).map(sub => isPartnerSubscriptionActive(sub) ? calcStats(sub) : { revenue: 0, commission: 0 })
-        );
-
-        const subStats = subStatsArr.reduce(
-          (acc, cur) => ({ revenue: acc.revenue + cur.revenue, commission: acc.commission + cur.commission }),
-          { revenue: 0, commission: 0 }
-        );
-
-        const partnerRevenue = mainStats.revenue + subStats.revenue;
-        const partnerCommission = mainStats.commission + subStats.commission;
-
-        totalRevenue += partnerRevenue;
-        totalCommissionPaid += partnerCommission;
-
-        return {
-          partnerID: partner.partnerID,
-          name: partner.partnerName || partner.fullName,
-          revenue: partnerRevenue,
-          commission: partnerCommission
-        };
-      })
-    );
+   
+    const totalRevenue = allTransactions.reduce((sum, t) => sum + parseFloat(t.totalAmount || 0), 0);
+    const totalCommissionPaid = allCommissions.reduce((sum, c) => sum + parseFloat(c.amount || 0), 0);
 
     res.status(200).json({
       success: true,
@@ -398,8 +329,7 @@ export const getAdminDashboardStats = async (req, res) => {
         totalRevenue,
         totalCommissionPaid,
         totalPartners,
-        totalClients,
-        partnerStats: partnerStats.filter(Boolean) // remove nulls
+        totalClients
       }
     });
 
@@ -412,6 +342,7 @@ export const getAdminDashboardStats = async (req, res) => {
     });
   }
 };
+
 
 
 

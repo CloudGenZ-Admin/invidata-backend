@@ -39,10 +39,13 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: false
     },
+    
+    // ISKA SUM COmmition bangenga 
     amount: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false
     },
+
     commissionDate: {
       type: DataTypes.DATE,
       allowNull: false,

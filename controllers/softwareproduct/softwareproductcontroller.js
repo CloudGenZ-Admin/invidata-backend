@@ -115,8 +115,11 @@ export const getUserCreditInfo = async (req, res) => {
 
     let creditHolder = user;
     if (user.userType === "Sub User") {
+
       if (!user.parentUserID) return res.status(404).json({ message: "Sub User does not have a parent assigned." });
+
       creditHolder = await User.findByPk(user.parentUserID);
+      
       if (!creditHolder) return res.status(404).json({ message: "Parent account not found for this Sub User." });
     }
 

@@ -273,7 +273,7 @@ export const addSubUser = async (req, res) => {
 
       isVerified: true, 
       userEmailOTPVerified: 'Yes',
-      userMobileOTPVerified: finalUserMobile ? 'Yes' : 'Yes', // Always 'Yes' for sub-users
+      userMobileOTPVerified: finalUserMobile ? 'Yes' : 'Yes', 
     
 
       planName: owner.planName,
@@ -539,7 +539,7 @@ export const confirmSubUser = async (req, res) => {
 export const validateCoupon = async (req, res) => {
   try {
     const { couponCode } = req.body;
-
+    const userID = req.user.userID;
     if (!couponCode) {
       return res.status(400).json({ message: 'Coupon code is required.' });
     }
@@ -558,13 +558,33 @@ export const validateCoupon = async (req, res) => {
       return res.status(404).json({ message: 'Invalid or expired coupon.' });
     }
 
+    const user = await User.findByPk(userID, {
+      attributes: ['userID', 'partnerID'],
+    });
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    const isAllowed =
+      (coupon.creatorType === 'Partner' && coupon.creatorID === user.partnerID) ||
+      coupon.creatorType === 'Admin' ||
+      coupon.creatorType === 'SuperAdmin';
+
+    if (!isAllowed) {
+      return res.status(403).json({
+        message: "You are not allowed to use this coupon.",
+        couponCode: coupon.couponCode,
+      });
+    }
+
     return res.status(200).json({
       couponCode: coupon.couponCode,
       discountType: coupon.discountType,
       discountValue: coupon.discountValue,
       creatorID: coupon.creatorID,
       creatorType: coupon.creatorType,
-      message: `Coupon '${coupon.couponCode}' is valid!`
+      message: `Coupon '${coupon.couponCode}' is valid and authorized!`
     });
 
   } catch (err) {

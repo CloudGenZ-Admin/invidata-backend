@@ -30,6 +30,7 @@ export default (sequelize, DataTypes) => {
     allowNull: false,
     defaultValue: 0,
   },
+  //  iska sum revene honga 
     totalAmount: {
     type: DataTypes.FLOAT, //  amount + gstAmount
     allowNull: false,
@@ -56,12 +57,3 @@ return PaymentTransaction;
 };
 
 
-// GST --> Goods and Services Tax Bhi Bhejna Honga Amount Model Mein
-// purche sub
-//  add user + add credit
-
-//  payment kis liye ho raha hai
-//  Commition Add karte hai waha par payment ka webhook hai na
-// //  Expiry Date bhi add karna hoga partner wale module mein
-
-// Feature Code Chuta hai

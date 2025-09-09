@@ -4,6 +4,8 @@ import { calculateCommissionData, isPartnerSubscriptionActive, isWithinTenure } 
 import { Op } from 'sequelize';
 
 const { Commission, User, Partner } = db;
+const DiscountCoupon = db.DiscountCoupon;
+
 
 const BONUS_THRESHOLDS = {
   Silver: { 500000: 5000, 1000000: 10000, 2500000: 15000, 5000000: 25000 },

@@ -135,7 +135,8 @@ export const getUserCreditInfo = async (req, res) => {
 
 
 export const deductUserCredits = async (req, res) => {
-  const transaction = await sequelize.transaction();
+ const transaction = await db.sequelize.transaction();
+
   try {
     const { userName, amount } = req.body;
     if (!userName || !amount || isNaN(amount) || Number(amount) <= 0) {

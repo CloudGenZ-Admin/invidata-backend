@@ -171,7 +171,7 @@ export const getPartnerCommissions = async (req, res) => {
   try {
     const partnerId = req.partner.partnerID;
 
-    // Fetch all commissions for this partner - no filtering, no pagination
+  
     const commissions = await Commission.findAll({
       where: { partnerID: partnerId },
       include: [{
@@ -202,7 +202,7 @@ export const updateCommissionStatus = async (commissionID, status, paymentDate =
     const updateData = { status };
 
     if (status === 'Approved' && paymentDate) {
-      updateData.paymentDate = paymentDate;
+      updateData.paymentDate = paymentDate || new Date();
     }
 
     const commission = await Commission.findByPk(commissionID);

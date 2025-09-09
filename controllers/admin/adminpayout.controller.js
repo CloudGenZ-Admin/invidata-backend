@@ -75,8 +75,8 @@ export const reviewPayoutRequest = async (req, res) => {
     await payout.save({ transaction });
     
   
-    await Commission.update(
-      { status: newStatus },
+   await Commission.update(
+      { status: newStatus, paymentDate: new Date()},
       { where: { payoutID: payoutID }, transaction }
     );
 

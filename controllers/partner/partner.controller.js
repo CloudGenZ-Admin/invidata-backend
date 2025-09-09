@@ -468,7 +468,6 @@ export const verifyLoginOtp = async (req, res) => {
 };
 
 
-
 export const refresh = async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
@@ -518,7 +517,10 @@ export const refresh = async (req, res) => {
    
 
 
-    return res.status(200).json({ accessToken: newAccessToken, refreshToken: token });
+    return res.status(200).json({ 
+      partnerAccessToken: newAccessToken, 
+      partnerRefreshToken: token 
+    });
   } catch (err) {
     logger.error('Partner refresh error:', err);
     return res.status(500).json({ message: 'Internal server error.' });

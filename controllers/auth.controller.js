@@ -27,6 +27,9 @@ const generateAccessToken = (user) => {
       userName: user.userName,
       emailVerified: user.userEmailOTPVerified,
       mobileVerified: user.userMobileOTPVerified,
+      pwdChangedAt: user.passwordChangedAt
+        ? new Date(user.passwordChangedAt).getTime()
+        : 0
     },
     env.JWT_SECRET,
     { expiresIn: '15m' }
@@ -779,3 +782,4 @@ export const registerWithReferral = async (req, res) => {
     return res.status(500).json({ message: 'Could not complete registration.' });
   }
 };
+

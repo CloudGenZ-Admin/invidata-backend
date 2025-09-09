@@ -34,7 +34,6 @@ const generateAdminTokens = (userID, userType) => {
 
   return { adminAccessToken, adminRefreshToken };
 };
-
 export const refreshAdminToken = async (req, res) => {
   const authHeader = req.headers.authorization;
 
@@ -60,7 +59,8 @@ export const refreshAdminToken = async (req, res) => {
 
     res.status(200).json({
       message: 'New access token generated',
-      adminAccessToken
+      adminAccessToken,
+      adminRefreshToken
     });
 
   } catch (err) {

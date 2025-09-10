@@ -19,6 +19,7 @@ router.post('/login', validate(partnerValidator.loginSchema), partnerAuth.login)
 router.post('/refresh', partnerAuth.refresh);
 router.post('/logout', partnerAuth.logout);
 router.get('/me', protectPartner, partnerAuth.getMe);
+router.post('/change-password', protectPartner, validate(partnerValidator.changePasswordSchema), partnerAuth.changePartnerPassword);
 
 
 router.post(

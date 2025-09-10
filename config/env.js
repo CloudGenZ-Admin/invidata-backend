@@ -35,7 +35,6 @@ const envSchema = Joi.object({
   CASHFREE_API_URL: Joi.string().uri().default('https://sandbox.cashfree.com/pg'),
   CASHFREE_CLIENT_ID: Joi.string().required(),
   CASHFREE_CLIENT_SECRET: Joi.string().required(),
-  CASHFREE_WEBHOOK_SECRET: Joi.string().required(),
 
   FAST2SMS_API_KEY: Joi.string().required(),
   FAST2SMS_SENDER_ID: Joi.string().required(),

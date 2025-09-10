@@ -152,7 +152,7 @@ export const changePassword = async (req, res) => {
 
       
         const hashedPassword = await bcrypt.hash(newPassword, 12);
-        
+        user.passwordChangedAt=new Date();
       
         userWithPassword.userPassword = hashedPassword;
         await userWithPassword.save();
@@ -193,6 +193,7 @@ export const changeSubUserPassword = async (req, res) => {
  
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     subUser.userPassword = hashedPassword;
+    subUser.passwordChangedAt = new Date();
     await subUser.save();
 
     return res.status(200).json({ message: 'Sub-user password updated successfully.' });
@@ -497,7 +498,7 @@ export const confirmSubUser = async (req, res) => {
       where: { parentUserID: owner.userID },
     });
 
-    if (action === 'accept' && currentSubUsers >= owner.maxSubUser) {
+    if (action === 'accept' && currentSubUsers >= owner.maxSubUser - 1) {  
       return res.status(400).json({ message: 'Owner has reached maximum sub-user limit.' });
     }
 

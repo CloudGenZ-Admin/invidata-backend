@@ -437,12 +437,14 @@ export const handleCashfreeWebhook = async (req, res) => {
             new Date().setFullYear(new Date().getFullYear() + 1)
           );
         } 
-        
           else if (payment_type !== "AUTH") {
           user.shareCredit = user.shareCredit + newUsersCount * 10;
           user.subscriptionExpiryDate = new Date(
             new Date().setFullYear(new Date().getFullYear() + 1)
           );
+        } else if (payment_type == "AUTH") {
+          user.shareCredit =
+            user.shareCredit + (newUsersCount - existingUserCount) * 10;
         }
 
         user.subscriptionStatus = "Active";

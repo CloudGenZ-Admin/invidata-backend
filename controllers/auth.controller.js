@@ -32,7 +32,7 @@ const generateAccessToken = (user) => {
         : 0
     },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '5m' }
   );
 };
 
@@ -41,8 +41,8 @@ const createRefreshToken = async (userID) => {
     logger.error('createRefreshToken: userID missing!');
     throw new Error('userID missing for refresh token');
   }
-  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const token = jwt.sign({ userID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
+  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
   await RefreshToken.create({ token, userId: userID, expiresAt });
   return token;
 };
@@ -444,7 +444,7 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-
+    
     if (new Date() > record.expiresAt) {
       await record.destroy();
       return res.status(403).json({ message: 'Refresh token expired.' });
@@ -459,7 +459,7 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-
+    
     const user = await User.findByPk(decoded.userID);
     if (!user) {
       await record.destroy();
@@ -467,7 +467,7 @@ export const refresh = async (req, res) => {
     }
 
 
-    const passwordChangedAt = user.updatedAt;
+    const passwordChangedAt = user.passwordChangedAt;
     if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {
       await RefreshToken.destroy({ where: { userId: user.userID } });
       return res.status(403).json({ message: 'Password changed. Please login again.' });
@@ -483,10 +483,10 @@ export const refresh = async (req, res) => {
         pwdChangedAt: user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : 0
       },
       env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '5m' }
     );
 
-   
+
     return res.status(200).json({ accessToken: newAccessToken, refreshToken: token });
   } catch (err) {
     logger.error('Refresh token error:', err);

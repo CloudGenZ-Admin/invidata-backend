@@ -35,13 +35,13 @@ const generateAccessToken = (partner) => {
       pwdChangedAt: partner.passwordChangedAt?.getTime() || null,
     },
     env.JWT_SECRET,
-    { expiresIn: '15m' }
+    { expiresIn: '5m' }
   );
 };
 
 const createRefreshToken = async (partnerID) => {
-  const token = jwt.sign({ partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const token = jwt.sign({ partnerID }, env.JWT_REFRESH_SECRET, { expiresIn: '14d' });
+  const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
   await PartnerRefreshToken.create({ token, partnerId: partnerID, expiresAt });
   return token;
 };
@@ -503,6 +503,12 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
+    const passwordChangedAt = partner.passwordChangedAt;
+    if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {
+      await PartnerRefreshToken.destroy({ where: { partnerId: partner.partnerID } });
+      return res.status(403).json({ message: 'Password changed. Please login again.' });
+    }
+
 
     const newAccessToken = jwt.sign(
       {
@@ -512,7 +518,7 @@ export const refresh = async (req, res) => {
         mobileVerified: partner.isMobileVerified,
       },
       env.JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '5m' }
     );
    
 
@@ -538,6 +544,38 @@ export const logout = async (req, res) => {
   } catch (err) {
     logger.error('Partner logout error:', err);
     res.status(500).json({ message: 'Logout failed.' });
+  }
+};
+
+export const changePartnerPassword = async (req, res) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+    const partner = req.partner; // middleware se authenticated partner aayega
+
+    // Partner ko DB se password ke saath fetch karo
+    const partnerWithPassword = await Partner.findByPk(partner.partnerID);
+    if (!partnerWithPassword) {
+      return res.status(404).json({ message: "Partner not found." });
+    }
+
+    // Old password verify karo
+    const isMatch = await bcrypt.compare(oldPassword, partnerWithPassword.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Incorrect old password." });
+    }
+
+    // New password hash karo
+    const hashedPassword = await bcrypt.hash(newPassword, 12);
+
+    // Password aur passwordChangedAt update karo
+    partnerWithPassword.password = hashedPassword;
+    partnerWithPassword.passwordChangedAt = new Date();
+    await partnerWithPassword.save();
+
+    res.status(200).json({ message: "Password changed successfully." });
+  } catch (err) {
+    logger.error(`Password change error for partner ${req.partner?.partnerID}`, err);
+    res.status(500).json({ message: "Error changing password." });
   }
 };
 

@@ -226,3 +226,9 @@ export const unlinkClientSchema = Joi.object({
     'any.required': 'Client ID is a required field.'
   })
 });
+
+
+export const changePasswordSchema = Joi.object({
+  oldPassword: Joi.string().required(),
+  newPassword: Joi.string().min(6).required()
+});

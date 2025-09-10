@@ -6,7 +6,6 @@ import logger from '../utils/logger.js';
 const CASHFREE_API_URL = env.CASHFREE_API_URL || 'https://sandbox.cashfree.com/pg';
 const CASHFREE_CLIENT_ID = env.CASHFREE_CLIENT_ID;
 const CASHFREE_CLIENT_SECRET = env.CASHFREE_CLIENT_SECRET;
-const CASHFREE_WEBHOOK_SECRET = env.CASHFREE_WEBHOOK_SECRET;
 
 const cashfreeAxios = axios.create({
   baseURL: CASHFREE_API_URL,

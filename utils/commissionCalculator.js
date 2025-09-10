@@ -1,19 +1,9 @@
-export const COMMISSION_RATES = {
-  Silver: { first: 30, subsequent: 10, tenureYears: 2 },
-  Gold: { first: 40, subsequent: 20, tenureYears: 3 },
-  Platinum: { first: 50, subsequent: 30, tenureYears: 5 },
+import db from '../models/index.js';
 
-  SubDistributor: {
-    Silver: { first: 30, subsequent: 10, tenureYears: 2 },
-    Gold: { first: 40, subsequent: 20, tenureYears: 3 },
-    Platinum: { first: 50, subsequent: 30, tenureYears: 5 }
-  },
-
-  ParentPartner: {
-    Silver: { first: 0, subsequent: 0, tenureYears: 2 },
-    Gold: { first: 5, subsequent: 5, tenureYears: 3 },
-    Platinum: { first: 10, subsequent: 10, tenureYears: 5 }
-  }
+export const getSystemConfig = async () => {
+  const config = await db.SystemConfig.findOne();
+  if (!config) throw new Error("SystemConfig not found");
+  return config;
 };
 
 
@@ -23,16 +13,13 @@ export const isPartnerSubscriptionActive = (partner) => {
 };
 
 
-export const isWithinTenure = (partner, paymentNumber) => {
-  if (!partner?.tier) return true;
-
-  const tenureYears = COMMISSION_RATES[partner.tier]?.tenureYears || 0;
-  if (tenureYears === 0) return true;
-
-  return paymentNumber <= tenureYears; 
+export const isWithinTenure = (tenureYears, paymentNumber) => {
+  if (!tenureYears || tenureYears === 0) return true;
+  return paymentNumber <= tenureYears;
 };
 
-export const calculateCommissionData = (
+// Main commission calculation
+export const calculateCommissionData = async (
   paymentAmount,
   paymentNumber,
   directPartner,
@@ -40,23 +27,27 @@ export const calculateCommissionData = (
 ) => {
   const isFirstPayment = paymentNumber === 1;
   const invoiceType = isFirstPayment ? "First" : "Subsequent";
+
+  const config = await getSystemConfig();
+  const partnerPlans = config.partnerPlans;
+
   const commissions = [];
 
-  //  Direct partner subscription and tenure check
+  // --- Direct partner ---
   if (!isPartnerSubscriptionActive(directPartner)) {
     return { commissions: [], message: "Direct partner subscription inactive" };
   }
-  if (!isWithinTenure(directPartner, paymentNumber)) {
+
+  const directPlan = partnerPlans[directPartner.tier];
+  if (!directPlan) {
+    return { commissions: [], message: "Invalid direct partner tier" };
+  }
+
+  if (!isWithinTenure(directPlan.tenureYears, paymentNumber)) {
     return { commissions: [], message: `Direct partner tenure expired for ${directPartner.tier}` };
   }
 
-  //  Direct partner commission
-  const directRates = COMMISSION_RATES.SubDistributor[directPartner.tier] || COMMISSION_RATES[directPartner.tier];
-  if (!directRates) {
-    return { commissions: [], message: "Invalid partner tier" };
-  }
-
-  const directRate = isFirstPayment ? directRates.first : directRates.subsequent;
+  const directRate = isFirstPayment ? directPlan.directCommission : directPlan.repeatCommission;
   commissions.push({
     partnerID: directPartner.partnerID,
     percentage: directRate,
@@ -66,11 +57,11 @@ export const calculateCommissionData = (
     status: "Pending"
   });
 
-  // Parent partner commission
-  if (parentPartner && isPartnerSubscriptionActive(parentPartner) && isWithinTenure(parentPartner, paymentNumber)) {
-    const parentRates = COMMISSION_RATES.ParentPartner[parentPartner.tier];
-    if (parentRates) {
-      const parentRate = isFirstPayment ? parentRates.first : parentRates.subsequent;
+  // --- Parent partner ---
+  if (parentPartner && isPartnerSubscriptionActive(parentPartner)) {
+    const parentPlan = partnerPlans[parentPartner.tier];
+    if (parentPlan && isWithinTenure(parentPlan.tenureYears, paymentNumber)) {
+      const parentRate = isFirstPayment ? parentPlan.subCommission : parentPlan.subCommission;
       if (parentRate > 0) {
         commissions.push({
           partnerID: parentPartner.partnerID,
@@ -91,13 +82,21 @@ export const calculateCommissionData = (
 };
 
 
-export const validatePartnerTier = (tier) => {
-  return Object.keys(COMMISSION_RATES).includes(tier);
+export const validatePartnerTier = async (tier) => {
+  const config = await getSystemConfig();
+  return Object.keys(config.partnerPlans).includes(tier);
 };
 
-export const getCommissionRate = (tier, isFirstPayment, isParentPartner = false) => {
-  const rateSource = isParentPartner ? COMMISSION_RATES.ParentPartner : COMMISSION_RATES;
-  const rates = rateSource[tier];
+
+export const getCommissionRate = async (tier, isFirstPayment, isParentPartner = false) => {
+  const config = await getSystemConfig();
+  const rates = config.partnerPlans[tier];
   if (!rates) return 0;
-  return isFirstPayment ? rates.first : rates.subsequent;
+  return isFirstPayment
+    ? isParentPartner
+      ? rates.subCommission
+      : rates.directCommission
+    : isParentPartner
+    ? rates.subCommission
+    : rates.repeatCommission;
 };

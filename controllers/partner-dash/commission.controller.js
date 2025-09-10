@@ -80,7 +80,7 @@ export const checkAndApplyBonus = async (partner, paymentAmount) => {
 export const calculateCommission = async (clientID, paymentAmount, couponCode = null) => {
   try {
     logger.info('Starting commission calculation process', { clientID, paymentAmount });
-    //  Fetch client + direct partner
+   
     const client = await User.findByPk(clientID, {
       include: [{ model: Partner, as: 'Partner' }]
     });
@@ -103,18 +103,18 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     await client.reload();
     const paymentNumber = client.paymentFrequency;
 
-    //  Fetch parent partner if exists
+  
     let parentPartner = null;
     if (directPartner.parentPartnerID) {
       parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
     }
 
-    //  Calculate commission for direct + parent partner using system config rates
+   
     const commissionData = await calculateCommissionData(
       paymentAmount,
       paymentNumber,
       directPartner,
-      parentPartner //  parent commission included
+      parentPartner
     );
 
     let createdCommissions = [];
@@ -155,8 +155,7 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     }
 
     let bonusCommissions = [];
-    // If a parent partner exists, only they are eligible for the bonus from their sub-partner's sale.
-    // Otherwise, the direct partner is eligible.
+  
     if (parentPartner) {
       logger.info('Checking for parent partner bonuses.', { parentPartnerID: parentPartner.partnerID });
       bonusCommissions = await checkAndApplyBonus(parentPartner, paymentAmount);

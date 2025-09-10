@@ -15,6 +15,7 @@ const DiscountCoupon = db.DiscountCoupon;
 const Partner = db.Partner;
 const User = db.User;
 const Invoice = db.Invoice;
+const PaymentTransaction = db.PaymentTransaction;
 
 const { Commission } = db;
 

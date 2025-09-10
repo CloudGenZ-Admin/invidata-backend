@@ -1,6 +1,6 @@
 import express from 'express';
 import * as adminController from '../../controllers/admin/admin.management.js';
-import { verifyAdminAccessToken, isSuperAdmin , isAdmin } from '../../middlewares/auth.middleware.js';
+import { verifyAdminAccessToken, isSuperAdmin , isAdmin, checkPermission } from '../../middlewares/auth.middleware.js';
 import { validate , validateParams} from '../../middlewares/validate.middleware.js';
 import * as adminValidator from '../../validators/admin.validator.js';
 import * as permissionValidator from '../../validators/admin.permission.validator.js';
@@ -22,6 +22,7 @@ router.post(
   '/admins',
   verifyAdminAccessToken,
   isSuperAdmin,
+  checkPermission('Admin', 'create'),
   validate(adminValidator.createAdminSchema),
   adminController.createAdmin
 );
@@ -38,6 +39,7 @@ router.patch(
   '/admins/:id',
   verifyAdminAccessToken,
   isSuperAdmin,
+  checkPermission('Admin', 'update'),
   validate(adminValidator.updateAdminSchema),
   adminController.updateAdmin
 );
@@ -46,6 +48,7 @@ router.delete(
   '/admins/:id',
   verifyAdminAccessToken,
   isSuperAdmin,
+  checkPermission('Admin', 'delete'),
   adminController.deleteAdmin
 );
 
@@ -71,6 +74,7 @@ router.get(
 router.post(
   '/coupons/create',
   verifyAdminAccessToken,
+  checkPermission('Coupon', 'create'),
   validate(couponValidator.adminCreateCouponSchema),
   adminController.createCoupon
 );
@@ -87,6 +91,7 @@ router.get(
 router.delete(
   '/coupons/delete/:id',
   verifyAdminAccessToken,
+  checkPermission('Coupon', 'delete'),
   validateParams(couponValidator.couponIdParamSchema),
   adminController.deleteCoupon
 );

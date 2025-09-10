@@ -17,7 +17,8 @@ router.get(
 router.post(
   "/system/configurations",
   verifyAdminAccessToken,
-   isSuperAdmin,
+  isSuperAdmin,
+  checkPermission('SystemConfiguration', 'create'),
   validate(createOrUpdateSystemConfigSchema),
   createOrUpdateSystemConfig
 );

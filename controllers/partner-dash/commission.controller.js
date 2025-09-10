@@ -21,8 +21,8 @@ export const checkAndApplyBonus = async (partner, paymentAmount) => {
     }
 
     const tierThresholds = BONUS_THRESHOLDS[partner.tier];
-    
-    const achieved = new Set((partner.bonusMilestonesAchieved || []).map(m => Number(m)));
+    // Keep achieved milestones as strings to match database storage
+    const achieved = new Set(partner.bonusMilestonesAchieved || []);
     const cumulative = Number(partner.cumulativeSales || 0) + Number(paymentAmount);
 
     logger.info('Checking for bonuses', { 
@@ -36,15 +36,15 @@ export const checkAndApplyBonus = async (partner, paymentAmount) => {
     const newBonuses = [];
     for (const [limitStr, bonus] of Object.entries(tierThresholds)) {
       const limit = Number(limitStr);
-      logger.info(`Checking milestone: ${limit}`, { cumulative, achieved: achieved.has(limit) });
-      if (cumulative >= limit && !achieved.has(limit)) {
+      logger.info(`Checking milestone: ${limit}`, { cumulative, achieved: achieved.has(limitStr) });
+      if (cumulative >= limit && !achieved.has(limitStr)) {
         logger.info(`New bonus milestone achieved!`, { partnerID: partner.partnerID, limit, bonus });
-        newBonuses.push({ amount: bonus, milestone: limit });
-        achieved.add(limit);
+        newBonuses.push({ amount: bonus, milestone: limitStr });
+        achieved.add(limitStr);
       }
     }
 
-   
+    // Always update cumulative sales, even if no new bonus is awarded
     await partner.update({
       cumulativeSales: cumulative,
       bonusMilestonesAchieved: Array.from(achieved)

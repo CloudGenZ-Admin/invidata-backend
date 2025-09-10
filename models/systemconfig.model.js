@@ -11,14 +11,7 @@ export default (sequelize) => {
       defaultValue: 900 
     }, 
 
-    // Partner commission plans stored as JSON
-    //   directCommission -> commission % for first payment
-    //   repeatCommission -> commission % for subsequent payments
-    //   subCommission -> commission % for parent/sub-distributor
-    //   joiningFee -> one-time joining fee for the partner
-    //   annualFee -> partner annual fee
-    //   tenureYears -> number of years the commission applies
-
+    
     partnerPlans: {
       type: DataTypes.JSON,
       allowNull: false,

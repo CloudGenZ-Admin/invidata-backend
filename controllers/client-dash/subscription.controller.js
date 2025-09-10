@@ -479,8 +479,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const paymentAmount = parseFloat(data.payment_amount);
 
         if (client && client.Partner) {
-          const parentPartner = client.Partner.ParentPartner || null;
-          await calculateCommission(client.userID, paymentAmount, discountCode || null, parentPartner);
+          await calculateCommission(client.userID, paymentAmount, discountCode || null);
         }
 
 

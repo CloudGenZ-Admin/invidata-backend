@@ -10,8 +10,9 @@ export const createOrUpdateSystemConfigSchema = Joi.object({
       directCommission: Joi.number().min(0).required(),
       repeatCommission: Joi.number().min(0).required(),
       subCommission: Joi.number().min(0).required(),
-      joiningFee: Joi.number().min(0).required(),
-      annualFee: Joi.number().min(0).required()
+      joiningFee: Joi.number().min(0).required(),       
+      annualFee: Joi.number().min(0).required(),       
+      tenureYears: Joi.number().min(0).required()      
     })
   ).required(),
 

@@ -14,61 +14,91 @@ const BONUS_THRESHOLDS = {
 };
 
 export const checkAndApplyBonus = async (partner, paymentAmount) => {
-  if (!partner.tier || !BONUS_THRESHOLDS[partner.tier]) return [];
-
-  const tierThresholds = BONUS_THRESHOLDS[partner.tier];
-  const achieved = new Set(partner.bonusMilestonesAchieved || []);
-  const cumulative = Number(partner.cumulativeSales || 0) + Number(paymentAmount);
-
-  const newBonuses = [];
-  for (const [limit, bonus] of Object.entries(tierThresholds)) {
-    if (cumulative >= limit && !achieved.has(limit)) {
-      newBonuses.push({ amount: bonus, milestone: limit });
-      achieved.add(limit);
+  try {
+    if (!partner.tier || !BONUS_THRESHOLDS[partner.tier]) {
+      logger.warn('Bonus check skipped: Partner tier not found in bonus thresholds.', { partnerID: partner.partnerID, tier: partner.tier });
+      return [];
     }
-  }
 
-  await partner.update({
-    cumulativeSales: cumulative,
-    bonusMilestonesAchieved: Array.from(achieved)
-  });
+    const tierThresholds = BONUS_THRESHOLDS[partner.tier];
+    
+    const achieved = new Set((partner.bonusMilestonesAchieved || []).map(m => Number(m)));
+    const cumulative = Number(partner.cumulativeSales || 0) + Number(paymentAmount);
 
-  const created = [];
-  for (const b of newBonuses) {
-    const commission = await Commission.create({
-      clientID: null,
-      partnerID: partner.partnerID,
-      percentage: 0,
-      amount: b.amount,
-      commissionDate: new Date(),
-      status: 'Pending',
-      invoiceType: 'Bonus',
-      originalAmount: b.amount
+    logger.info('Checking for bonuses', { 
+      partnerID: partner.partnerID, 
+      oldCumulative: partner.cumulativeSales, 
+      paymentAmount, 
+      newCumulative: cumulative, 
+      achievedMilestones: Array.from(achieved) 
     });
-    created.push(commission);
-  }
 
-  return created;
+    const newBonuses = [];
+    for (const [limitStr, bonus] of Object.entries(tierThresholds)) {
+      const limit = Number(limitStr);
+      logger.info(`Checking milestone: ${limit}`, { cumulative, achieved: achieved.has(limit) });
+      if (cumulative >= limit && !achieved.has(limit)) {
+        logger.info(`New bonus milestone achieved!`, { partnerID: partner.partnerID, limit, bonus });
+        newBonuses.push({ amount: bonus, milestone: limit });
+        achieved.add(limit);
+      }
+    }
+
+   
+    await partner.update({
+      cumulativeSales: cumulative,
+      bonusMilestonesAchieved: Array.from(achieved)
+    });
+
+    const created = [];
+    for (const b of newBonuses) {
+      const commission = await Commission.create({
+        clientID: null,
+        partnerID: partner.partnerID,
+        percentage: 0,
+        amount: b.amount,
+        commissionDate: new Date(),
+        status: 'Pending',
+        invoiceType: 'Bonus',
+        originalAmount: b.amount,
+        notes: { milestone: b.milestone }
+      });
+      created.push(commission);
+    }
+
+    if (created.length > 0) {
+      logger.info(`${created.length} bonus commission(s) created.`, { partnerID: partner.partnerID });
+    }
+
+    return created;
+  } catch (error) {
+    logger.error('Error in checkAndApplyBonus:', error);
+    return [];
+  }
 };
+
 export const calculateCommission = async (clientID, paymentAmount, couponCode = null) => {
   try {
+    logger.info('Starting commission calculation process', { clientID, paymentAmount });
     //  Fetch client + direct partner
     const client = await User.findByPk(clientID, {
       include: [{ model: Partner, as: 'Partner' }]
     });
 
     if (!client || !client.Partner) {
+      logger.warn('Commission calculation stopped: No partner associated with client.', { clientID });
       return { commissions: [], message: 'No partner associated with client' };
     }
 
     const directPartner = client.Partner;
 
-    //  Check if direct partner subscription is active
+    
     if (!isPartnerSubscriptionActive(directPartner)) {
+      logger.warn('Commission calculation stopped: Partner subscription is not active.', { partnerID: directPartner.partnerID });
       return { commissions: [], message: 'Partner subscription expired' };
     }
 
-    //  Increment paymentFrequency to determine payment number
+   
     await client.increment('paymentFrequency');
     await client.reload();
     const paymentNumber = client.paymentFrequency;
@@ -79,8 +109,8 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
     }
 
-    //  Calculate commission for direct + parent partner
-    let commissionData = calculateCommissionData(
+    //  Calculate commission for direct + parent partner using system config rates
+    const commissionData = await calculateCommissionData(
       paymentAmount,
       paymentNumber,
       directPartner,
@@ -124,9 +154,18 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       createdCommissions.push(newCommission);
     }
 
-    
-    const bonusCommissions = await checkAndApplyBonus(directPartner, paymentAmount);
+    let bonusCommissions = [];
+    // If a parent partner exists, only they are eligible for the bonus from their sub-partner's sale.
+    // Otherwise, the direct partner is eligible.
+    if (parentPartner) {
+      logger.info('Checking for parent partner bonuses.', { parentPartnerID: parentPartner.partnerID });
+      bonusCommissions = await checkAndApplyBonus(parentPartner, paymentAmount);
+    } else {
+      logger.info('Checking for direct partner bonuses.', { partnerID: directPartner.partnerID });
+      bonusCommissions = await checkAndApplyBonus(directPartner, paymentAmount);
+    }
 
+    logger.info('Commission calculation successful.', { created: createdCommissions.length, bonuses: bonusCommissions.length });
    
     return {
       commissions: [...createdCommissions, ...bonusCommissions],
@@ -241,7 +280,6 @@ export const submitCommissionReceipt = async (commissionID, partnerID) => {
     throw error;
   }
 };
-
 
 export const submitReceipt = async (req, res) => {
   try {

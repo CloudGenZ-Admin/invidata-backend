@@ -18,31 +18,31 @@ export default (sequelize) => {
     //   joiningFee -> one-time joining fee for the partner
     //   annualFee -> partner annual fee
     //   tenureYears -> number of years the commission applies
-    
+
     partnerPlans: {
       type: DataTypes.JSON,
       allowNull: false,
       defaultValue: {
         Silver: {
-          directCommission: 30,
-          repeatCommission: 10,
+          directCommission: 0,
+          repeatCommission: 0,
           subCommission: 0,
           joiningFee: 0,
           annualFee: 0,
           tenureYears: 2, // commission valid for 2 payments/years
         },
         Gold: {
-          directCommission: 40,
-          repeatCommission: 20,
-          subCommission: 5,
+          directCommission: 0,
+          repeatCommission: 0,
+          subCommission: 0,
           joiningFee: 0,
           annualFee: 0,
           tenureYears: 3, // commission valid for 3 payments/years
         },
         Platinum: {
-          directCommission: 50,
-          repeatCommission: 30,
-          subCommission: 10,
+          directCommission: 0,
+          repeatCommission: 0,
+          subCommission: 0,
           joiningFee: 0,
           annualFee: 0,
           tenureYears: 5, // commission valid for 5 payments/years

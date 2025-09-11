@@ -16,36 +16,39 @@ const isPaidUser = (subscriptionExpiryDate) => {
 
 export const login = async (req, res) => {
   try {
-    const { userName, password, userMachineAddress } = req.body;
-    if (!userName || !password || !userMachineAddress) {
+    const { loginId, password, userMachineAddress } = req.body;
+    if (!loginId || !password || !userMachineAddress) {
       return res.status(400).json({
-        message: "Username, password, and machine address are required."
+        message: "Login id, password, and machine address are required."
       });
     }
 
     const user = await User.findOne({
       where: {
         [Op.or]: [
-          { userEmail: userName },
-          { userMobile: userName },
-          { userName: userName }
+          { userEmail: loginId },
+          { userMobile: loginId },
+          { userName: loginId }
         ]
       }
     });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
-      return res.status(401).json({ message: "Invalid credentials." 
-      });
+      return res.status(401).json({ message: "Invalid credentials." });
     }
 
-    if (user.userMachineAddress && user.userMachineAddress !== userMachineAddress) {
-      return res.status(403).json({ message: "User already logged in on another system." });
+    
+    if (user.userMachineAddress) {
+      if (user.userMachineAddress === userMachineAddress) {
+        return res.status(403).json({ message: "You are already logged in on this system." });
+      } else {
+        return res.status(403).json({ message: "User already logged in on another system." });
+      }
     }
 
-    if (!user.userMachineAddress) {
-      user.userMachineAddress = userMachineAddress;
-      await user.save();
-    }
+
+    user.userMachineAddress = userMachineAddress;
+    await user.save();
 
     const paid = isPaidUser(user.subscriptionExpiryDate);
 
@@ -53,6 +56,9 @@ export const login = async (req, res) => {
       success: true,
       data: {
         userName: user.userName,
+        userEmail:user.userEmail,
+        userMobile:user.userMobile,
+        userId:user.userID,
         userType: paid ? "Paid" : "Free",
         subscriptionExpiryDate: user.subscriptionExpiryDate
       }
@@ -65,11 +71,11 @@ export const login = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
-    const { userName } = req.body;
-    if (!userName) return res.status(400).json({ message: "userName is required." });
+    const { userID } = req.body;
+    if (!userID) return res.status(400).json({ message: "userName is required." });
 
     const user = await User.findOne({
-      where: { [Op.or]: [{ userEmail: userName }, { userMobile: userName }, { userName: userName }] }
+      where: { [Op.or]: [{ userID: userID }] }
     });
 
     if (!user) return res.status(404).json({ message: "User not found." });

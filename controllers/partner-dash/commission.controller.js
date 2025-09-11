@@ -98,7 +98,9 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
       return { commissions: [], message: 'Partner subscription expired' };
     }
 
-   
+    //payment type auth and subexpireyDate null then first time payment  ->increase payment Frequncy
+    //payment type auth and subexpireyDate is not null then ->not increasse oayment freqq...
+    //payment type recuring  ->increasse oayment freqq...
     await client.increment('paymentFrequency');
     await client.reload();
     const paymentNumber = client.paymentFrequency;

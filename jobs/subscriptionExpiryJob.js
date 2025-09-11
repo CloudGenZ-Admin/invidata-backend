@@ -2,6 +2,7 @@ import cron from "node-cron";
 import { Op } from "sequelize";
 import logger from '../utils/logger.js';
 import db from '../models/index.js';
+import { cancelSubscription } from "../services/cashfree.service.js";
 
 cron.schedule("0 * * * *", async () => {
   logger.info("Cron Job Started: Expired subscriptions check");
@@ -26,13 +27,22 @@ cron.schedule("0 * * * *", async () => {
       logger.info("No expired subscriptions found");
       return;
     }
-
+    
     for (const user of expiredUsers) {
+      try {
+        if(user.cashfreeSubscriptionID){
+          await cancelSubscription(user.cashfreeSubscriptionID);
+        }
+      } catch (error) {
+        logger.error("Subscription already cancelled")
+      }
       
 
       user.subscriptionExpiryDate = null;
       user.shareCredit = 0;
       user.usedCredit = 0;
+      user.maxSubUser=0; 
+      user.cashfreeSubscriptionID=null;
       await user.save();
 
       logger.info(

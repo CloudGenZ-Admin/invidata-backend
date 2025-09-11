@@ -399,11 +399,21 @@ export const toggleBlockSubUser = async (req, res) => {
         userType: "Sub User",
       },
     });
-
     if (!subUser) {
       return res.status(404).json({ message: "Sub-user not found or unauthorized." });
     }
-
+    const activeSubUsers = await User.count({
+      where: {
+        parentUserID: owner.userID,
+        isBlocked: 0,
+      },
+    });
+    
+    if (action == "unblock" && owner.maxSubUser <= activeSubUsers + 1) {
+      return res.status(405).json({
+        message: "No user balance left",
+      });
+    }
   
     subUser.isBlocked = action === "block";
     await subUser.save();

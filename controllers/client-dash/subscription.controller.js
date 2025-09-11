@@ -434,7 +434,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         ) {
            user.shareCredit = newUsersCount * 10;
           user.subscriptionExpiryDate = new Date(
-            new Date().setFullYear(new Date().getFullYear() + 1)
+            new Date().setFullYear(new Date().getFullYear() + 1) // add two days
           );
         } 
           else if (payment_type !== "AUTH") {
@@ -479,7 +479,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const paymentAmount = parseFloat(data.payment_amount);
 
         if (client && client.Partner) {
-          await calculateCommission(client.userID, paymentAmount, discountCode || null);
+          await calculateCommission(client.userID, paymentAmount, discountCode || null,event);
         }
 
 

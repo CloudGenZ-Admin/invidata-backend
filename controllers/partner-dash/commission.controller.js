@@ -77,10 +77,10 @@ export const checkAndApplyBonus = async (partner, paymentAmount) => {
   }
 };
 
-export const calculateCommission = async (clientID, paymentAmount, couponCode = null) => {
+export const calculateCommission = async (clientID, paymentAmount, couponCode = null, event) => {
   try {
     logger.info('Starting commission calculation process', { clientID, paymentAmount });
-   
+
     const client = await User.findByPk(clientID, {
       include: [{ model: Partner, as: 'Partner' }]
     });
@@ -92,26 +92,43 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
 
     const directPartner = client.Partner;
 
-    
+
     if (!isPartnerSubscriptionActive(directPartner)) {
       logger.warn('Commission calculation stopped: Partner subscription is not active.', { partnerID: directPartner.partnerID });
       return { commissions: [], message: 'Partner subscription expired' };
     }
 
-    //payment type auth and subexpireyDate null then first time payment  ->increase payment Frequncy
-    //payment type auth and subexpireyDate is not null then ->not increasse oayment freqq...
-    //payment type recuring  ->increasse oayment freqq...
-    await client.increment('paymentFrequency');
-    await client.reload();
-    const paymentNumber = client.paymentFrequency;
+    let paymentNumber = client.paymentFrequency || 0;
+    const payment_type = event?.data?.payment_type;
 
-  
+    if (payment_type == "AUTH") {
+      if (client.subscriptionExpiryDate !== null && client.paymentFrequency == 0 ) {
+        paymentNumber = 1;
+        await client.update({ paymentFrequency: 1 });
+      }
+    } else if (payment_type === "RECURRING") {
+      const startDate = new Date(client.subscriptionExpiryDate);
+      const approxStartYear = startDate.getFullYear() - (client.paymentFrequency || 0);
+      const yearsPassed = new Date().getFullYear() - approxStartYear;
+      paymentNumber = yearsPassed + 1;
+      await client.update({ paymentFrequency: paymentNumber });
+    } else {
+      paymentNumber +=1;
+      await client.update({ paymentFrequency: paymentNumber });
+    }
+
+    logger.info("Calculated paymentNumber (year-based)", {
+      clientID,
+      payment_type,
+      paymentNumber,
+    });
+
     let parentPartner = null;
     if (directPartner.parentPartnerID) {
       parentPartner = await Partner.findByPk(directPartner.parentPartnerID);
     }
 
-   
+
     const commissionData = await calculateCommissionData(
       paymentAmount,
       paymentNumber,
@@ -121,7 +138,7 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
 
     let createdCommissions = [];
 
-   
+
     if (couponCode) {
       const coupon = await DiscountCoupon.findOne({ where: { couponCode, isActive: true } });
       if (coupon) {
@@ -167,7 +184,7 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     }
 
     logger.info('Commission calculation successful.', { created: createdCommissions.length, bonuses: bonusCommissions.length });
-   
+
     return {
       commissions: [...createdCommissions, ...bonusCommissions],
       message: `${createdCommissions.length + bonusCommissions.length} commission(s) created successfully`

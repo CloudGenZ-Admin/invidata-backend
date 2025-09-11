@@ -433,15 +433,17 @@ export const handleCashfreeWebhook = async (req, res) => {
             user.subscriptionExpiryDate < new Date())
         ) {
            user.shareCredit = newUsersCount * 10;
-          user.subscriptionExpiryDate = new Date(
-            new Date().setFullYear(new Date().getFullYear() + 1) // add two days
-          );
+           const expiryDate = new Date();
+           expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
+           expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
+           user.subscriptionExpiryDate = expiryDate;
         } 
           else if (payment_type !== "AUTH") {
           user.shareCredit = user.shareCredit + newUsersCount * 10;
-          user.subscriptionExpiryDate = new Date(
-            new Date().setFullYear(new Date().getFullYear() + 1)
-          );
+           const expiryDate = new Date();
+           expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
+           expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
+           user.subscriptionExpiryDate = expiryDate;
         } else if (payment_type == "AUTH") {
           user.shareCredit =
             user.shareCredit + (newUsersCount - existingUserCount) * 10;

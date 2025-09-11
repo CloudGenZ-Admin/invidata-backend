@@ -58,7 +58,7 @@ export const login = async (req, res) => {
         userName: user.userName,
         userEmail:user.userEmail,
         userMobile:user.userMobile,
-        userId:user.userID,
+        userID:user.userID,
         userType: paid ? "Paid" : "Free",
         subscriptionExpiryDate: user.subscriptionExpiryDate
       }

@@ -5,6 +5,7 @@ import cors from 'cors';
 import db from './models/index.js';
 import logger from './utils/logger.js';
 
+import './jobs/subscriptionExpiryJob.js';
 import './jobs/cleanupCron.js'; 
 
 import authRoutes from './routes/auth.routes.js';

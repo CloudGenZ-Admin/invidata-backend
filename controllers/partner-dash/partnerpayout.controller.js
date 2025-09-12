@@ -1,7 +1,7 @@
 import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { Op, literal, fn, col } from 'sequelize';
-
+import { sendPayoutSubmissionEmail } from '../../utils/sendEmail.js';
 const Commission = db.Commission;
 const Partner = db.Partner;
 const Payout = db.Payout;
@@ -140,6 +140,9 @@ export const submitPayoutRequest = async (req, res) => {
     );
 
     await transaction.commit();
+
+     sendPayoutSubmissionEmail(Partner.email, Partner.userName, month, year, totalAmount)
+      .catch(emailErr => logger.error(`Failed to send payout email: ${emailErr.message}`));
 
     res.status(201).json({ message: 'Payout request submitted successfully.', payout });
 

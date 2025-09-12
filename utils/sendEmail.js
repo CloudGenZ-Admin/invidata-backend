@@ -71,6 +71,28 @@ export const sendEmailUsingTemplate = async (to, templateId, params = {}) => {
 };
 
 
+export const sendPayoutSubmissionEmail = async (partnerName, month, year, totalAmount) => {
+  const subject = 'New Payout Request Submitted';
+  const htmlContent = `
+    <p>Hello Admin,</p>
+    <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong>$${totalAmount}</strong>.</p>
+    <p>Please review and approve the payout.</p>
+    <p><strong>Invidata System Notification</strong></p>
+  `;
+
+  const adminEmail = env.BREVO_SENDER_EMAIL;
+
+  try {
+    await sendEmail(adminEmail, subject, htmlContent);
+    logger.info(`Payout submission notification email sent to admin (${adminEmail})`);
+  } catch (error) {
+    logger.error(`Failed to send payout submission email to admin: ${error.message}`);
+  }
+};
+
+
+
+
 // 1️ Email Verification (OTP)
 export const sendVerificationEmail = async (email, otp, userName) => {
   await sendEmailUsingTemplate(email, 1, { userName, otp, expiryTime: '10 minutes' });

@@ -37,6 +37,7 @@ const calculateGST = (amount, state) => {
     };
   }
 };
+
 const calculateGSTByType = (amount, type) => {
   if (type?.toUpperCase() === "CGST+SGST") {
     const cgst = (amount * 9) / 100;

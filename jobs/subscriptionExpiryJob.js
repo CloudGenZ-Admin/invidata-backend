@@ -41,24 +41,12 @@ cron.schedule("*/10 * * * * *", async () => {
       user.subscriptionExpiryDate = null;
       user.shareCredit = 0;
       user.usedCredit = 0;
-      user.maxSubUser=0; 
       user.cashfreeSubscriptionID=null;
       await user.save();
 
       logger.info(
         `Reset Done -> UserID: ${user.userID}, Type: ${user.userType}, shareCredit=0, usedCredit=0`
       );
-
-      if (user.userType === "Multiple User" && user.TeamUsers?.length > 0) {
-        for (const subUser of user.TeamUsers) {
-          subUser.isBlocked = true;
-          await subUser.save();
-
-          logger.info(
-            `Blocked Sub User -> UserID: ${subUser.userID}, Email: ${subUser.userEmail}, ParentID: ${user.userID}`
-          );
-        }
-      }
     }
 
     logger.info("Cron Job Completed: Expired subscriptions processed");

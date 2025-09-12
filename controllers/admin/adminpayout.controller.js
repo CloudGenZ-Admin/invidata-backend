@@ -9,19 +9,23 @@ const User = db.User;
 
 
 export const getMonthlyPayoutRequests = async (req, res) => {
-  const { month, year } = req.query;
+  const { year } = req.query;
 
   try {
     const payouts = await Payout.findAll({
-      where: { month, year },
+      where: { year },
       include: [{ model: Partner, as: 'Partner', attributes: ['fullName', 'email', 'tier'] }],
-      order: [['createdAt', 'DESC']]
+      order: [['month', 'ASC'], ['createdAt', 'DESC']]
     });
 
-    res.status(200).json({ count: payouts.length, payouts });
+
+    res.status(200).json({ 
+      count: payouts.length, 
+      payouts,
+    });
   } catch (err) {
-    logger.error(`Error fetching monthly payouts for ${month}-${year}:`, err);
-    res.status(500).json({ message: 'Failed to fetch monthly payouts.' });
+    logger.error(`Error fetching yearly payouts for ${year}:`, err);
+    res.status(500).json({ message: 'Failed to fetch yearly payouts.' });
   }
 };
 

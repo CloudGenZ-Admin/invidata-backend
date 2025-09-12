@@ -37,7 +37,6 @@ cron.schedule("*/10 * * * * *", async () => {
         logger.error("Subscription already cancelled")
       }
       
-
       user.subscriptionExpiryDate = null;
       user.shareCredit = 0;
       user.usedCredit = 0;

@@ -7,7 +7,6 @@ export const clientCommissionHistorySchema = Joi.object({
 });
 
 export const monthlyPayoutSchema = Joi.object({
-  month: Joi.number().integer().min(1).max(12).required(),
   year: Joi.number().integer().min(2000).max(2100).required()
 });
 

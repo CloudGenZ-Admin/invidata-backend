@@ -102,18 +102,15 @@ export const calculateCommission = async (clientID, paymentAmount, couponCode = 
     const payment_type = event?.data?.payment_type;
 
     if (payment_type == "AUTH") {
-      if (client.subscriptionExpiryDate !== null && client.paymentFrequency == 0 ) {
+      if (client.paymentFrequency == 0) {
         paymentNumber = 1;
         await client.update({ paymentFrequency: 1 });
       }
     } else if (payment_type === "RECURRING") {
-      const startDate = new Date(client.subscriptionExpiryDate);
-      const approxStartYear = startDate.getFullYear() - (client.paymentFrequency || 0);
-      const yearsPassed = new Date().getFullYear() - approxStartYear;
-      paymentNumber = yearsPassed + 1;
-      await client.update({ paymentFrequency: paymentNumber });
-    } else {
-      paymentNumber +=1;
+      // const startDate = new Date(client.subscriptionExpiryDate);
+      // const approxStartYear = startDate.getFullYear() - (client.paymentFrequency || 0);
+      // const yearsPassed = new Date().getFullYear() - approxStartYear;
+      paymentNumber += 1;
       await client.update({ paymentFrequency: paymentNumber });
     }
 

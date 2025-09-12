@@ -19,6 +19,7 @@ export const login = async (req, res) => {
     const { loginId, password, userMachineAddress } = req.body;
     if (!loginId || !password || !userMachineAddress) {
       return res.status(400).json({
+        success:false,
         message: "Login id, password, and machine address are required."
       });
     }
@@ -34,18 +35,16 @@ export const login = async (req, res) => {
     });
 
     if (!user || !(await bcrypt.compare(password, user.userPassword))) {
-      return res.status(401).json({ message: "Invalid credentials." });
+      return res.status(401).json({ success:false, message: "Invalid credentials." });
     }
 
-    
+     
     if (user.userMachineAddress) {
-      if (user.userMachineAddress === userMachineAddress) {
-        return res.status(403).json({ message: "You are already logged in on this system." });
-      } else {
-        return res.status(403).json({ message: "User already logged in on another system." });
+      if (user.userMachineAddress !== userMachineAddress) {
+       
+        return res.status(403).json({ success:false , message: "User already logged in on another system." });
       }
     }
-
 
     user.userMachineAddress = userMachineAddress;
     await user.save();
@@ -65,7 +64,7 @@ export const login = async (req, res) => {
     });
   } catch (err) {
     logger.error("Login error:", err);
-    return res.status(500).json({ message: "Internal server error." });
+    return res.status(500).json({ success: false, message: "Internal server error." });
   }
 };
 
@@ -86,7 +85,7 @@ export const logout = async (req, res) => {
     return res.status(200).json({ success: true, message: "Logged out successfully." });
   } catch (err) {
     logger.error("Logout error:", err);
-    return res.status(500).json({ message: "Internal server error." });
+     return res.status(500).json({ success: false, message: "Internal server error." });
   }
 };
 
@@ -99,7 +98,7 @@ export const getProductVersion = async (req, res) => {
     return res.status(200).json({ success: true, productVersion: version.productVersion });
   } catch (err) {
     logger.error('Version error:', err);
-    return res.status(500).json({ message: 'Internal server error.' });
+     return res.status(500).json({ success: false, message: 'Internal server error.' });
   }
 };
 
@@ -107,26 +106,27 @@ export const getProductVersion = async (req, res) => {
 export const getUserCreditInfo = async (req, res) => {
   try {
     const { userName } = req.body;
-    if (!userName) return res.status(400).json({ message: "userName is required." });
+    if (!userName) return res.status(400).json({ success: false, message: "userName is required." });
 
     const user = await User.findOne({
       where: { [Op.or]: [{ userEmail: userName }, { userMobile: userName }, { userName: userName }] }
     });
 
-    if (!user) return res.status(404).json({ message: "User not found." });
+    if (!user) return res.status(404).json({ success: false, message: "User not found." });
+
 
     if (user.userType === "Free User") {
-      return res.status(200).json({ userType: "Free", message: "No credits available." });
+      return res.status(200).json({  success: true, userType: "Free", message: "No credits available." });
     }
 
     let creditHolder = user;
     if (user.userType === "Sub User") {
 
-      if (!user.parentUserID) return res.status(404).json({ message: "Sub User does not have a parent assigned." });
+      if (!user.parentUserID) return res.status(404).json({  success: false, message: "Sub User does not have a parent assigned." });
 
       creditHolder = await User.findByPk(user.parentUserID);
       
-      if (!creditHolder) return res.status(404).json({ message: "Parent account not found for this Sub User." });
+      if (!creditHolder) return res.status(404).json({  success: false, message: "Parent account not found for this Sub User." });
     }
 
     if (!isPaidUser(creditHolder.subscriptionExpiryDate)) {
@@ -135,10 +135,10 @@ export const getUserCreditInfo = async (req, res) => {
 
     const remainingCredits = Math.max((creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0), 0);
 
-    return res.status(200).json({ remainingCredits });
+    return res.status(200).json({  success: true, remainingCredits });
   } catch (err) {
     logger.error("getUserCreditInfo error:", err);
-    return res.status(500).json({ message: "Internal server error." });
+    return res.status(500).json({ success: false, message: "Internal server error." });
   }
 };
 
@@ -149,7 +149,7 @@ export const deductUserCredits = async (req, res) => {
   try {
     const { userName, amount } = req.body;
     if (!userName || !amount || isNaN(amount) || Number(amount) <= 0) {
-      return res.status(400).json({ message: "Valid userName and positive amount are required." });
+      return res.status(400).json({  success: false, message: "Valid userName and positive amount are required." });
     }
 
     const requestedAmount = Number(amount);
@@ -159,34 +159,35 @@ export const deductUserCredits = async (req, res) => {
       transaction
     });
 
-    if (!user) return res.status(404).json({ message: "User not found." });
-    if (user.userType === "Free User") return res.status(403).json({ message: "Cannot deduct credits from a Free User account." });
+    if (!user) return res.status(404).json({  success: false, message: "User not found." });
+    if (user.userType === "Free User") return res.status(403).json({  success: false, message: "Cannot deduct credits from a Free User account." });
 
     let creditHolder = user;
     if (user.userType === "Sub User") {
-      if (!user.parentUserID) return res.status(404).json({ message: "Sub User does not have a parent assigned." });
+      if (!user.parentUserID) return res.status(404).json({   success: false, message: "Sub User does not have a parent assigned." });
       creditHolder = await User.findByPk(user.parentUserID, { transaction });
-      if (!creditHolder) return res.status(404).json({ message: "Parent account not found for this Sub User." });
+      if (!creditHolder) return res.status(404).json({  success: false, message: "Parent account not found for this Sub User." });
     }
 
     if (!isPaidUser(creditHolder.subscriptionExpiryDate)) {
-      return res.status(403).json({ message: "Credits can only be deducted from a Paid account." });
+      return res.status(403).json({  success: false, message: "Credits can only be deducted from a Paid account." });
     }
 
     const remainingCredits = (creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0);
-    if (requestedAmount > remainingCredits) return res.status(400).json({ message: "Insufficient credits." });
+    if (requestedAmount > remainingCredits) return res.status(400).json({  success: false, message: "Insufficient credits." });
 
     creditHolder.usedCredit += requestedAmount;
     await creditHolder.save({ transaction });
     await transaction.commit();
 
     return res.status(200).json({
+      success: true,
       message: "Credits deducted successfully.",
       newBalance: creditHolder.shareCredit - creditHolder.usedCredit
     });
   } catch (err) {
     await transaction.rollback();
     logger.error("deductUserCredits error:", err);
-    return res.status(500).json({ message: "Internal server error." });
+    return res.status(500).json({  success: false, message: "Internal server error." });
   }
 };

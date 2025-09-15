@@ -58,16 +58,16 @@ const calculateGSTByType = (amount, type) => {
 };
 
 const calculateGSTFromTotal = (totalPrice, gstType) => {
-    let baseAmount, gstDetails;
+  let baseAmount, gstDetails;
 
-    baseAmount = totalPrice / 1.18;
-    gstDetails = calculateGSTByType(baseAmount, gstType);
+  baseAmount = totalPrice / 1.18;
+  gstDetails = calculateGSTByType(baseAmount, gstType);
 
-    return {
-        baseAmount: Number(baseAmount.toFixed(2)),
-        ...gstDetails,
-        totalAmount: Number(totalPrice.toFixed(2))
-    };
+  return {
+    baseAmount: Number(baseAmount.toFixed(2)),
+    ...gstDetails,
+    totalAmount: Number(totalPrice.toFixed(2))
+  };
 };
 
 const getDiscountDetails = async (basePrice, discountCode) => {
@@ -128,10 +128,17 @@ export const purchaseSubscription = async (req, res) => {
       return res.status(400).json({ message: "User count must be positive." });
     }
 
+ if (user.maxSubUser && userCount < user.maxSubUser) {
+      return res.status(400).json({
+        message: `You cannot downgrade users. Minimum allowed is ${user.maxSubUser}.`,
+      });
+    }
+
+
     const { authPrice, renewalPrice, discountInfo } = await calculatePrice(userCount, discountCode);
     const { gstAmount, gstType, breakdown } = calculateGST(authPrice, user.addressState);
     const totalPayable = authPrice + gstAmount;
-    const finalRenewalPrice=calculateGSTByType(renewalPrice, gstType).gstAmount + renewalPrice
+    const finalRenewalPrice = calculateGSTByType(renewalPrice, gstType).gstAmount + renewalPrice
 
     if (discountCode && !discountInfo.discountApplied) {
       return res.status(400).json({ message: discountInfo.message });
@@ -264,6 +271,8 @@ export const addUsers = async (req, res) => {
     const { count } = req.body;
     const user = req.user;
 
+
+
     if (!count || count < 1) {
       logger.warn("Invalid add users request", { userId: user?.userID, count });
       return res.status(400).json({ message: "Invalid user count." });
@@ -277,14 +286,15 @@ export const addUsers = async (req, res) => {
 
     const totalUser = user.maxSubUser + count;
 
+
     const baseAuthAmount = count * cfg.clientMonthlyFee * monthsLeft;
     const baseRecurringAmount = totalUser * cfg.clientMonthlyFee * 12;
 
     // GST Calculation
     const { gstAmount, gstType, breakdown } = calculateGST(baseAuthAmount, user.addressState);
-    const { gstAmount:recurringAmountgstAmount, gstType:recurringAmountgstType, breakdown:recurringAmountBreakdown } = calculateGST(baseRecurringAmount, user.addressState);
+    const { gstAmount: recurringAmountgstAmount, gstType: recurringAmountgstType, breakdown: recurringAmountBreakdown } = calculateGST(baseRecurringAmount, user.addressState);
     const totalAuthAmount = baseAuthAmount + gstAmount;
-    const finalRecurringAmount= baseRecurringAmount + recurringAmountgstAmount;
+    const finalRecurringAmount = baseRecurringAmount + recurringAmountgstAmount;
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -371,7 +381,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
 
         const gstType =
-        subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
+          subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
         const discountCode =
           subscriptionData?.subscription_tags?.discountCode || null;
         const userId = subscriptionData?.subscription_tags?.userId;
@@ -379,7 +389,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const totalPrice =
           parseFloat(data.payment_amount) || 0;
 
-        const { baseAmount,gstAmount,breakdown }=calculateGSTFromTotal(totalPrice, gstType)
+        const { baseAmount, gstAmount, breakdown } = calculateGSTFromTotal(totalPrice, gstType)
         const authPrice = baseAmount;
         logger.info("Calculated amounts from webhook", {
           totalPrice,
@@ -433,18 +443,18 @@ export const handleCashfreeWebhook = async (req, res) => {
           (!user.subscriptionExpiryDate ||
             user.subscriptionExpiryDate < new Date())
         ) {
-           user.shareCredit = newUsersCount * 10;
-           const expiryDate = new Date();
-           expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
-           expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
-           user.subscriptionExpiryDate = expiryDate;
-        } 
-          else if (payment_type !== "AUTH") {
+          user.shareCredit = newUsersCount * 10;
+          const expiryDate = new Date();
+          expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
+          expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
+          user.subscriptionExpiryDate = expiryDate;
+        }
+        else if (payment_type !== "AUTH") {
           user.shareCredit = user.shareCredit + newUsersCount * 10;
-           const expiryDate = new Date();
-           expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
-           expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
-           user.subscriptionExpiryDate = expiryDate;
+          const expiryDate = new Date();
+          expiryDate.setFullYear(expiryDate.getFullYear() + 1); // Add 1 year
+          expiryDate.setDate(expiryDate.getDate() + 2); // Add 2 days
+          user.subscriptionExpiryDate = expiryDate;
         } else if (payment_type == "AUTH") {
           user.shareCredit =
             user.shareCredit + (newUsersCount - existingUserCount) * 10;
@@ -474,7 +484,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         const client = await User.findByPk(user.userID, {
           include: [{
-              model: Partner,
+            model: Partner,
             as: 'Partner',
             include: [{ model: Partner, as: 'ParentPartner' }]
           }]
@@ -482,7 +492,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const paymentAmount = parseFloat(data.payment_amount);
 
         if (client && client.Partner) {
-          await calculateCommission(client.userID, paymentAmount, discountCode || null,event);
+          await calculateCommission(client.userID, paymentAmount, discountCode || null, event);
         }
 
 

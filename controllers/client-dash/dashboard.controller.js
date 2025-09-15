@@ -45,7 +45,7 @@ export const getProfile = async (req, res) => {
 
 export const updateProfile = async (req, res) => {
   try {
-    const { userFullname, userEmail, userMobile, addressStreet  , addressCity ,addressState,addressPincode} = req.body;
+    const { userFullname, userEmail, userMobile, addressStreet, addressCity, addressState, addressPincode, addressCountry } = req.body;
     const currentUser = req.user; 
 
  
@@ -90,9 +90,19 @@ export const updateProfile = async (req, res) => {
     
     currentUser.addressStreet = addressStreet ?? currentUser.addressStreet;
     currentUser.addressCity = addressCity ?? currentUser.addressCity;
-    currentUser.addressState = addressState ?? currentUser.addressState;
-    currentUser.addressPincode = addressPincode ?? currentUser.addressPincode;
-
+    
+    // Handle country field
+    currentUser.addressCountry = addressCountry ?? currentUser.addressCountry;
+    
+    // Only update state and pincode for India users
+    if (addressCountry === 'India') {
+      currentUser.addressState = addressState ?? currentUser.addressState;
+      currentUser.addressPincode = addressPincode ?? currentUser.addressPincode;
+    } else if (addressCountry === 'Other') {
+      // Clear state and pincode for non-India users
+      currentUser.addressState = null;
+      currentUser.addressPincode = null;
+    }
 
     
     await currentUser.save();

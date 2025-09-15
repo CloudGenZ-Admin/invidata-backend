@@ -11,19 +11,18 @@ export const registerSchema = Joi.object({
     'string.min': 'Password must be at least 8 characters long.'
   }),
 
-
-  country: Joi.string().required(),
+  country: Joi.string().valid('India', 'Other').required(),
   addressStreet: Joi.string().max(255).required(),
   addressCity: Joi.string().max(100).required(),
   addressState: Joi.string().max(100).when('country', {
     is: 'India',
     then: Joi.required(),
-    otherwise: Joi.allow('', null)
+    otherwise: Joi.optional().allow('', null)
   }),
   addressPincode: Joi.string().max(15).when('country', {
     is: 'India',
     then: Joi.required(),
-    otherwise: Joi.allow('', null)
+    otherwise: Joi.optional().allow('', null)
   }),
   
   referral: Joi.string().allow('', null) 
@@ -89,18 +88,18 @@ export const registerWithReferralSchema = Joi.object({
   userPassword: Joi.string().min(8).required().messages({
     'string.min': 'Password must be at least 8 characters long.'
   }),
-  country: Joi.string().required(),
+  country: Joi.string().valid('India', 'Other').required(),
   addressStreet: Joi.string().required(),
   addressCity: Joi.string().required(),
   addressState: Joi.string().when('country', {
     is: 'India',
     then: Joi.required(),
-    otherwise: Joi.allow('', null)
+    otherwise: Joi.optional().allow('', null)
   }),
   addressPincode: Joi.string().when('country', {
     is: 'India',
     then: Joi.required(),
-    otherwise: Joi.allow('', null)
+    otherwise: Joi.optional().allow('', null)
   }),
   
   referral: Joi.string().length(8).alphanum().required().messages({

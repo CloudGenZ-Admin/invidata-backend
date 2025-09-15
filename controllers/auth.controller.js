@@ -63,10 +63,10 @@ const findUserByIdentifier = async (identifier) => {
 export const register = async (req, res) => {
   let newUser = null;
   try {
-    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, country,referral } = req.body;
+    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, country, referral } = req.body;
 
-    if (!userFullname || !userName || !userEmail || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode || !country) {
-      return res.status(400).json({ message: 'Full name, username, email, password, and country and primary address details are required.' });
+    if (!userFullname || !userName || !userEmail || !userPassword || !addressStreet || !addressCity || !country) {
+      return res.status(400).json({ message: 'Full name, username, email, password, address, and country are required.' });
     }
 
      if (country === 'India' && (!addressState || !addressPincode)) {
@@ -86,11 +86,10 @@ export const register = async (req, res) => {
 
     const hashed = await bcrypt.hash(userPassword, 12);
 
-
     const otp = generateOTP();
     const hashedOTP = hashOTP(otp);
 
-    newUser = await User.create({
+    const userData = {
       userFullname,
       userName,
       userEmail,
@@ -98,8 +97,8 @@ export const register = async (req, res) => {
       userPassword: hashed,
       addressStreet,
       addressCity,
-      addressState,
-      addressPincode,
+      addressState: country === 'India' ? addressState : null,
+      addressPincode: country === 'India' ? addressPincode : null,
       addressCountry: country,
       referral,
       userEmailOTPVerified: 'No',
@@ -107,7 +106,9 @@ export const register = async (req, res) => {
       isVerified: false,
       otp: hashedOTP,
       otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    });
+    };
+
+    newUser = await User.create(userData);
 
     await sendVerificationEmail(userEmail, otp);
     logger.info(`Signup Email OTP for ${userEmail}: ${otp}`);
@@ -726,8 +727,8 @@ export const registerWithReferral = async (req, res) => {
         userPassword: hashed,
         addressStreet,
         addressCity,
-        addressState,
-        addressPincode,
+        addressState: country === 'India' ? addressState : null,
+        addressPincode: country === 'India' ? addressPincode : null,
         addressCountry: country,
         registrationStatus: 'Completed',
         otp: hashedOTP,
@@ -749,8 +750,8 @@ export const registerWithReferral = async (req, res) => {
         userPassword: hashed,
         addressStreet,
         addressCity,
-        addressState,
-        addressPincode,
+        addressState: country === 'India' ? addressState : null,
+        addressPincode: country === 'India' ? addressPincode : null,
         addressCountry: country,
         referral,
         partnerID: referringPartner.partnerID,

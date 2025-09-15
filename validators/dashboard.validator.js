@@ -8,9 +8,17 @@ export const updateProfileSchema = Joi.object({
   }),
   addressStreet: Joi.string().max(255).allow('', null),
   addressCity: Joi.string().max(100).allow('', null),
-  addressState: Joi.string().max(100).allow('', null),
-  addressPincode: Joi.string().max(15).allow('', null),
-
+  addressCountry: Joi.string().valid('India', 'Other').optional(),
+  addressState: Joi.string().max(100).when('addressCountry', {
+    is: 'India',
+    then: Joi.optional().allow('', null),
+    otherwise: Joi.optional().allow('', null)
+  }),
+  addressPincode: Joi.string().max(15).when('addressCountry', {
+    is: 'India', 
+    then: Joi.optional().allow('', null),
+    otherwise: Joi.optional().allow('', null)
+  }),
 });
 
 export const addSubUserSchema = Joi.object({

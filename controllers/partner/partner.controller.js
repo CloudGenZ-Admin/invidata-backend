@@ -658,8 +658,8 @@ export const completeProfile = async (req, res) => {
         companyWebsite,
         addressStreet,
         addressCity,
-        addressState,
-        addressPincode,
+        addressState: country === 'India' ? addressState : null,
+        addressPincode: country === 'India' ? addressPincode : null,
         country,
         tier,
         isProfileComplete: true,
@@ -1236,6 +1236,8 @@ export const updatePartnerProfile = async (req, res) => {
       country
     } = req.body;
 
+    const finalAddressState = country === 'India' ? addressState : null;
+    const finalAddressPincode = country === 'India' ? addressPincode : null;
 
     let finalMobileNumber = mobileNumber;
     if (mobileNumber && mobileNumber.trim()) {
@@ -1272,8 +1274,8 @@ export const updatePartnerProfile = async (req, res) => {
         companyWebsite,
         addressStreet,
         addressCity,
-        addressState,
-        addressPincode,
+        addressState: finalAddressState,
+        addressPincode: finalAddressPincode,
         country,
       }, { transaction: t });
     } else {
@@ -1293,8 +1295,8 @@ export const updatePartnerProfile = async (req, res) => {
         companyWebsite,
         addressStreet,
         addressCity,
-        addressState,
-        addressPincode,
+        addressState: finalAddressState,
+        addressPincode: finalAddressPincode,
         country,
       }, { transaction: t });
     }

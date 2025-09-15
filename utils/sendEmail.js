@@ -75,7 +75,7 @@ export const sendPayoutSubmissionEmail = async (partnerName, month, year, totalA
   const subject = 'New Payout Request Submitted';
   const htmlContent = `
     <p>Hello Admin,</p>
-    <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong>$${totalAmount}</strong>.</p>
+    <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong>₹${totalAmount}</strong>.</p>
     <p>Please review and approve the payout.</p>
     <p><strong>Invidata System Notification</strong></p>
   `;

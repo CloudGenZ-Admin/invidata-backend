@@ -42,7 +42,7 @@ export const generateMonthlyPayout = async (req, res) => {
   const { month, year } = req.body;
 
   try {
-   
+
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 0, 23, 59, 59);
 
@@ -56,7 +56,7 @@ export const generateMonthlyPayout = async (req, res) => {
 
     const totalAmount = commissions.reduce((sum, c) => sum + parseFloat(c.amount), 0);
 
-   
+
     const subDistributors = await Partner.findAll({
       where: { parentPartnerID: partnerID, status: 'Approved' },
       attributes: ['partnerID'],
@@ -88,10 +88,10 @@ export const generateMonthlyPayout = async (req, res) => {
 
 
 export const submitPayoutRequest = async (req, res) => {
-  const { partnerID } = req.partner; 
+  const { partnerID } = req.partner;
   const { month, year, commissionIDs, totalAmount } = req.body;
 
- 
+
   if (!month || !year || !commissionIDs || !Array.isArray(commissionIDs) || commissionIDs.length === 0 || !totalAmount) {
     return res.status(400).json({ message: 'Missing required fields for payout submission.' });
   }
@@ -99,13 +99,13 @@ export const submitPayoutRequest = async (req, res) => {
   const transaction = await db.sequelize.transaction();
 
   try {
-    
+
     const commissions = await Commission.findAll({
       where: {
         commissionID: { [Op.in]: commissionIDs },
         partnerID: partnerID,
-        status: 'Pending', 
-        payoutID: null      
+        status: 'Pending',
+        payoutID: null
       },
       transaction
     });
@@ -115,21 +115,21 @@ export const submitPayoutRequest = async (req, res) => {
       return res.status(400).json({ message: 'One or more commissions are invalid or already submitted.' });
     }
 
-  
+
     const payout = await Payout.create({
       partnerID,
       month,
       year,
       totalAmount,
-      status: 'Pending Review', 
+      status: 'Pending Review',
       submissionDate: new Date(),
     }, { transaction });
 
-  
+
     await Commission.update(
-      { 
-        status: 'Pending Review', 
-        payoutID: payout.payoutID 
+      {
+        status: 'Pending Review',
+        payoutID: payout.payoutID
       },
       {
         where: {
@@ -141,8 +141,17 @@ export const submitPayoutRequest = async (req, res) => {
 
     await transaction.commit();
 
-     sendPayoutSubmissionEmail(Partner.email, Partner.userName, month, year, totalAmount)
+    const partner = await Partner.findByPk(partnerID);
+
+    if (!partner) {
+      await transaction.rollback();
+      return res.status(404).json({ message: 'Partner not found.' });
+    }
+
+   
+    sendPayoutSubmissionEmail(partner.userName, month, year, totalAmount)
       .catch(emailErr => logger.error(`Failed to send payout email: ${emailErr.message}`));
+
 
     res.status(201).json({ message: 'Payout request submitted successfully.', payout });
 
@@ -160,31 +169,31 @@ export const getPartnerCommissions = async (req, res) => {
 
   try {
     if (!month || !year) {
-        return res.status(400).json({ message: 'Month and year are required.' });
+      return res.status(400).json({ message: 'Month and year are required.' });
     }
-        
+
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 0, 23, 59, 59);
 
-    
+
     const pendingCommissions = await Commission.findAll({
       where: {
         partnerID,
-        status: 'Pending', 
+        status: 'Pending',
         commissionDate: { [Op.between]: [start, end] }
       },
       include: [{ model: User, as: 'Client', attributes: ['userFullname', 'userEmail'] }],
       order: [['commissionDate', 'ASC']]
     });
 
-   
+
     const pastPayouts = await Payout.findAll({
-        where: {
-            partnerID,
-            month,
-            year
-        },
-        order: [['submissionDate', 'DESC']]
+      where: {
+        partnerID,
+        month,
+        year
+      },
+      order: [['submissionDate', 'DESC']]
     });
 
 

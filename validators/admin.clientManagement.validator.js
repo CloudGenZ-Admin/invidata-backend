@@ -12,8 +12,21 @@ export const createClientSchema = Joi.object({
   partnerID: Joi.number().integer().optional().allow(null), 
   addressStreet: Joi.string().optional().allow('', null),
   addressCity: Joi.string().optional().allow('', null),
-  addressState: Joi.string().optional().allow('', null),
-  addressPincode: Joi.string().optional().allow('', null),
+  country: Joi.string().valid('India', 'Other').optional(),
+  addressState: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'State is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
+  addressPincode: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'Pincode is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
 
   
   userType: Joi.string()
@@ -49,8 +62,21 @@ export const updateClientSchema = Joi.object({
   }),
   addressStreet: Joi.string().optional().allow('', null),
   addressCity: Joi.string().optional().allow('', null),
-  addressState: Joi.string().optional().allow('', null),
-  addressPincode: Joi.string().optional().allow('', null),
+  country: Joi.string().valid('India', 'Other').optional(),
+  addressState: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'State is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
+  addressPincode: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'Pincode is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
   isVerified: Joi.boolean().optional(), 
   registrationStatus: Joi.string().valid('Invited', 'Completed').optional(),
   

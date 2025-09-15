@@ -67,10 +67,15 @@ export const createClientByAdmin = async (req, res) => {
       addressCity,
       addressState,
       addressPincode,
+      country,
       userType = 'Single User', 
       maxSubUser,
       ...rest
     } = req.body;
+
+    // Handle conditional state and pincode based on country
+    const finalAddressState = country === 'India' ? addressState : null;
+    const finalAddressPincode = country === 'India' ? addressPincode : null;
 
   
     if (await User.findOne({ where: { userEmail } })) {
@@ -124,8 +129,9 @@ export const createClientByAdmin = async (req, res) => {
       userMobile: finalUserMobile,
       addressStreet,
       addressCity,
-      addressState,
-      addressPincode,
+      addressState: finalAddressState,
+      addressPincode: finalAddressPincode,
+      addressCountry: country,
       userPassword: hashedPassword,
       userType,
       planName,
@@ -170,6 +176,20 @@ export const updateClientByAdmin = async (req, res) => {
     const originalUserType = client.userType;
     const updateData = { ...req.body }; 
     const newUserType = updateData.userType;
+
+    // Handle country-specific address logic
+    const { country } = updateData;
+    if (country) {
+      if (country === 'India') {
+        // Keep state and pincode as provided
+        updateData.addressCountry = country;
+      } else {
+        // Clear state and pincode for non-India countries
+        updateData.addressCountry = country;
+        updateData.addressState = null;
+        updateData.addressPincode = null;
+      }
+    }
 
     //  DOWNGRADE (Multiple -> Single)
     if (originalUserType === 'Multiple User' && newUserType === 'Single User') {

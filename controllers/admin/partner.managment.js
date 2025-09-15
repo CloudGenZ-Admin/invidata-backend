@@ -238,7 +238,7 @@ export const updatePartnerByAdmin = async (req, res) => {
         const {
             fullName, mobileNumber, altEmail, whatsappNumber, companyName, businessType, gstNumber,
             panNumber, companyWebsite, addressStreet, addressCity, addressState, addressPincode,
-            tier,subscriptionExpiryDate,
+            tier, subscriptionExpiryDate, country,
             ...otherUpdateData
         } = req.body;
 
@@ -310,6 +310,9 @@ export const updatePartnerByAdmin = async (req, res) => {
             }
         }
 
+        const finalAddressState = country === 'India' ? addressState : null;
+        const finalAddressPincode = country === 'India' ? addressPincode : null;
+
         await partner.update({
             fullName,
             mobileNumber: finalMobileNumber,
@@ -322,10 +325,11 @@ export const updatePartnerByAdmin = async (req, res) => {
             companyWebsite,
             addressStreet,
             addressCity,
-            addressState,
-            addressPincode,
+            addressState: finalAddressState,
+            addressPincode: finalAddressPincode,
             tier,
             subscriptionExpiryDate,
+            country,
             ...otherUpdateData
         }, { transaction: t });
 

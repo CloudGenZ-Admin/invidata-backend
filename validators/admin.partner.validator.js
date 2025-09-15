@@ -57,8 +57,21 @@ export const updatePartnerSchema = Joi.object({
   }),
   addressStreet: Joi.string().optional(),
   addressCity: Joi.string().optional(),
-  addressState: Joi.string().optional(),
-  addressPincode: Joi.string().optional(),
+  country: Joi.string().valid('India', 'Other').optional(),
+  addressState: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'State is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
+  addressPincode: Joi.when('country', {
+    is: 'India',
+    then: Joi.string().required().messages({
+      'any.required': 'Pincode is required when country is India',
+    }),
+    otherwise: Joi.string().allow('', null).optional(),
+  }),
   tier: Joi.string().valid('Silver', 'Gold', 'Platinum').optional(),
    subscriptionExpiryDate: Joi.date().allow(null, '').optional().messages({
     'date.base': 'Subscription expiry date must be a valid date',

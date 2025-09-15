@@ -162,6 +162,10 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.STRING(15)
     },
 
+     addressCountry: {
+      type: DataTypes.STRING(100)
+    },
+
 
 
     userEmailOTPVerified: { type: DataTypes.STRING, defaultValue: 'Yes' },

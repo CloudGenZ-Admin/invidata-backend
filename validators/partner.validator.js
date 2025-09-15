@@ -16,20 +16,20 @@ export const registerSchema = Joi.object({
 
 export const loginSchema = Joi.object({
   identifier: Joi.alternatives().try(
-    Joi.string().email(),        
-    Joi.string().pattern(/^[0-9]{7,15}$/), 
-    Joi.string().min(3).max(150) 
+    Joi.string().email(),
+    Joi.string().pattern(/^[0-9]{7,15}$/),
+    Joi.string().min(3).max(150)
   ).required(),
-  
+
   password: Joi.string().required()
 });
-  
+
 
 export const otpVerifySchema = Joi.object({
   email: Joi.string().email().required(),
   otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
-      'string.length': 'OTP must be 6 digits.',
-      'string.pattern.base': 'OTP must only contain numbers.'
+    'string.length': 'OTP must be 6 digits.',
+    'string.pattern.base': 'OTP must only contain numbers.'
   })
 });
 
@@ -90,19 +90,33 @@ export const completeProfileSchema = Joi.object({
     'string.base': 'City must be a string',
   }),
 
-  addressState: Joi.string().required().messages({
-    'any.required': 'State is required',
+  country: Joi.string().required().messages({
+    'any.required': 'Country is required',
+    'string.base': 'Country must be a string',
+  }),
+
+  addressState: Joi.string().when('country', {
+    is: 'India',
+    then: Joi.string().required(),
+    otherwise: Joi.string().optional().allow('', null),
+  }).messages({
+    'any.required': 'State is required when country is India.',
     'string.base': 'State must be a string',
   }),
 
-  addressPincode: Joi.string().required().messages({
-    'any.required': 'Pincode is required',
+  addressPincode: Joi.string().when('country', {
+    is: 'India',
+    then: Joi.string().required(),
+    otherwise: Joi.string().optional().allow('', null),
+  }).messages({
+    'any.required': 'Pincode is required when country is India.',
     'string.base': 'Pincode must be a string',
   }),
 
+
   tier: Joi.string().valid('Silver', 'Gold', 'Platinum').required().messages({
     'any.only': 'Tier must be one of Tier1, Tier2, or Tier3',
-    'any.required': 'Tier is required', 
+    'any.required': 'Tier is required',
   }),
 
 }).options({ abortEarly: false });
@@ -113,7 +127,7 @@ export const twoFaVerifySchema = Joi.object({
     'string.length': 'OTP must be 6 digits.',
     'string.pattern.base': 'OTP must only contain numbers.'
   })
-}); 
+});
 
 export const emailOtpSchema = Joi.object({
   email: Joi.string().email().required(),
@@ -207,15 +221,16 @@ export const updatePartnerProfileSchema = Joi.object({
   }),
   addressStreet: Joi.string().optional(),
   addressCity: Joi.string().optional(),
+  country: Joi.string().optional(),
   addressState: Joi.string().optional(),
   addressPincode: Joi.string().optional(),
 }).options({ abortEarly: false });
 
 export const resendReferralSchema = Joi.object({
-    clientEmail: Joi.string().email().required().messages({
-        'string.empty': 'Client email is required.',
-        'string.email': 'Please provide a valid email address.',
-    }),
+  clientEmail: Joi.string().email().required().messages({
+    'string.empty': 'Client email is required.',
+    'string.email': 'Please provide a valid email address.',
+  }),
 });
 
 export const unlinkClientSchema = Joi.object({

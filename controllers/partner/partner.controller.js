@@ -633,6 +633,7 @@ export const completeProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        country,
         tier,
       } = req.body;
 
@@ -659,6 +660,7 @@ export const completeProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        country,
         tier,
         isProfileComplete: true,
         status: "Pending",
@@ -1230,7 +1232,8 @@ export const updatePartnerProfile = async (req, res) => {
       addressStreet,
       addressCity,
       addressState,
-      addressPincode
+      addressPincode,
+      country
     } = req.body;
 
 
@@ -1271,6 +1274,7 @@ export const updatePartnerProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        country,
       }, { transaction: t });
     } else {
 
@@ -1291,6 +1295,7 @@ export const updatePartnerProfile = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        country,
       }, { transaction: t });
     }
 

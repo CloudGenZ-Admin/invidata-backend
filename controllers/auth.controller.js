@@ -63,10 +63,14 @@ const findUserByIdentifier = async (identifier) => {
 export const register = async (req, res) => {
   let newUser = null;
   try {
-    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, referral } = req.body;
+    const { userFullname, userName, userEmail, userMobile, userPassword, addressStreet, addressCity, addressState, addressPincode, country,referral } = req.body;
 
-    if (!userFullname || !userName || !userEmail || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode) {
-      return res.status(400).json({ message: 'Full name, username, email, password, and address are required.' });
+    if (!userFullname || !userName || !userEmail || !userPassword || !addressStreet || !addressCity || !addressState || !addressPincode || !country) {
+      return res.status(400).json({ message: 'Full name, username, email, password, and country and primary address details are required.' });
+    }
+
+     if (country === 'India' && (!addressState || !addressPincode)) {
+        return res.status(400).json({ message: 'State and Pincode are required for India.' });
     }
 
     if (await User.findOne({ where: { userEmail } })) {
@@ -96,6 +100,7 @@ export const register = async (req, res) => {
       addressCity,
       addressState,
       addressPincode,
+      addressCountry: country,
       referral,
       userEmailOTPVerified: 'No',
       userMobileOTPVerified: userMobile ? 'No' : 'Yes',
@@ -626,6 +631,7 @@ export const registerWithReferral = async (req, res) => {
       addressCity,
       addressState,
       addressPincode,
+      country,
       referral
     } = req.body;
 
@@ -722,6 +728,7 @@ export const registerWithReferral = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        addressCountry: country,
         registrationStatus: 'Completed',
         otp: hashedOTP,
         otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000)
@@ -744,6 +751,7 @@ export const registerWithReferral = async (req, res) => {
         addressCity,
         addressState,
         addressPincode,
+        addressCountry: country,
         referral,
         partnerID: referringPartner.partnerID,
         registrationStatus: 'Completed',

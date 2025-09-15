@@ -91,6 +91,11 @@ export default (sequelize) => {
       type: DataTypes.STRING(15)
     },
 
+    country: {
+      type: DataTypes.STRING(100),
+      allowNull: true
+    },
+
     tier: {
       type: DataTypes.ENUM('Silver', 'Gold', 'Platinum'),
       allowNull: true,

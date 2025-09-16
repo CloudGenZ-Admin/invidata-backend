@@ -766,7 +766,7 @@ export const enableAutoRenewal = async (req, res) => {
         authorization_amount_refund: false,
       },
       subscription_meta: {
-        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/webhook`,
       },
       subscription_first_charge_time: firstChargeDate.toISOString(),
       subscription_tags: {

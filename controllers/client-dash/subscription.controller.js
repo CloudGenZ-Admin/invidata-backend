@@ -392,9 +392,8 @@ export const handleCashfreeWebhook = async (req, res) => {
 
 
 
-        if (subscriptionType === 'RE_ENABLE_RENEWAL') {
-          logger.info("Processing re-enable auto-renewal webhook", { userId, subscriptionId });
-
+        if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
+          logger.info("Processing RE_ENABLE_RENEWAL logic for user", { userId, subscriptionId });
 
           user.cashfreeSubscriptionID = subscriptionId;
           await user.save();
@@ -403,6 +402,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
           return res.status(200).send("Webhook processed for renewal setup");
         }
+
 
         const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
         const discountCode = subscriptionData?.subscription_tags?.discountCode || null;
@@ -729,10 +729,12 @@ export const enableAutoRenewal = async (req, res) => {
     }
     const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
     const finalRecurringAmount = baseRecurringAmount + gstAmount;
-   
+
     if (finalRecurringAmount < 1) {
       throw new Error("Invalid finalRecurringAmount. It must be at least 1.");
     }
+
+
 
 
 
@@ -770,7 +772,7 @@ export const enableAutoRenewal = async (req, res) => {
         userId: String(user.userID),
         userCount: String(user.maxSubUser),
         gstType,
-        type: 'RE_ENABLE_RENEWAL',
+        type: 'AUTH',
         autoRenewal: "true",
       },
     };

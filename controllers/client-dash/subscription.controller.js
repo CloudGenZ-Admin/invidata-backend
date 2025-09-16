@@ -128,7 +128,7 @@ export const purchaseSubscription = async (req, res) => {
       return res.status(400).json({ message: "User count must be positive." });
     }
 
- if (user.maxSubUser && userCount < user.maxSubUser) {
+    if (user.maxSubUser && userCount < user.maxSubUser) {
       return res.status(400).json({
         message: `You cannot downgrade users. Minimum allowed is ${user.maxSubUser}.`,
       });
@@ -380,7 +380,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
 
-          const userId = subscriptionData?.subscription_tags?.userId;
+        const userId = subscriptionData?.subscription_tags?.userId;
         const subscriptionType = subscriptionData?.subscription_tags?.type; // Get the type from tags
 
         const user = await User.findOne({ where: { userID: userId } });
@@ -391,16 +391,16 @@ export const handleCashfreeWebhook = async (req, res) => {
         }
 
 
-     
+
         if (subscriptionType === 'RE_ENABLE_RENEWAL') {
           logger.info("Processing re-enable auto-renewal webhook", { userId, subscriptionId });
-          
-        
+
+
           user.cashfreeSubscriptionID = subscriptionId;
           await user.save();
 
           logger.info("Auto-renewal successfully enabled in DB for user", { userId });
-        
+
           return res.status(200).send("Webhook processed for renewal setup");
         }
 
@@ -408,7 +408,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const discountCode = subscriptionData?.subscription_tags?.discountCode || null;
         // const userId = subscriptionData?.subscription_tags?.userId;
         const userCount = subscriptionData?.subscription_tags?.userCount;
-        const totalPrice =parseFloat(data.payment_amount) || 0;
+        const totalPrice = parseFloat(data.payment_amount) || 0;
 
         const { baseAmount, gstAmount, breakdown } = calculateGSTFromTotal(totalPrice, gstType)
         const authPrice = baseAmount;
@@ -422,7 +422,7 @@ export const handleCashfreeWebhook = async (req, res) => {
           breakdown
         });
 
-        
+
 
         const existingUserCount = user.maxSubUser;
 
@@ -691,10 +691,10 @@ export const disableAutoRenewal = async (req, res) => {
     }
 
     await cancelSubscription(subscriptionId);
-    
+
     user.cashfreeSubscriptionID = null;
     await user.save();
-    
+
     logger.info("Auto-renewal disabled for user", { userId: user.userID, subscriptionId });
     return res.status(200).json({ success: true, message: "Auto-renewal has been successfully disabled." });
 
@@ -724,10 +724,18 @@ export const enableAutoRenewal = async (req, res) => {
     if (!cfg) throw new Error("System configuration not found");
 
     const baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
+    if (baseRecurringAmount < 1) {
+      throw new Error("Invalid baseRecurringAmount. It must be at least 1.");
+    }
     const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
     const finalRecurringAmount = baseRecurringAmount + gstAmount;
 
-    
+    if (finalRecurringAmount < 1) {
+      throw new Error("Invalid finalRecurringAmount. It must be at least 1.");
+    }
+
+
+
     const firstChargeDate = new Date(user.subscriptionExpiryDate);
     firstChargeDate.setDate(firstChargeDate.getDate() - 2);
 
@@ -742,8 +750,8 @@ export const enableAutoRenewal = async (req, res) => {
       plan_details: {
         plan_name: user.maxSubUser === 1 ? "Single User Plan" : "Multi User Plan",
         plan_type: "PERIODIC",
-        plan_amount: finalRecurringAmount,
-        plan_max_amount: finalRecurringAmount,
+        plan_amount: Math.max(1, Math.round(finalRecurringAmount)),
+        plan_max_amount: Math.max(1, Math.round(finalRecurringAmount)),
         plan_max_cycles: 0,
         plan_intervals: 1,
         plan_interval_type: "YEAR",
@@ -763,9 +771,19 @@ export const enableAutoRenewal = async (req, res) => {
         userCount: String(user.maxSubUser),
         gstType,
         type: 'RE_ENABLE_RENEWAL',
-        autoRenewal: "true", 
+        autoRenewal: "true",
       },
     };
+
+    logger.info("Auto-renewal plan details", {
+      userId: user.userID,
+      maxSubUser: user.maxSubUser,
+      monthlyFee: cfg.clientMonthlyFee,
+      baseRecurringAmount,
+      gstAmount,
+      finalRecurringAmount,
+    });
+
 
     const sessionId = await createSubscription(subscriptionPayload);
     if (!sessionId) {

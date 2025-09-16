@@ -761,11 +761,11 @@ export const enableAutoRenewal = async (req, res) => {
         plan_note: "Annual Subscription Renewal",
       },
       authorization_details: {
-        authorization_amount: 0,
+        authorization_amount: 1,
         authorization_amount_refund: false,
       },
       subscription_meta: {
-        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/webhook`,
+        notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/webhook`,
       },
       subscription_first_charge_time: firstChargeDate.toISOString(),
       subscription_tags: {
@@ -791,7 +791,8 @@ export const enableAutoRenewal = async (req, res) => {
     if (!sessionId) {
       throw new Error("No session ID returned from Cashfree for renewal setup.");
     }
-
+    
+    return res.status(200).json({ subscription_session_id: sessionId });
 
   } catch (error) {
     logger.error("Failed to enable auto-renewal:", {

@@ -421,7 +421,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const payment_type = data?.payment_type;
          
          if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
-          logger.info("Processing RE_ENABLE_RENEWAL logic for user", { userId, subscriptionId });
+       
 
           user.cashfreeSubscriptionID = response.subscriptionId; 
           await user.save();

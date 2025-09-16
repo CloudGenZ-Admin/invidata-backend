@@ -381,8 +381,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
 
         const userId = subscriptionData?.subscription_tags?.userId;
-        const subscriptionType = subscriptionData?.subscription_tags?.type; // Get the type from tags
-
+   
         const user = await User.findOne({ where: { userID: userId } });
 
         if (!user) {
@@ -392,17 +391,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
 
 
-        if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
-          logger.info("Processing RE_ENABLE_RENEWAL logic for user", { userId, subscriptionId });
-
-          user.cashfreeSubscriptionID = response.subscriptionId; 
-          await user.save();
-
-
-          logger.info("Auto-renewal successfully enabled in DB for user", { userId });
-
-          return res.status(200).send("Webhook processed for renewal setup");
-        }
+       
 
 
         const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
@@ -430,6 +419,19 @@ export const handleCashfreeWebhook = async (req, res) => {
         const newUsersCount = parseInt(userCount);
         const oldSubscriptionId = user.cashfreeSubscriptionID;
         const payment_type = data?.payment_type;
+         
+         if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
+          logger.info("Processing RE_ENABLE_RENEWAL logic for user", { userId, subscriptionId });
+
+          user.cashfreeSubscriptionID = response.subscriptionId; 
+          await user.save();
+
+
+          logger.info("Auto-renewal successfully enabled in DB for user", { userId });
+
+          return res.status(200).send("Webhook processed for renewal setup");
+        }
+
 
         console.log("old id", oldSubscriptionId);
         console.log("Subb id id", subscriptionId);
@@ -790,8 +792,6 @@ export const enableAutoRenewal = async (req, res) => {
       throw new Error("No session ID returned from Cashfree for renewal setup.");
     }
 
-    logger.info("Renewal session created for user", { userId: user.userID, sessionId });
-    return res.status(200).json({ subscription_session_id: sessionId });
 
   } catch (error) {
     logger.error("Failed to enable auto-renewal:", {

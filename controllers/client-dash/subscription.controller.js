@@ -395,8 +395,9 @@ export const handleCashfreeWebhook = async (req, res) => {
         if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
           logger.info("Processing RE_ENABLE_RENEWAL logic for user", { userId, subscriptionId });
 
-          user.cashfreeSubscriptionID = subscriptionId;
+          user.cashfreeSubscriptionID = response.subscriptionId; 
           await user.save();
+
 
           logger.info("Auto-renewal successfully enabled in DB for user", { userId });
 
@@ -765,7 +766,7 @@ export const enableAutoRenewal = async (req, res) => {
         authorization_amount_refund: false,
       },
       subscription_meta: {
-        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree`,
       },
       subscription_first_charge_time: firstChargeDate.toISOString(),
       subscription_tags: {

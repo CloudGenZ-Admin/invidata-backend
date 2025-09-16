@@ -380,17 +380,40 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
 
-        const gstType =
-          subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
-        const discountCode =
-          subscriptionData?.subscription_tags?.discountCode || null;
-        const userId = subscriptionData?.subscription_tags?.userId;
+          const userId = subscriptionData?.subscription_tags?.userId;
+        const subscriptionType = subscriptionData?.subscription_tags?.type; // Get the type from tags
+
+        const user = await User.findOne({ where: { userID: userId } });
+
+        if (!user) {
+          logger.warn("User not found for webhook event", { userId });
+          return res.status(404).send("User not found");
+        }
+
+
+     
+        if (subscriptionType === 'RE_ENABLE_RENEWAL') {
+          logger.info("Processing re-enable auto-renewal webhook", { userId, subscriptionId });
+          
+        
+          user.cashfreeSubscriptionID = subscriptionId;
+          await user.save();
+
+          logger.info("Auto-renewal successfully enabled in DB for user", { userId });
+        
+          return res.status(200).send("Webhook processed for renewal setup");
+        }
+
+        const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
+        const discountCode = subscriptionData?.subscription_tags?.discountCode || null;
+        // const userId = subscriptionData?.subscription_tags?.userId;
         const userCount = subscriptionData?.subscription_tags?.userCount;
-        const totalPrice =
-          parseFloat(data.payment_amount) || 0;
+        const totalPrice =parseFloat(data.payment_amount) || 0;
 
         const { baseAmount, gstAmount, breakdown } = calculateGSTFromTotal(totalPrice, gstType)
         const authPrice = baseAmount;
+
+
         logger.info("Calculated amounts from webhook", {
           totalPrice,
           baseAmount,
@@ -399,11 +422,7 @@ export const handleCashfreeWebhook = async (req, res) => {
           breakdown
         });
 
-        const user = await User.findOne({ where: { userID: userId } });
-        if (!user) {
-          logger.warn("User not found for webhook event", { userId });
-          return res.status(404).send("User not found");
-        }
+        
 
         const existingUserCount = user.maxSubUser;
 
@@ -659,4 +678,109 @@ export const handleCreditReturn = async (req, res) => {
       }
     });
   });
+};
+
+
+export const disableAutoRenewal = async (req, res) => {
+  try {
+    const user = req.user;
+    const subscriptionId = user.cashfreeSubscriptionID;
+
+    if (!subscriptionId) {
+      return res.status(400).json({ message: "Auto-renewal is not currently active." });
+    }
+
+    await cancelSubscription(subscriptionId);
+    
+    user.cashfreeSubscriptionID = null;
+    await user.save();
+    
+    logger.info("Auto-renewal disabled for user", { userId: user.userID, subscriptionId });
+    return res.status(200).json({ success: true, message: "Auto-renewal has been successfully disabled." });
+
+  } catch (error) {
+    logger.error("Failed to disable auto-renewal:", {
+      message: error.message,
+      stack: error.stack,
+      userId: req.user?.userID,
+    });
+    return res.status(500).json({ message: "Could not disable auto-renewal. Please contact support." });
+  }
+};
+
+export const enableAutoRenewal = async (req, res) => {
+  try {
+    const user = req.user;
+
+    if (user.cashfreeSubscriptionID) {
+      return res.status(400).json({ message: "Auto-renewal is already active." });
+    }
+
+    if (!user.subscriptionExpiryDate || user.subscriptionExpiryDate < new Date()) {
+      return res.status(400).json({ message: "No active subscription found. Please purchase a new plan." });
+    }
+
+    const cfg = await SystemConfig.findOne();
+    if (!cfg) throw new Error("System configuration not found");
+
+    const baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
+    const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
+    const finalRecurringAmount = baseRecurringAmount + gstAmount;
+
+    
+    const firstChargeDate = new Date(user.subscriptionExpiryDate);
+    firstChargeDate.setDate(firstChargeDate.getDate() - 2);
+
+    const subscriptionPayload = {
+      subscription_id: `sub_${user.userID}_${Date.now()}`,
+      customer_details: {
+        customer_id: String(user.userID),
+        customer_email: user.userEmail,
+        customer_phone: user.userMobile || '1111111111',
+        customer_name: user.userFullname || user.userName || "INVI User",
+      },
+      plan_details: {
+        plan_name: user.maxSubUser === 1 ? "Single User Plan" : "Multi User Plan",
+        plan_type: "PERIODIC",
+        plan_amount: finalRecurringAmount,
+        plan_max_amount: finalRecurringAmount,
+        plan_max_cycles: 0,
+        plan_intervals: 1,
+        plan_interval_type: "YEAR",
+        plan_currency: "INR",
+        plan_note: "Annual Subscription Renewal",
+      },
+      authorization_details: {
+        authorization_amount: 0,
+        authorization_amount_refund: false,
+      },
+      subscription_meta: {
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
+      },
+      subscription_first_charge_time: firstChargeDate.toISOString(),
+      subscription_tags: {
+        userId: String(user.userID),
+        userCount: String(user.maxSubUser),
+        gstType,
+        type: 'RE_ENABLE_RENEWAL',
+        autoRenewal: "true", 
+      },
+    };
+
+    const sessionId = await createSubscription(subscriptionPayload);
+    if (!sessionId) {
+      throw new Error("No session ID returned from Cashfree for renewal setup.");
+    }
+
+    logger.info("Renewal session created for user", { userId: user.userID, sessionId });
+    return res.status(200).json({ subscription_session_id: sessionId });
+
+  } catch (error) {
+    logger.error("Failed to enable auto-renewal:", {
+      message: error.message,
+      stack: error.stack,
+      userId: req.user?.userID,
+    });
+    return res.status(500).json({ message: "Could not enable auto-renewal. Please try again." });
+  }
 };

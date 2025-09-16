@@ -75,7 +75,7 @@ export const sendPayoutSubmissionEmail = async (partnerName, month, year, totalA
   const subject = 'New Payout Request Submitted';
   const htmlContent = `
     <p>Hello Admin,</p>
-    <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong>₹${totalAmount}</strong>.</p>
+    <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong> ₹ ${totalAmount}</strong>.</p>
     <p>Please review and approve the payout.</p>
     <p><strong>Invidata System Notification</strong></p>
   `;
@@ -87,6 +87,27 @@ export const sendPayoutSubmissionEmail = async (partnerName, month, year, totalA
     logger.info(`Payout submission notification email sent to admin (${adminEmail})`);
   } catch (error) {
     logger.error(`Failed to send payout submission email to admin: ${error.message}`);
+  }
+};
+
+export const sendPartnerProfileCompletionEmail = async (partnerName, partnerEmail, partnerId) => {
+  const subject = 'Partner Profile Completed - Action Required';
+  const htmlContent = `
+    <p>Hello Admin,</p>
+    <p>The partner <strong>${partnerName}</strong> (ID: ${partnerId}) has successfully completed their profile.</p>
+    <p>Email: ${partnerEmail}</p>
+    <p>Their profile status is now <strong>"Pending"</strong> for your review and approval.</p>
+    <p>Please log in to the admin panel to review the partner's submitted documents and profile details.</p>
+    <p><strong>Invidata System Notification</strong></p>
+  `;
+
+  const adminEmail = env.BREVO_SENDER_EMAIL;
+
+  try {
+    await sendEmail(adminEmail, subject, htmlContent);
+    logger.info(`Partner profile completion notification email sent to admin (${adminEmail}) for partner ${partnerId}`);
+  } catch (error) {
+    logger.error(`Failed to send partner profile completion email to admin for partner ${partnerId}: ${error.message}`);
   }
 };
 

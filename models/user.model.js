@@ -163,7 +163,8 @@ export default (sequelize, DataTypes) => {
     },
 
      addressCountry: {
-      type: DataTypes.STRING(100)
+      type: DataTypes.STRING(100),
+      defaultValue: 'India',
     },
 
 

@@ -13,7 +13,7 @@ import db from '../../models/index.js';
 
 
 import { generateOTP, hashOTP } from '../../utils/otp.js';
-import { sendVerificationEmail, sendReferralInvitationEmail } from '../../utils/sendEmail.js';
+import { sendVerificationEmail, sendReferralInvitationEmail , sendPartnerProfileCompletionEmail } from '../../utils/sendEmail.js';
 
 import { sendOTPSMS } from '../../utils/sms.js';
 import logger from '../../utils/logger.js';
@@ -736,6 +736,10 @@ export const completeProfile = async (req, res) => {
 
       await t.commit();
       logger.info(`Partner ${partnerId} profile completed successfully.`);
+
+        await sendPartnerProfileCompletionEmail(partner.userName, partner.email, partner.partnerID); 
+      logger.info(`Admin notification sent for partner ${partnerId} profile completion.`);
+
 
       console.log('Final mobile addition check:', {
         isMobileAdded,

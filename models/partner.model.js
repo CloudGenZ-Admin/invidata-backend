@@ -93,7 +93,8 @@ export default (sequelize) => {
 
     country: {
       type: DataTypes.STRING(100),
-      allowNull: true
+      allowNull: true,
+      defaultValue: 'India',
     },
 
     tier: {

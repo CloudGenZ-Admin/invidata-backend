@@ -181,10 +181,10 @@ export const updateClientByAdmin = async (req, res) => {
     const { country } = updateData;
     if (country) {
       if (country === 'India') {
-        // Keep state and pincode as provided
+     
         updateData.addressCountry = country;
       } else {
-        // Clear state and pincode for non-India countries
+        
         updateData.addressCountry = country;
         updateData.addressState = null;
         updateData.addressPincode = null;

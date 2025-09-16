@@ -729,7 +729,7 @@ export const enableAutoRenewal = async (req, res) => {
     }
     const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
     const finalRecurringAmount = baseRecurringAmount + gstAmount;
-
+   
     if (finalRecurringAmount < 1) {
       throw new Error("Invalid finalRecurringAmount. It must be at least 1.");
     }
@@ -759,7 +759,7 @@ export const enableAutoRenewal = async (req, res) => {
         plan_note: "Annual Subscription Renewal",
       },
       authorization_details: {
-        authorization_amount: 0,
+        authorization_amount: 1,
         authorization_amount_refund: false,
       },
       subscription_meta: {

@@ -736,9 +736,6 @@ export const enableAutoRenewal = async (req, res) => {
     }
 
 
-
-
-
     const firstChargeDate = new Date(user.subscriptionExpiryDate);
     firstChargeDate.setDate(firstChargeDate.getDate() - 2);
 
@@ -762,7 +759,7 @@ export const enableAutoRenewal = async (req, res) => {
         plan_note: "Annual Subscription Renewal",
       },
       authorization_details: {
-        authorization_amount: 1,
+        authorization_amount: 0,
         authorization_amount_refund: false,
       },
       subscription_meta: {

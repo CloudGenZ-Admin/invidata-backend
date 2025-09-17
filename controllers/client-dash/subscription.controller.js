@@ -426,7 +426,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
         if ( payment_type === "AUTH" && !user.cashfreeSubscriptionID &&  user.subscriptionExpiryDate && user.subscriptionExpiryDate > threeDaysFromNow ) {
           
-          user.cashfreeSubscriptionID = response.subscriptionId;
+          user.cashfreeSubscriptionID = subscriptionId;
           await user.save();
 
           logger.info("Auto-renewal successfully enabled in DB for user", { userId });

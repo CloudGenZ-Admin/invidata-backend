@@ -728,7 +728,7 @@ export const enableAutoRenewal = async (req, res) => {
     if (!cfg) throw new Error("System configuration not found");
 
     let baseRecurringAmount = 0;
-    if (user.maxSubUser && user.maxSubUser > 1 && user.Type === 'Multiple User') {
+    if (user.maxSubUser && user.maxSubUser > 1 && user.userType === 'Multiple User') {
       baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
     }
     else {

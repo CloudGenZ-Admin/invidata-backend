@@ -728,17 +728,15 @@ export const enableAutoRenewal = async (req, res) => {
     if (!cfg) throw new Error("System configuration not found");
 
     let baseRecurringAmount = 0;
-    if (user.maxSubUser && user.maxSubUser > 1 &&  user.userType=== 'Multiple User') {
+    if (user.maxSubUser && user.maxSubUser > 1 &&  user.userType === 'Multiple User') {
       baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
     }
     else {
-      baseRecurringAmount = cfg.clientAnnualFee;
+      baseRecurringAmount = cfg.clientAnnualFee*12;
     }
     if (baseRecurringAmount < 1) {
       throw new Error("Invalid baseRecurringAmount. It must be at least 1.");
     }
-
-
 
     const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
     const finalRecurringAmount = baseRecurringAmount + gstAmount;

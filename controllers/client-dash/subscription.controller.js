@@ -381,7 +381,7 @@ export const handleCashfreeWebhook = async (req, res) => {
         const subscriptionData = await fetchSubscriptionDetails(subscriptionId);
 
         const userId = subscriptionData?.subscription_tags?.userId;
-   
+
         const user = await User.findOne({ where: { userID: userId } });
 
         if (!user) {
@@ -391,7 +391,7 @@ export const handleCashfreeWebhook = async (req, res) => {
 
 
 
-       
+
 
 
         const gstType = subscriptionData?.subscription_tags?.gstType || "UNKNOWN";
@@ -419,16 +419,17 @@ export const handleCashfreeWebhook = async (req, res) => {
         const newUsersCount = parseInt(userCount);
         const oldSubscriptionId = user.cashfreeSubscriptionID;
         const payment_type = data?.payment_type;
-         
-         if (payment_type === "AUTH" && !user.cashfreeSubscriptionID) {
-       
 
-          user.cashfreeSubscriptionID = response.subscriptionId; 
+        // payment type AUTh && subIDcashfree is null && subSxpyDate should be greater than today + 3 day. 
+        const threeDaysFromNow = new Date();
+        threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
+
+        if ( payment_type === "AUTH" && !user.cashfreeSubscriptionID &&  user.subscriptionExpiryDate && user.subscriptionExpiryDate > threeDaysFromNow ) {
+          
+          user.cashfreeSubscriptionID = response.subscriptionId;
           await user.save();
 
-
           logger.info("Auto-renewal successfully enabled in DB for user", { userId });
-
           return res.status(200).send("Webhook processed for renewal setup");
         }
 
@@ -739,7 +740,7 @@ export const enableAutoRenewal = async (req, res) => {
 
 
     const firstChargeDate = new Date(user.subscriptionExpiryDate);
-    firstChargeDate.setDate(firstChargeDate.getDate() - 2);
+    firstChargeDate.setDate(firstChargeDate.getDate() - 2)
 
     const subscriptionPayload = {
       subscription_id: `sub_${user.userID}_${Date.now()}`,
@@ -760,12 +761,8 @@ export const enableAutoRenewal = async (req, res) => {
         plan_currency: "INR",
         plan_note: "Annual Subscription Renewal",
       },
-      authorization_details: {
-        authorization_amount: 1,
-        authorization_amount_refund: false,
-      },
       subscription_meta: {
-        notify_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/webhook`,
+        return_url: `${process.env.BACKEND_URL}/api/webhooks/cashfree/return`,
       },
       subscription_first_charge_time: firstChargeDate.toISOString(),
       subscription_tags: {
@@ -791,7 +788,7 @@ export const enableAutoRenewal = async (req, res) => {
     if (!sessionId) {
       throw new Error("No session ID returned from Cashfree for renewal setup.");
     }
-    
+
     return res.status(200).json({ subscription_session_id: sessionId });
 
   } catch (error) {

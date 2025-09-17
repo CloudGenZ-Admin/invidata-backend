@@ -424,8 +424,8 @@ export const handleCashfreeWebhook = async (req, res) => {
         const threeDaysFromNow = new Date();
         threeDaysFromNow.setDate(threeDaysFromNow.getDate() + 3);
 
-        if ( payment_type === "AUTH" && !user.cashfreeSubscriptionID &&  user.subscriptionExpiryDate && user.subscriptionExpiryDate > threeDaysFromNow ) {
-          
+        if (payment_type === "AUTH" && !user.cashfreeSubscriptionID && user.subscriptionExpiryDate && user.subscriptionExpiryDate > threeDaysFromNow) {
+
           user.cashfreeSubscriptionID = subscriptionId;
           await user.save();
 
@@ -727,17 +727,16 @@ export const enableAutoRenewal = async (req, res) => {
     const cfg = await SystemConfig.findOne();
     if (!cfg) throw new Error("System configuration not found");
 
-    const baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
+    let baseRecurringAmount = 0;
+    if (user.maxSubUser && user.maxSubUser > 1 && user.Type === 'Multiple User') {
+      baseRecurringAmount = user.maxSubUser * cfg.clientMonthlyFee * 12;
+    }
+    else {
+      baseRecurringAmount = cfg.clientAnnualFee;
+    }
     if (baseRecurringAmount < 1) {
       throw new Error("Invalid baseRecurringAmount. It must be at least 1.");
     }
-    const { gstAmount, gstType } = calculateGST(baseRecurringAmount, user.addressState);
-    const finalRecurringAmount = baseRecurringAmount + gstAmount;
-
-    if (finalRecurringAmount < 1) {
-      throw new Error("Invalid finalRecurringAmount. It must be at least 1.");
-    }
-
 
     const firstChargeDate = new Date(user.subscriptionExpiryDate);
     firstChargeDate.setDate(firstChargeDate.getDate() - 2)

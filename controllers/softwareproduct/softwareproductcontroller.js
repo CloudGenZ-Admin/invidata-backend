@@ -59,7 +59,8 @@ export const login = async (req, res) => {
         userMobile:user.userMobile,
         userID:user.userID,
         userType: paid ? "Paid" : "Free",
-        subscriptionExpiryDate: user.subscriptionExpiryDate
+        subscriptionExpiryDate: user.subscriptionExpiryDate,
+        userPlan:user.userType,
       }
     });
   } catch (err) {

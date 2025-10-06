@@ -77,6 +77,7 @@ export const sendPayoutSubmissionEmail = async (partnerName, month, year, totalA
     <p>Hello Admin,</p>
     <p>The partner <strong>${partnerName}</strong> has submitted a payout request for <strong>${month}/${year}</strong> totaling <strong> ₹ ${totalAmount}</strong>.</p>
     <p>Please review and approve the payout.</p>
+    <p><a href="${env.FRONTEND_URL}/admin/dashboard/commissions" style="background-color: #dc2626; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; margin: 10px 0;">Review Partner Profile</a></p>
     <p><strong>Invidata System Notification</strong></p>
   `;
 
@@ -98,6 +99,7 @@ export const sendPartnerProfileCompletionEmail = async (partnerName, partnerEmai
     <p>Email: ${partnerEmail}</p>
     <p>Their profile status is now <strong>"Pending"</strong> for your review and approval.</p>
     <p>Please log in to the admin panel to review the partner's submitted documents and profile details.</p>
+    <p><a href="${env.FRONTEND_URL}/admin/dashboard/partners" style="background-color: #dc2626; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block; margin: 10px 0;">Review Partner Profile</a></p>
     <p><strong>Invidata System Notification</strong></p>
   `;
 

@@ -588,7 +588,7 @@ export const validateCoupon = async (req, res) => {
     }
 
     const isAllowed =
-      (coupon.creatorType === 'Partner' && coupon.creatorID === user.partnerID) ||
+      (coupon.creatorType === 'Partner' && (user.partnerID == null || coupon.creatorID === user.partnerID)) ||
       coupon.creatorType === 'Admin' ||
       coupon.creatorType === 'SuperAdmin';
 

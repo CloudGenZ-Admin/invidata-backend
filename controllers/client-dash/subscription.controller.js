@@ -484,6 +484,22 @@ export const handleCashfreeWebhook = async (req, res) => {
         }
 
         user.subscriptionStatus = "Active";
+
+        if (user.partnerID == null && discountCode !== null) {
+          const coupon = await DiscountCoupon.findOne({
+            where: {
+              couponCode: discountCode.toUpperCase().trim(),
+            },
+            attributes: ['creatorID', 'creatorType'],
+          });
+
+          if (coupon && coupon.creatorType === 'Partner') {
+            user.partnerID= coupon.creatorID
+            logger.info("Partner associated with user via discount code", { userId, partnerId: coupon.creatorID });
+
+           }
+        }
+
         await user.save();
 
         await PaymentTransaction.create({

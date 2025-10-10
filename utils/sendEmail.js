@@ -137,14 +137,40 @@ export const sendSubDistributorInvitationEmail = async (to, parentPartnerName, i
 };
 
 // 5️ Sub-Distributor Success (Parent Notification)
+// export const sendParentPartnerSubDistributorSuccessEmail = async (
+//   parentPartnerEmail,
+//   parentPartnerName, 
+//   newSubDistributorName, 
+//   newSubDistributorEmail
+// ) => {
+//   await sendEmailUsingTemplate(parentPartnerEmail, 5, { parentPartnerName, newSubDistributorName, newSubDistributorEmail });
+// };
+
+
 export const sendParentPartnerSubDistributorSuccessEmail = async (
   parentPartnerEmail,
-  parentPartnerName,
-  newSubDistributorName,
+  parentPartnerName, 
+  newSubDistributorName, 
   newSubDistributorEmail
 ) => {
-  await sendEmailUsingTemplate(parentPartnerEmail, 5, { parentPartnerName, newSubDistributorName, newSubDistributorEmail });
+  const payload = { parentPartnerName, newSubDistributorName, newSubDistributorEmail };
+  
+  try {
+    logger.info(`Sending Sub-Distributor Success Email to ${parentPartnerEmail}`, { payload, templateId: 5 });
+    
+    const result = await sendEmailUsingTemplate(parentPartnerEmail, 5, payload);
+    
+    logger.info(`Successfully sent Sub-Distributor Success Email to ${parentPartnerEmail}`, { result });
+  } catch (error) {
+    logger.error(`Failed to send Sub-Distributor Success Email to ${parentPartnerEmail}`, {
+      payload,
+      error: error.message,
+      stack: error.stack,
+    });
+    throw error; // rethrow to let calling function handle it
+  }
 };
+
 
 // 6️ Partner Status – Approved
 export const sendPartnerStatusApprovedEmail = async (toEmail, partnerName) => {

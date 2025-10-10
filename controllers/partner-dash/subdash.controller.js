@@ -9,7 +9,7 @@ import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { Op } from 'sequelize';
 
-import {sendParentPartnerSubDistributorSuccessEmail} from '../../utils/sendEmail.js'
+import { sendParentPartnerSubDistributorSuccessEmail } from '../../utils/sendEmail.js'
 
 import { COMMISSION_RATES, SUB_DISTRIBUTOR_COMMISSION_RATES, BONUS_THRESHOLDS } from '../../utils/partnerRates.js'
 
@@ -131,7 +131,7 @@ export const registerSubDistributor = async (req, res) => {
     let isMobileVerified = true;
 
     if (mobileNumber && mobileNumber.trim()) {
-      
+
       const existingPartner = await Partner.findOne({
         where: {
           mobileNumber: mobileNumber.trim(),
@@ -144,18 +144,18 @@ export const registerSubDistributor = async (req, res) => {
       }
 
       finalMobileNumber = mobileNumber.trim();
-      isMobileVerified = false; 
+      isMobileVerified = false;
     } else {
-     
+
       finalMobileNumber = null;
-      isMobileVerified = true; 
+      isMobileVerified = true;
     }
 
     const hashed = await bcrypt.hash(password, 12);
     const otp = generateOTP();
     const hashedOtp = hashOTP(otp);
 
-  
+
     const code = short().new().slice(0, 8).toUpperCase();
 
     await invited.update({
@@ -174,13 +174,17 @@ export const registerSubDistributor = async (req, res) => {
     await sendVerificationEmail(email, otp);
 
 
-   await sendParentPartnerSubDistributorSuccessEmail(
+    const updatedSubDistributor = await Partner.findByPk(invited.partnerID);
+
+    await sendParentPartnerSubDistributorSuccessEmail(
       parentPartner.email,
       parentPartner.fullName,
-      fullName,
-      email
+      updatedSubDistributor.fullName,
+      updatedSubDistributor.email
     );
-    
+
+    logger.info(`Success email sent to parent partner: ${parentPartner.email} about sub-distributor ${email}`);
+
 
     logger.info(`Sub-distributor registered: ${email} under partner ${parentPartner.partnerID}`);
     return res.status(201).json({ message: 'Sub-distributor registered. OTP sent for verification.' });

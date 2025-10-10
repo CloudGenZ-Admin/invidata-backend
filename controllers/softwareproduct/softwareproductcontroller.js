@@ -101,15 +101,8 @@ export const validateUserEmail = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({
-      where: {
-        [Op.or]: [
-          { userEmail },
-          { userMobile: userEmail },
-          { userName: userEmail }
-        ]
-      }
-    });
+    const user = await User.findOne({ where: { userEmail } });
+
 
     if (!user) {
       return res.status(404).json({

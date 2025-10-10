@@ -9,7 +9,7 @@ import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { Op } from 'sequelize';
 
-import {sendParentPartnerSubDistributorSuccessEmail} from '../utils/sendEmail.js'
+import {sendParentPartnerSubDistributorSuccessEmail} from '../../utils/sendEmail.js'
 
 import { COMMISSION_RATES, SUB_DISTRIBUTOR_COMMISSION_RATES, BONUS_THRESHOLDS } from '../../utils/partnerRates.js'
 

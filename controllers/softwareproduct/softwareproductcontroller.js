@@ -90,6 +90,58 @@ export const logout = async (req, res) => {
   }
 };
 
+export const validateUserEmail = async (req, res) => {
+  try {
+    const { userEmail } = req.body;
+
+    if (!userEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "userEmail is required."
+      });
+    }
+
+    const user = await User.findOne({
+      where: {
+        [Op.or]: [
+          { userEmail },
+          { userMobile: userEmail },
+          { userName: userEmail }
+        ]
+      }
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Invalid UserEmail."
+      });
+    }
+
+    const paid = isPaidUser(user.subscriptionExpiryDate);
+
+    return res.status(200).json({
+      success: true,
+      message: "Valid UserEmail.",
+      data: {
+        userName: user.userName,
+        userEmail: user.userEmail,
+        userMobile: user.userMobile,
+        userID: user.userID,
+        userType: paid ? "Paid" : "Free",
+        subscriptionExpiryDate: user.subscriptionExpiryDate,
+        userPlan: user.userType,
+      }
+    });
+  } catch (err) {
+    logger.error("validateUserEmail error:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error."
+    });
+  }
+};
+
 
 export const getProductVersion = async (req, res) => {
   try {

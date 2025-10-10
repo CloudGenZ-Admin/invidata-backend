@@ -1,5 +1,5 @@
 import express from 'express';
-import { login, logout, getProductVersion ,getUserCreditInfo ,deductUserCredits } from '../../controllers/softwareproduct/softwareproductcontroller.js';
+import { login, logout, getProductVersion ,getUserCreditInfo ,deductUserCredits ,  validateUserEmail  } from '../../controllers/softwareproduct/softwareproductcontroller.js';
 
 const router = express.Router();
 
@@ -11,5 +11,7 @@ router.get('/product-version', getProductVersion);
 
 router.post('/user/credits', getUserCreditInfo);
 router.post('/user/credits/deduct', deductUserCredits);
+router.post('/validate-useremail', validateUserEmail);
+
 
 export default router;

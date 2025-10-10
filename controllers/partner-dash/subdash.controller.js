@@ -9,6 +9,8 @@ import db from '../../models/index.js';
 import logger from '../../utils/logger.js';
 import { Op } from 'sequelize';
 
+import {sendParentPartnerSubDistributorSuccessEmail} from '../../utils/sendEmail.js'
+
 import { COMMISSION_RATES, SUB_DISTRIBUTOR_COMMISSION_RATES, BONUS_THRESHOLDS } from '../../utils/partnerRates.js'
 
 const Partner = db.Partner;
@@ -170,6 +172,15 @@ export const registerSubDistributor = async (req, res) => {
     });
 
     await sendVerificationEmail(email, otp);
+
+
+   await sendParentPartnerSubDistributorSuccessEmail(
+      parentPartner.email,
+      parentPartner.fullName,
+      fullName,
+      email
+    );
+
 
     logger.info(`Sub-distributor registered: ${email} under partner ${parentPartner.partnerID}`);
     return res.status(201).json({ message: 'Sub-distributor registered. OTP sent for verification.' });

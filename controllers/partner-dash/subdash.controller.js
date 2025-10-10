@@ -174,7 +174,7 @@ export const registerSubDistributor = async (req, res) => {
     await sendVerificationEmail(email, otp);
 
 
-   await sendParentPartnerSubDistributorSuccessEmail(
+    await sendParentPartnerSubDistributorSuccessEmail(
       parentPartner.email,
       parentPartner.fullName,
       fullName,

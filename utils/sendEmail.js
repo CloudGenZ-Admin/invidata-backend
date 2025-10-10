@@ -153,12 +153,14 @@ export const sendParentPartnerSubDistributorSuccessEmail = async (
   newSubDistributorName, 
   newSubDistributorEmail
 ) => {
-  const payload = { parentPartnerName, newSubDistributorName, newSubDistributorEmail };
+  const payload = { 
+    params: { parentPartnerName, newSubDistributorName, newSubDistributorEmail } 
+  };
   
   try {
     logger.info(`Sending Sub-Distributor Success Email to ${parentPartnerEmail}`, { payload, templateId: 5 });
     
-    const result = await sendEmailUsingTemplate(parentPartnerEmail, 5, payload);
+    const result = await sendEmailUsingTemplate(parentPartnerEmail, 5, payload.params);
     
     logger.info(`Successfully sent Sub-Distributor Success Email to ${parentPartnerEmail}`, { result });
   } catch (error) {
@@ -167,9 +169,11 @@ export const sendParentPartnerSubDistributorSuccessEmail = async (
       error: error.message,
       stack: error.stack,
     });
-    throw error; // rethrow to let calling function handle it
+    throw error; 
   }
 };
+
+
 
 
 // 6️ Partner Status – Approved

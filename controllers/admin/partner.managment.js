@@ -5,7 +5,7 @@ import logger from '../../utils/logger.js';
 import fs from 'fs/promises';
 import short from 'short-uuid';
 
-import { sendPartnerStatusEmail, sendPartnerCreatedByAdminEmail } from '../../utils/sendEmail.js';
+import { sendPartnerStatusEmail, sendPartnerCreatedByAdminEmail, sendPartnerStatusRejectedEmail } from '../../utils/sendEmail.js';
 import { checkDiskSpace } from '../../storage/diskMonitor.js';
 import { saveFileFromMemory } from '../../storage/fileUtils.js';
 import { validateMagicBytes } from '../../storage/fileScanner.js';
@@ -62,7 +62,7 @@ export const getAllPartners = async (req, res) => {
                     'partnerEmailOtp', 'partnerMobileOtp',
                     'partnerEmailOtpExpiresAt', 'partnerMobileOtpExpiresAt'
                 ]
-                
+
             },
 
             limit: parseInt(limit),
@@ -152,7 +152,7 @@ export const getPartnerById = async (req, res) => {
         logger.error(`Error fetching partner by ID ${req.params.id}:`, error);
         res.status(500).json({ message: 'Failed to fetch partner details.' });
     }
-}; 
+};
 
 export const createPartnerByAdmin = async (req, res) => {
     try {
@@ -213,7 +213,16 @@ export const updatePartnerStatus = async (req, res) => {
 
         partner.status = status;
         await partner.save();
-        await sendPartnerStatusEmail(partner.email, partner.fullName, status, rejectionReason);
+
+        if (status === 'Rejected') {
+            await sendPartnerStatusRejectedEmail(partner.email, partner.fullName, rejectionReason);
+        } else if (status === 'Approved') {
+            await sendPartnerStatusEmail(partner.email, partner.fullName);
+        }
+
+
+
+
         logger.info(`Admin updated partner ID ${id} status to ${status}`);
         res.status(200).json({ message: `Partner has been successfully ${status.toLowerCase()}.` });
     } catch (error) {
@@ -267,44 +276,44 @@ export const updatePartnerByAdmin = async (req, res) => {
             finalMobileNumber = partner.mobileNumber;
         }
 
-      
+
         if (tier && partner.parentPartnerID) {
             const parentPartner = await Partner.findByPk(partner.parentPartnerID, { transaction: t });
             if (parentPartner && parentPartner.tier) {
                 const tierHierarchy = { 'Silver': 1, 'Gold': 2, 'Platinum': 3 };
                 const parentTierLevel = tierHierarchy[parentPartner.tier];
                 const newTierLevel = tierHierarchy[tier];
-                
+
                 if (newTierLevel > parentTierLevel) {
                     await t.rollback();
-                    return res.status(400).json({ 
-                        message: `Sub-distributor tier (${tier}) cannot be higher than parent partner tier (${parentPartner.tier}).` 
+                    return res.status(400).json({
+                        message: `Sub-distributor tier (${tier}) cannot be higher than parent partner tier (${parentPartner.tier}).`
                     });
                 }
             }
         }
 
-      
+
         if (tier && tier !== partner.tier) {
             const subDistributors = await Partner.findAll({
                 where: { parentPartnerID: partnerId },
                 transaction: t
             });
-            
+
             if (subDistributors.length > 0) {
                 const tierHierarchy = { 'Silver': 1, 'Gold': 2, 'Platinum': 3 };
                 const newTierLevel = tierHierarchy[tier];
-                
+
                 const conflictingSubDistributors = subDistributors.filter(sub => {
                     if (!sub.tier) return false;
                     return tierHierarchy[sub.tier] > newTierLevel;
                 });
-                
+
                 if (conflictingSubDistributors.length > 0) {
                     await t.rollback();
                     const conflictingTiers = conflictingSubDistributors.map(sub => sub.tier).join(', ');
-                    return res.status(400).json({ 
-                        message: `Cannot downgrade to ${tier}. You have ${conflictingSubDistributors.length} sub-distributor(s) with higher tiers: ${conflictingTiers}. Please update their tiers first.` 
+                    return res.status(400).json({
+                        message: `Cannot downgrade to ${tier}. You have ${conflictingSubDistributors.length} sub-distributor(s) with higher tiers: ${conflictingTiers}. Please update their tiers first.`
                     });
                 }
             }

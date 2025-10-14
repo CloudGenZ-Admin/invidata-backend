@@ -269,11 +269,45 @@ export const login = async (req, res) => {
       return res.status(400).json({ message: 'Identifier and password required.' });
 
     const user = await findUserByIdentifier(identifier);
-    if (!user || !(await bcrypt.compare(password, user.userPassword))) {
+
+    // If user not found, return generic invalid to avoid user enumeration
+    if (!user) {
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
+    // If already blocked, stop here
+    if (user.isBlocked) {
+      return res.status(403).json({ message: 'Account blocked. Please use "Forgot Password" to unblock.' });
+    }
 
+    if (user.userType === 'Sub User' && user.isBlocked) {
+      return res.status(403).json({ message: 'Your account has been blocked by the owner.' });
+    }
+
+    // Validate password
+    const isPasswordValid = await bcrypt.compare(password, user.userPassword);
+    if (!isPasswordValid) {
+      // Compute current attempts (handle nulls) before increment
+      const previousAttempts = Number(user.failedOTPAttempts ?? 0);
+      const currentAttempts = previousAttempts + 1;
+
+      // Persist increment and timestamp
+      await user.increment('failedOTPAttempts');
+      await user.update({ lastFailedOTPAt: new Date() });
+
+      if (currentAttempts >= 5) {
+        await user.update({ isBlocked: true });
+        logger.warn(`User ${user.userEmail} blocked due to multiple failed password attempts.`);
+        return res.status(403).json({
+          message: 'Account blocked after multiple failed attempts. Please use "Forgot Password" to unblock.'
+        });
+      }
+
+      return res.status(401).json({ message: 'Invalid credentials.' });
+    }
+
+    // Successful password login → reset counters
+    await user.update({ failedOTPAttempts: 0, lastFailedOTPAt: null });
 
     if (user.userEmailOTPVerified !== 'Yes') {
       const otp = generateOTP();
@@ -303,18 +337,6 @@ export const login = async (req, res) => {
         nextStep: 'MOBILE_VERIFICATION',
       });
     }
-
-    if (user.isBlocked) {
-      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
-    }
-
-    if (user.userType === "Sub User" && user.isBlocked) {
-      return res.status(403).json({ message: "Your account has been blocked by the owner." });
-    }
-
-
-
-
 
     const accessToken = generateAccessToken(user);
     const refreshToken = await createRefreshToken(user.userID);
@@ -653,7 +675,11 @@ export const verifyResetOTPAndSetPassword = async (req, res) => {
       userEmailOtp: null,
       userMobileOtp: null,
       userEmailOtpExpiresAt: null,
-      userMobileOtpExpiresAt: null
+      userMobileOtpExpiresAt: null,
+      // Unblock and reset counters after successful reset
+      isBlocked: false,
+      failedOTPAttempts: 0,
+      lastFailedOTPAt: null
     });
 
     await RefreshToken.destroy({ where: { userId: user.userID } });
@@ -839,4 +865,3 @@ export const registerWithReferral = async (req, res) => {
     return res.status(500).json({ message: 'Could not complete registration.' });
   }
 };
-

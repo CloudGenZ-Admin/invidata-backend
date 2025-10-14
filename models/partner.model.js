@@ -207,13 +207,26 @@ export default (sequelize) => {
       type: DataTypes.BOOLEAN,
       defaultValue: false,
       allowNull: false,
-
     },
+
+    failedOTPAttempts: {
+      type: DataTypes.INTEGER,
+      defaultValue: 0,
+      allowNull: false,
+    },
+
+    isOTPBlocked: {
+      type: DataTypes.BOOLEAN,
+      defaultValue: false,
+      allowNull: false,
+      comment: 'True if account is blocked due to multiple failed OTP attempts',
+    },
+
 
     passwordChangedAt: {
       type: DataTypes.DATE,
       allowNull: true,
-     
+
     }
 
 

@@ -162,7 +162,7 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.STRING(15)
     },
 
-     addressCountry: {
+    addressCountry: {
       type: DataTypes.STRING(100),
       defaultValue: 'India',
     },
@@ -192,7 +192,7 @@ export default (sequelize, DataTypes) => {
     userMobileOtpExpiresAt: { type: DataTypes.DATE },
 
 
-    
+
     userMachineAddress: {
       type: DataTypes.STRING,
       allowNull: true,
@@ -209,8 +209,19 @@ export default (sequelize, DataTypes) => {
       type: DataTypes.DATE,
       allowNull: true,
       comment: 'Tracks when user last changed password'
-    }
+    },
 
+    failedOTPAttempts: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0,
+      comment: 'Number of failed OTP verification attempts'
+    },
+    lastFailedOTPAt: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Timestamp of the last failed OTP attempt'
+    },
 
 
   }, {

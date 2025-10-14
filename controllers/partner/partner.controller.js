@@ -118,7 +118,6 @@ export const register = async (req, res) => {
 };
 
 
-
 export const verifyEmailOtp = async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -129,12 +128,30 @@ export const verifyEmailOtp = async (req, res) => {
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     if (partner.isEmailVerified) return res.status(400).json({ message: 'Email already verified.' });
 
-    if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
+    if (partner.isOTPBlocked) 
+      return res.status(403).json({ message: 'Account blocked due to multiple invalid OTP attempts. Use "Forgot Password" to unblock.' });
 
-    if (partner.emailOtp !== hashOTP(otp)) return res.status(400).json({ message: 'Invalid OTP.' });
+    if (!partner.emailOtp || partner.emailOtp !== hashOTP(otp) || new Date() > partner.otpExpiresAt) {
+      let attempts = partner.failedOTPAttempts + 1;
+      let updateData = { failedOTPAttempts: attempts };
+      if (attempts >= 5) updateData.isOTPBlocked = true;
 
+      await partner.update(updateData);
 
-    await partner.update({ isEmailVerified: true, emailOtp: null });
+      return res.status(400).json({
+        message: attempts >= 5 ? 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.' : 'Invalid or expired OTP.',
+        attemptsLeft: Math.max(0, 5 - attempts)
+      });
+    }
+
+    // Success: reset failed attempts
+    await partner.update({
+      isEmailVerified: true,
+      emailOtp: null,
+      otpExpiresAt: null,
+      failedOTPAttempts: 0,
+      isOTPBlocked: false
+    });
 
     if (partner.mobileNumber) {
       const mobileOtpRaw = generateOTP();
@@ -145,14 +162,12 @@ export const verifyEmailOtp = async (req, res) => {
       await sendOTPSMS(partner.mobileNumber, mobileOtpRaw);
       logger.info(`Signup Partner Mobile OTP for ${partner.mobileNumber}: ${mobileOtpRaw}`);
 
-
       return res.status(200).json({
         message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
         identifier: partner.mobileNumber
       });
     } else {
-      // No mobile number, complete verification
       const accessToken = generateAccessToken(partner);
       const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -161,10 +176,7 @@ export const verifyEmailOtp = async (req, res) => {
         accessToken,
         refreshToken,
         nextStep: 'COMPLETE',
-        partner: {
-          isProfileComplete: partner.isProfileComplete,
-          status: partner.status
-        }
+        partner: { isProfileComplete: partner.isProfileComplete, status: partner.status }
       });
     }
   } catch (err) {
@@ -174,29 +186,35 @@ export const verifyEmailOtp = async (req, res) => {
 };
 
 
-
 export const verifyMobileOtp = async (req, res) => {
   try {
     const { mobileNumber, otp } = req.body;
-    if (!mobileNumber || !otp)
-      return res.status(400).json({ message: 'Mobile and OTP are required.' });
+    if (!mobileNumber || !otp) return res.status(400).json({ message: 'Mobile and OTP are required.' });
 
     const partner = await Partner.findOne({ where: { mobileNumber } });
     if (!partner) return res.status(404).json({ message: 'Partner not found.' });
     if (partner.isMobileVerified) return res.status(400).json({ message: 'Mobile already verified.' });
-
-    if (new Date() > partner.otpExpiresAt) return res.status(400).json({ message: 'OTP expired.' });
-
+    if (partner.isOTPBlocked) return res.status(403).json({ message: 'Account blocked due to multiple invalid OTP attempts. Use "Forgot Password" to unblock.' });
 
     if (!partner.mobileOtp || partner.mobileOtp !== hashOTP(otp) || new Date() > partner.otpExpiresAt) {
-      return res.status(400).json({ message: 'Invalid or expired OTP.' });
+      let attempts = partner.failedOTPAttempts + 1;
+      let updateData = { failedOTPAttempts: attempts };
+      if (attempts >= 5) updateData.isOTPBlocked = true;
+      await partner.update(updateData);
+
+      return res.status(400).json({
+        message: attempts >= 5 ? 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.' : 'Invalid or expired OTP.',
+        attemptsLeft: Math.max(0, 5 - attempts)
+      });
     }
 
-
+    // Success: reset failed attempts
     await partner.update({
       isMobileVerified: true,
       mobileOtp: null,
       otpExpiresAt: null,
+      failedOTPAttempts: 0,
+      isOTPBlocked: false
     });
 
     const accessToken = generateAccessToken(partner);
@@ -206,16 +224,15 @@ export const verifyMobileOtp = async (req, res) => {
       message: 'Mobile verified. Signup complete.',
       accessToken,
       refreshToken,
-      partner: {
-        isProfileComplete: partner.isProfileComplete,
-        status: partner.status
-      }
+      partner: { isProfileComplete: partner.isProfileComplete, status: partner.status }
     });
   } catch (err) {
     logger.error('Verify Mobile OTP error:', err);
     res.status(500).json({ message: 'Verification failed.' });
   }
 };
+
+
 
 
 
@@ -423,31 +440,28 @@ export const verifyLoginOtp = async (req, res) => {
       },
     });
     if (!partner) return res.status(404).json({ message: "Partner not found." });
-
-
-    if (partner.isBlocked) {
-      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
-    }
+    if (partner.isBlocked) return res.status(403).json({ message: 'Your account is blocked. Please reset password to unblock.' });
 
     if (!partner.emailOtp || !partner.otpExpiresAt)
       return res.status(400).json({ message: "No OTP generated." });
 
-
     if (new Date() > partner.otpExpiresAt)
       return res.status(400).json({ message: "OTP expired." });
 
+    if (partner.emailOtp !== hashOTP(otp)) {
+      let attempts = partner.failedOTPAttempts + 1;
+      let updateData = { failedOTPAttempts: attempts };
+      if (attempts >= 5) updateData.isBlocked = true;
+      await partner.update(updateData);
 
-    if (partner.emailOtp !== hashOTP(otp))
-      return res.status(400).json({ message: "Invalid OTP." });
+      return res.status(400).json({
+        message: attempts >= 5 ? 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.' : 'Invalid OTP.',
+        attemptsLeft: Math.max(0, 5 - attempts)
+      });
+    }
 
-
-    await partner.update({
-      emailOtp: null,
-      otpExpiresAt: null,
-      lastRequestIP: null,
-      lastRequestUA: null,
-    });
-
+    // Successful OTP verification
+    await partner.update({ emailOtp: null, otpExpiresAt: null, failedOTPAttempts: 0 });
 
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
@@ -456,16 +470,14 @@ export const verifyLoginOtp = async (req, res) => {
       message: "Login successful via OTP.",
       accessToken,
       refreshToken,
-      partner: {
-        isProfileComplete: partner.isProfileComplete,
-        status: partner.status
-      }
+      partner: { isProfileComplete: partner.isProfileComplete, status: partner.status }
     });
   } catch (err) {
     logger.error("verifyLoginOtp error:", err);
     return res.status(500).json({ message: "Login via OTP failed." });
   }
 };
+
 
 
 export const refresh = async (req, res) => {
@@ -941,7 +953,8 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partnerMobileOtp: null,
       partnerEmailOtpExpiresAt: null,
       partnerMobileOtpExpiresAt: null,
-
+      failedOTPAttempts: 0,   
+      isOTPBlocked: false,   
       passwordChangedAt: new Date()
     });
 

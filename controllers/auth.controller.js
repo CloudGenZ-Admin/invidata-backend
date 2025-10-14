@@ -137,12 +137,33 @@ export const verifyEmailOTP = async (req, res) => {
     if (user.userEmailOTPVerified === 'Yes')
       return res.status(400).json({ message: 'Email already verified.' });
 
+    if (user.isBlocked)
+      return res.status(403).json({ message: 'Account blocked. Please use "Forgot Password" to unblock.' });
+
+    // ---- Failed OTP handling ----
     if (user.otp !== hashOTP(otp) || new Date() > user.otpExpiresAt) {
+      await user.increment('failedOTPAttempts');
+      await user.update({ lastFailedOTPAt: new Date() });
+
+      if (user.failedOTPAttempts + 1 >= 5) {
+        await user.update({ isBlocked: true });
+        logger.warn(`User ${user.userEmail} blocked due to multiple failed email OTP attempts.`);
+        return res.status(403).json({
+          message: 'Account blocked after multiple failed OTP attempts. Please use "Forgot Password" to unblock.'
+        });
+      }
+
       return res.status(400).json({ message: 'Invalid or expired OTP.' });
     }
 
-    await user.update({ userEmailOTPVerified: 'Yes', otp: null, otpExpiresAt: null });
-
+    // OTP correct → reset counter
+    await user.update({
+      userEmailOTPVerified: 'Yes',
+      otp: null,
+      otpExpiresAt: null,
+      failedOTPAttempts: 0,
+      lastFailedOTPAt: null
+    });
 
     if (user.userMobile) {
       const mobOtp = generateOTP();
@@ -157,10 +178,7 @@ export const verifyEmailOTP = async (req, res) => {
         message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
         nextStep: 'MOBILE_VERIFICATION',
       });
-    }
-
-    else {
-      // No mobile number, complete verification and return tokens
+    } else {
       await user.update({ isVerified: true });
 
       const accessToken = generateAccessToken(user);
@@ -194,20 +212,38 @@ export const verifyMobileOTP = async (req, res) => {
     if (user.userMobileOTPVerified === 'Yes')
       return res.status(400).json({ message: 'Mobile already verified.' });
 
+    if (user.isBlocked)
+      return res.status(403).json({ message: 'Account blocked. Please use "Forgot Password" to unblock.' });
+
     const now = new Date();
     if (!user.userMobileOtp || !user.userMobileOtpExpiresAt || now > user.userMobileOtpExpiresAt) {
       return res.status(400).json({ message: 'OTP expired. Please request a new one.' });
     }
 
+    // ---- Failed OTP handling ----
     if (user.userMobileOtp !== hashOTP(otp)) {
+      await user.increment('failedOTPAttempts');
+      await user.update({ lastFailedOTPAt: new Date() });
+
+      if (user.failedOTPAttempts + 1 >= 5) {
+        await user.update({ isBlocked: true });
+        logger.warn(`User ${user.userEmail} blocked due to multiple failed mobile OTP attempts.`);
+        return res.status(403).json({
+          message: 'Account blocked after multiple failed OTP attempts. Please use "Forgot Password" to unblock.'
+        });
+      }
+
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
 
+    // OTP correct → reset counter
     await user.update({
       userMobileOTPVerified: 'Yes',
       isVerified: true,
       userMobileOtp: null,
       userMobileOtpExpiresAt: null,
+      failedOTPAttempts: 0,
+      lastFailedOTPAt: null
     });
 
     const accessToken = generateAccessToken(user);
@@ -389,14 +425,12 @@ export const verifyLoginOTP = async (req, res) => {
     const user = await findUserByIdentifier(identifier);
     if (!user) return res.status(404).json({ message: 'User not found.' });
 
-
     if (user.lastOtpRequestIp && user.lastOtpRequestIp !== req.ip) {
       logger.warn(`OTP verify from different IP. User:${user.userEmail} Expected:${user.lastOtpRequestIp} Got:${req.ip}`);
     }
     if (user.lastOtpRequestUA && user.lastOtpRequestUA !== req.headers['user-agent']) {
       logger.warn(`OTP verify from different device. User:${user.userEmail}`);
     }
-
 
     if (!user.otp || !user.otpExpiresAt) {
       return res.status(400).json({ message: 'No OTP requested or OTP already used.' });
@@ -407,21 +441,34 @@ export const verifyLoginOTP = async (req, res) => {
       return res.status(400).json({ message: 'OTP expired. Please request again.' });
     }
 
+    if (user.isBlocked) {
+      return res.status(403).json({ message: 'Your account is blocked. Please contact support.' });
+    }
+
+    // ---- Failed OTP handling ----
     if (user.otp !== hashOTP(otp)) {
+      await user.increment('failedOTPAttempts');
+      await user.update({ lastFailedOTPAt: new Date() });
+
+      if (user.failedOTPAttempts + 1 >= 5) {
+        await user.update({ isBlocked: true });
+        logger.warn(`User ${user.userEmail} blocked due to multiple failed login OTP attempts.`);
+        return res.status(403).json({
+          message: 'Account blocked after multiple failed OTP attempts. Please use "Forgot Password" to unblock.'
+        });
+      }
+
       return res.status(400).json({ message: 'Invalid OTP.' });
     }
 
-    // Check if user is blocked before allowing login
-    if (user.isBlocked) {
-      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
-    }
-
-    // clear OTP so it can't be reused
+    // OTP correct → reset counter
     await user.update({
       otp: null,
       otpExpiresAt: null,
       lastOtpRequestIp: null,
       lastOtpRequestUA: null,
+      failedOTPAttempts: 0,
+      lastFailedOTPAt: null
     });
 
     const accessToken = generateAccessToken(user);

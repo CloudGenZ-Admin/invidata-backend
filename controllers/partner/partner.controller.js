@@ -138,8 +138,15 @@ export const verifyEmailOtp = async (req, res) => {
 
       await partner.update(updateData);
 
+      if (attempts >= 5) {
+        return res.status(403).json({
+          message: 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.',
+          attemptsLeft: 0
+        });
+      }
+
       return res.status(400).json({
-        message: attempts >= 5 ? 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.' : 'Invalid or expired OTP.',
+        message: 'Invalid or expired OTP.',
         attemptsLeft: Math.max(0, 5 - attempts)
       });
     }
@@ -202,8 +209,15 @@ export const verifyMobileOtp = async (req, res) => {
       if (attempts >= 5) updateData.isOTPBlocked = true;
       await partner.update(updateData);
 
+      if (attempts >= 5) {
+        return res.status(403).json({
+          message: 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.',
+          attemptsLeft: 0
+        });
+      }
+
       return res.status(400).json({
-        message: attempts >= 5 ? 'Maximum OTP attempts exceeded. Account blocked. Use "Forgot Password" to unblock.' : 'Invalid or expired OTP.',
+        message: 'Invalid or expired OTP.',
         attemptsLeft: Math.max(0, 5 - attempts)
       });
     }
@@ -295,13 +309,11 @@ export const resendMobileOtp = async (req, res) => {
 export const login = async (req, res) => {
   const { identifier, password } = req.body;
 
-
   if (!identifier || !password) {
     return res.status(400).json({ message: 'Identifier (email / mobile / userName) and password are required.' });
   }
 
   try {
-
     const partner = await Partner.findOne({
       where: {
         [Op.or]: [
@@ -312,11 +324,39 @@ export const login = async (req, res) => {
       }
     });
 
-
-    if (!partner || !(await bcrypt.compare(password, partner.password))) {
+    // If not found, return generic invalid to avoid enumeration
+    if (!partner) {
       return res.status(401).json({ message: 'Invalid credentials.' });
     }
 
+    // If already blocked (either by password or OTP), stop here
+    if (partner.isBlocked || partner.isOTPBlocked) {
+      return res.status(403).json({ message: 'Account blocked. Please use "Forgot Password" to unblock.' });
+    }
+
+    // Validate password
+    const isPasswordValid = await bcrypt.compare(password, partner.password);
+    if (!isPasswordValid) {
+      const previousAttempts = Number(partner.failedOTPAttempts ?? 0);
+      const currentAttempts = previousAttempts + 1;
+
+      await partner.update({ failedOTPAttempts: currentAttempts });
+
+      if (currentAttempts >= 5) {
+        await partner.update({ isBlocked: true, isOTPBlocked: true });
+        logger.warn(`Partner ${partner.email} blocked due to multiple failed password attempts.`);
+        return res.status(403).json({
+          message: 'Account blocked after multiple failed attempts. Please use "Forgot Password" to unblock.'
+        });
+      }
+
+      return res.status(401).json({ message: 'Invalid credentials.' });
+    }
+
+    // Successful password login → reset counters
+    if (partner.failedOTPAttempts) {
+      await partner.update({ failedOTPAttempts: 0 });
+    }
 
     if (partner.isEmailVerified !== true) {
       const otp = generateOTP();
@@ -331,7 +371,6 @@ export const login = async (req, res) => {
         identifier: partner.email
       });
     }
-
 
     if (partner.mobileNumber && partner.isMobileVerified !== true) {
       const mobOtp = generateOTP();
@@ -348,14 +387,6 @@ export const login = async (req, res) => {
       });
     }
 
-
-
-    if (partner.isBlocked) {
-      return res.status(403).json({ message: "Your account is blocked. Please contact support." });
-    }
-
-
-
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
@@ -368,7 +399,6 @@ export const login = async (req, res) => {
         status: partner.status
       }
     });
-
   } catch (err) {
     console.error('Partner login error:', err);
     return res.status(500).json({ message: 'Login failed.' });
@@ -397,7 +427,7 @@ export const requestLoginOtp = async (req, res) => {
 
     if (!partner.isEmailVerified || !partner.isMobileVerified) {
       return res.status(403).json({
-        message: "'Account not verified. Please login with password..",
+        message: 'Account not verified. Please login with password.',
       });
     }
 
@@ -681,7 +711,9 @@ export const completeProfile = async (req, res) => {
 
       if (mobileNumber && mobileNumber.trim()) {
         updateData.mobileNumber = mobileNumber.trim();
-        updateData.isMobileVerified = false;
+        if (isMobileAdded) {
+          updateData.isMobileVerified = false; // require verification only when newly added
+        }
         console.log('Adding mobile to updateData:', mobileNumber.trim());
       }
 
@@ -953,8 +985,9 @@ export const verifyPartnerOtpAndResetPassword = async (req, res) => {
       partnerMobileOtp: null,
       partnerEmailOtpExpiresAt: null,
       partnerMobileOtpExpiresAt: null,
-      failedOTPAttempts: 0,   
-      isOTPBlocked: false,   
+      failedOTPAttempts: 0,
+      isOTPBlocked: false,   // clear OTP-based block
+      isBlocked: false,      // clear login-based block
       passwordChangedAt: new Date()
     });
 

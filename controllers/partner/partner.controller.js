@@ -248,8 +248,6 @@ export const verifyMobileOtp = async (req, res) => {
 
 
 
-
-
 export const resendEmailOtp = async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ message: 'Email is required.' });
@@ -592,24 +590,24 @@ export const logout = async (req, res) => {
 export const changePartnerPassword = async (req, res) => {
   try {
     const { oldPassword, newPassword } = req.body;
-    const partner = req.partner; // middleware se authenticated partner aayega
+    const partner = req.partner; 
 
-    // Partner ko DB se password ke saath fetch karo
+  
     const partnerWithPassword = await Partner.findByPk(partner.partnerID);
     if (!partnerWithPassword) {
       return res.status(404).json({ message: "Partner not found." });
     }
 
-    // Old password verify karo
+  
     const isMatch = await bcrypt.compare(oldPassword, partnerWithPassword.password);
     if (!isMatch) {
       return res.status(401).json({ message: "Incorrect old password." });
     }
 
-    // New password hash karo
+   
     const hashedPassword = await bcrypt.hash(newPassword, 12);
 
-    // Password aur passwordChangedAt update karo
+   
     partnerWithPassword.password = hashedPassword;
     partnerWithPassword.passwordChangedAt = new Date();
     await partnerWithPassword.save();

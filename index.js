@@ -55,7 +55,8 @@ const allowedOrigins = [
   'https://api.cashfree.com', // Cashfree production
   'https://payments.cashfree.com',
   'http://31.97.232.211',  // Cashfree payments
-  'http://31.97.232.211:8080' // Cashfree payments
+  'http://31.97.232.211:8080',
+  'https://invidata.tech' // Cashfree payments
   // 'https://your-production-domain.com' // Add your production frontend domain here
 ];
 

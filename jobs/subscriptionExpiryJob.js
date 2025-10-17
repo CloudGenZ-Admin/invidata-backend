@@ -4,7 +4,7 @@ import logger from '../utils/logger.js';
 import db from '../models/index.js';
 import { cancelSubscription } from "../services/cashfree.service.js";
 
-cron.schedule("*/10 * * * * *", async () => {
+cron.schedule("0 * * * *", async () => {
   logger.info("Cron Job Started: Expired subscriptions check");
 
   try {

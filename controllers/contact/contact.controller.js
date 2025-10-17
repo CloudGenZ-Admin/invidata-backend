@@ -29,7 +29,7 @@ export const handleContactForm = async (req, res) => {
       <p><strong>Message:</strong><br>${message}</p>
     `;
 
-    await sendEmail('dev.cloudgenz.growth91@gmail.com', subject, html); 
+    await sendEmail('contact@invidata.tech', subject, html); 
 
     res.status(200).json({ message: 'Message sent successfully.' });
   } catch (err) {

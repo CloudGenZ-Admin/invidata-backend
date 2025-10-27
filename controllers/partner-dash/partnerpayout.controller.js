@@ -23,7 +23,12 @@ export const getClientCommissionHistory = async (req, res) => {
 
     const commissions = await Commission.findAll({
       where: whereClause,
-      include: [{ model: db.User, as: 'Client', attributes: ['fullName', 'email'] }],
+      include: [{ 
+        model: db.User, 
+        as: 'Client', 
+        attributes: ['userFullname', 'userEmail'],
+        required: false // Include commissions even if clientID is null (Manual, Bonus)
+      }],
       order: [['commissionDate', 'DESC']]
     });
 

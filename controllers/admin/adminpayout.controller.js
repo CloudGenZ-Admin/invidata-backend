@@ -40,10 +40,23 @@ export const getPartnerCommissionDetails = async (req, res) => {
 
     if (!payout) return res.status(404).json({ message: 'Payout request not found.' });
     
+    // Fetch ALL approved commissions for this partner for the payout's month/year
+    const start = new Date(payout.year, payout.month - 1, 1);
+    const end = new Date(payout.year, payout.month, 0, 23, 59, 59);
     
     const commissions = await Commission.findAll({
-      where: { payoutID: payoutID },
-      include: [{ model: User, as: 'Client', attributes: ['userFullname', 'userEmail'] }]
+      where: {
+        partnerID: payout.partnerID,
+        status: 'Approved',
+        commissionDate: { [Op.between]: [start, end] }
+      },
+      include: [{ 
+        model: User, 
+        as: 'Client', 
+        attributes: ['userFullname', 'userEmail'],
+        required: false // Include Manual/Bonus with null clientID
+      }],
+      order: [['commissionDate', 'ASC']]
     });
 
     res.status(200).json({ payout, commissions });
@@ -187,5 +200,114 @@ export const reviewIndividualCommission = async (req, res) => {
   } catch (err) {
     logger.error(`Error reviewing commission ${commissionID}:`, err);
     res.status(500).json({ message: 'Failed to update commission status.' });
+  }
+};
+
+export const createManualCommission = async (req, res) => {
+  const { partnerID, amount } = req.body;
+
+  try {
+    // Validate partner exists
+    const partner = await Partner.findByPk(partnerID);
+    if (!partner) {
+      return res.status(404).json({ message: 'Partner not found.' });
+    }
+
+    const currentDate = new Date();
+    const month = currentDate.getMonth() + 1;
+    const year = currentDate.getFullYear();
+
+    // Create manual commission
+    const commission = await Commission.create({
+      clientID: null,
+      partnerID: partnerID,
+      percentage: 0,
+      amount: parseFloat(amount),
+      commissionDate: currentDate,
+      status: 'Approved',
+      invoiceType: 'Manual',
+      originalAmount: parseFloat(amount)
+    });
+
+    // Calculate month date range
+    const monthStart = new Date(year, month - 1, 1);
+    const monthEnd = new Date(year, month, 0, 23, 59, 59);
+    
+    // Get ALL approved commissions for this partner this month
+    const allMonthCommissions = await Commission.findAll({
+      where: {
+        partnerID: partnerID,
+        status: 'Approved',
+        commissionDate: { [Op.between]: [monthStart, monthEnd] }
+      }
+    });
+
+    // Calculate total and check commission types
+    const totalAmount = allMonthCommissions.reduce((sum, c) => sum + parseFloat(c.amount), 0);
+    const hasRegularCommissions = allMonthCommissions.some(c => 
+      c.invoiceType === 'First' || c.invoiceType === 'Subsequent'
+    );
+    
+    // Determine payout status: Auto-approve if ONLY Manual/Bonus
+    const payoutStatus = hasRegularCommissions ? 'Pending Review' : 'Approved';
+
+    // Find or create payout for this month
+    const [payout, payoutCreated] = await Payout.findOrCreate({
+      where: { partnerID, month, year },
+      defaults: { totalAmount, status: payoutStatus }
+    });
+
+    // If payout already existed, update it
+    if (!payoutCreated) {
+      payout.totalAmount = totalAmount;
+      // Auto-approve if all commissions are Manual/Bonus and currently Pending Review
+      if (!hasRegularCommissions && payout.status === 'Pending Review') {
+        payout.status = 'Approved';
+      }
+      await payout.save();
+    }
+
+    // Link ALL approved commissions for this month to the payout
+    await Commission.update(
+      { payoutID: payout.payoutID },
+      { 
+        where: {
+          partnerID: partnerID,
+          status: 'Approved',
+          commissionDate: { [Op.between]: [monthStart, monthEnd] },
+          payoutID: null  // Only update ones not already linked
+        }
+      }
+    );
+
+    // Include partner details in response
+    const commissionWithPartner = await Commission.findByPk(commission.commissionID, {
+      include: [{ model: Partner, as: 'Partner', attributes: ['fullName', 'email', 'tier'] }]
+    });
+
+    logger.info(`Manual commission created`, { 
+      commissionID: commission.commissionID, 
+      partnerID, 
+      amount,
+      payoutID: payout.payoutID,
+      payoutCreated,
+      payoutStatus: payout.status,
+      adminID: req.admin.userID
+    });
+
+    res.status(201).json({ 
+      message: 'Manual commission created successfully.', 
+      commission: commissionWithPartner,
+      payout: {
+        payoutID: payout.payoutID,
+        month: payout.month,
+        year: payout.year,
+        totalAmount: payout.totalAmount,
+        status: payout.status
+      }
+    });
+  } catch (err) {
+    logger.error('Error creating manual commission:', err);
+    res.status(500).json({ message: 'Failed to create manual commission.' });
   }
 };

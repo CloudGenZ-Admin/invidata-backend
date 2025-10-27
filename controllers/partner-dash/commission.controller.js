@@ -231,14 +231,26 @@ export const getPartnerCommissions = async (req, res) => {
       include: [{
         model: User,
         as: 'Client',
-        attributes: ['userID', 'userFullname', 'userName', 'userEmail']
+        attributes: ['userID', 'userFullname', 'userName', 'userEmail'],
+        required: false // Include Manual/Bonus commissions with null clientID
       }],
       order: [['commissionDate', 'DESC']]
     });
 
+    // Separate into pending and approved
+    const pendingCommissions = commissions.filter(c => 
+      c.status === 'Pending' || c.status === 'Pending Review'
+    );
+    const approvedCommissions = commissions.filter(c => 
+      c.status === 'Approved' || c.status === 'Paid'
+    );
+
     res.status(200).json({
       success: true,
-      data: commissions,
+      data: {
+        pendingCommissions,
+        approvedCommissions
+      },
       total: commissions.length
     });
   } catch (error) {

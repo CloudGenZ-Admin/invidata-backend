@@ -19,5 +19,7 @@ router.get('/payouts/:partnerID/commissions', verifyAdminAccessToken, isSuperAdm
 
 router.patch('/payouts/:commissionID/review',  verifyAdminAccessToken, isSuperAdmin, adminController.reviewIndividualCommission);
 
+// Create manual commission
+router.post('/commissions/manual', verifyAdminAccessToken, isSuperAdmin, adminController.createManualCommission);
 
 export default router;

@@ -40,15 +40,10 @@ export const getPartnerCommissionDetails = async (req, res) => {
 
     if (!payout) return res.status(404).json({ message: 'Payout request not found.' });
     
-    // Fetch ALL approved commissions for this partner for the payout's month/year
-    const start = new Date(payout.year, payout.month - 1, 1);
-    const end = new Date(payout.year, payout.month, 0, 23, 59, 59);
-    
+    // Fetch ALL commissions linked to this payout (regardless of status)
     const commissions = await Commission.findAll({
       where: {
-        partnerID: payout.partnerID,
-        status: 'Approved',
-        commissionDate: { [Op.between]: [start, end] }
+        payoutID: payoutID  // Fetch by payoutID, not by date/status
       },
       include: [{ 
         model: User, 

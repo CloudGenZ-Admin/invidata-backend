@@ -99,3 +99,25 @@ export const assignClientSchema = Joi.object({
     userID: Joi.number().integer().required(),
     partnerID: Joi.number().integer().required()
 });
+
+export const getActiveUsersSchema = Joi.object({
+  period: Joi.string().valid('24hours', 'week', '2weeks', '30days').optional().messages({
+    'any.only': 'Period must be one of: 24hours, week, 2weeks, 30days'
+  }),
+  search: Joi.string().optional().allow(''),
+  expiryDateFrom: Joi.date().iso().optional().messages({
+    'date.format': 'expiryDateFrom must be a valid ISO date format'
+  }),
+  expiryDateTo: Joi.date().iso().optional().messages({
+    'date.format': 'expiryDateTo must be a valid ISO date format'
+  }),
+  page: Joi.number().integer().min(1).optional().default(1).messages({
+    'number.base': 'Page must be a number',
+    'number.min': 'Page must be at least 1'
+  }),
+  limit: Joi.number().integer().min(1).max(100).optional().default(10).messages({
+    'number.base': 'Limit must be a number',
+    'number.min': 'Limit must be at least 1',
+    'number.max': 'Limit cannot exceed 100'
+  })
+});

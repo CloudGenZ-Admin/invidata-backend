@@ -211,6 +211,12 @@ export default (sequelize, DataTypes) => {
       comment: 'Tracks when user last changed password'
     },
 
+    lastActivity: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Last time user was active (refresh token hit)'
+    },
+
     failedOTPAttempts: {
       type: DataTypes.INTEGER,
       allowNull: false,

@@ -14,6 +14,14 @@ router.get(
   clientMgmtController.getClientDashboardStats
 );
 
+// Get active users with time period filters
+router.get(
+  '/clients/active-users',
+  verifyAdminAccessToken,
+  isAdmin,
+  validate(clientValidator.getActiveUsersSchema, 'query'),
+  clientMgmtController.getActiveUsers
+);
 
 router.post(
   '/clients/assign',

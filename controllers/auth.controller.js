@@ -519,7 +519,7 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-    
+
     if (new Date() > record.expiresAt) {
       await record.destroy();
       return res.status(403).json({ message: 'Refresh token expired.' });
@@ -541,6 +541,8 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
+    // Update last activity timestamp
+    await user.update({ lastActivity: new Date() });
 
     const passwordChangedAt = user.passwordChangedAt;
     if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {

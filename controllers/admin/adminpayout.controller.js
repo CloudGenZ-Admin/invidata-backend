@@ -199,7 +199,7 @@ export const reviewIndividualCommission = async (req, res) => {
 };
 
 export const createManualCommission = async (req, res) => {
-  const { partnerID, amount } = req.body;
+  const { partnerID, amount, commissionDate } = req.body;
 
   try {
     // Validate partner exists
@@ -208,74 +208,31 @@ export const createManualCommission = async (req, res) => {
       return res.status(404).json({ message: 'Partner not found.' });
     }
 
-    const currentDate = new Date();
-    const month = currentDate.getMonth() + 1;
-    const year = currentDate.getFullYear();
+    // Parse date correctly to avoid timezone issues
+    let commissionDateToUse;
+    if (commissionDate) {
+      // Parse YYYY-MM-DD format manually to avoid timezone conversion
+      const [year, month, day] = commissionDate.split('-').map(Number);
+      console.log('Date parsing:', { received: commissionDate, year, month, day });
+      commissionDateToUse = new Date(year, month - 1, day, 12, 0, 0); // Set to noon to avoid date shifts
+      console.log('Created date:', commissionDateToUse.toISOString(), 'Month:', commissionDateToUse.getMonth() + 1);
+    } else {
+      commissionDateToUse = new Date();
+    }
 
-    // Create manual commission
+    // Create manual commission with Pending status
     const commission = await Commission.create({
       clientID: null,
       partnerID: partnerID,
       percentage: 0,
       amount: parseFloat(amount),
-      commissionDate: currentDate,
-      status: 'Approved',
+      commissionDate: commissionDateToUse,
+      status: 'Pending',  // Pending - partner will submit receipt
       invoiceType: 'Manual',
       originalAmount: parseFloat(amount)
     });
 
-    // Calculate month date range
-    const monthStart = new Date(year, month - 1, 1);
-    const monthEnd = new Date(year, month, 0, 23, 59, 59);
-    
-    // Get ALL approved commissions for this partner this month
-    const allMonthCommissions = await Commission.findAll({
-      where: {
-        partnerID: partnerID,
-        status: 'Approved',
-        commissionDate: { [Op.between]: [monthStart, monthEnd] }
-      }
-    });
-
-    // Calculate total and check commission types
-    const totalAmount = allMonthCommissions.reduce((sum, c) => sum + parseFloat(c.amount), 0);
-    const hasRegularCommissions = allMonthCommissions.some(c => 
-      c.invoiceType === 'First' || c.invoiceType === 'Subsequent'
-    );
-    
-    // Determine payout status: Auto-approve if ONLY Manual/Bonus
-    const payoutStatus = hasRegularCommissions ? 'Pending Review' : 'Approved';
-
-    // Find or create payout for this month
-    const [payout, payoutCreated] = await Payout.findOrCreate({
-      where: { partnerID, month, year },
-      defaults: { totalAmount, status: payoutStatus }
-    });
-
-    // If payout already existed, update it
-    if (!payoutCreated) {
-      payout.totalAmount = totalAmount;
-      // Auto-approve if all commissions are Manual/Bonus and currently Pending Review
-      if (!hasRegularCommissions && payout.status === 'Pending Review') {
-        payout.status = 'Approved';
-      }
-      await payout.save();
-    }
-
-    // Link ALL approved commissions for this month to the payout
-    await Commission.update(
-      { payoutID: payout.payoutID },
-      { 
-        where: {
-          partnerID: partnerID,
-          status: 'Approved',
-          commissionDate: { [Op.between]: [monthStart, monthEnd] },
-          payoutID: null  // Only update ones not already linked
-        }
-      }
-    );
-
-    // Include partner details in response
+    // Fetch commission with partner details
     const commissionWithPartner = await Commission.findByPk(commission.commissionID, {
       include: [{ model: Partner, as: 'Partner', attributes: ['fullName', 'email', 'tier'] }]
     });
@@ -284,22 +241,13 @@ export const createManualCommission = async (req, res) => {
       commissionID: commission.commissionID, 
       partnerID, 
       amount,
-      payoutID: payout.payoutID,
-      payoutCreated,
-      payoutStatus: payout.status,
+      commissionDate: commissionDateToUse,
       adminID: req.admin.userID
     });
 
     res.status(201).json({ 
-      message: 'Manual commission created successfully.', 
-      commission: commissionWithPartner,
-      payout: {
-        payoutID: payout.payoutID,
-        month: payout.month,
-        year: payout.year,
-        totalAmount: payout.totalAmount,
-        status: payout.status
-      }
+      message: 'Manual commission created successfully. Partner needs to submit receipt for approval.', 
+      commission: commissionWithPartner
     });
   } catch (err) {
     logger.error('Error creating manual commission:', err);

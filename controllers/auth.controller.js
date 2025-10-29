@@ -340,6 +340,10 @@ export const login = async (req, res) => {
 
     const accessToken = generateAccessToken(user);
     const refreshToken = await createRefreshToken(user.userID);
+
+    // Update last activity on successful password login
+    await user.update({ lastActivity: new Date() });
+
     return res.status(200).json({ accessToken, refreshToken });
   } catch (err) {
     logger.error('Login error:', err);
@@ -492,6 +496,9 @@ export const verifyLoginOTP = async (req, res) => {
       failedOTPAttempts: 0,
       lastFailedOTPAt: null
     });
+
+    // Mark activity on successful OTP login
+    await user.update({ lastActivity: new Date() });
 
     const accessToken = generateAccessToken(user);
     const refreshToken = await createRefreshToken(user.userID);

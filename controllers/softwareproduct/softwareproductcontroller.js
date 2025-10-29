@@ -47,6 +47,7 @@ export const login = async (req, res) => {
     }
 
     user.userMachineAddress = userMachineAddress;
+    user.lastActivity = new Date();
     await user.save();
 
     const paid = isPaidUser(user.subscriptionExpiryDate);

@@ -322,14 +322,7 @@ export const deleteClientByAdmin = async (req, res) => {
 // Get active users with time period filters
 export const getActiveUsers = async (req, res) => {
   try {
-    const { period, search, expiryDateFrom, expiryDateTo, page = 1, limit = 10 } = req.query;
-
-    // Calculate pagination
-    const pageNum = parseInt(page);
-    const pageSize = parseInt(limit);
-    const offset = (pageNum - 1) * pageSize;  
-
-    // Calculate time periods
+    // Calculate time periods for counts
     const now = new Date();
     const last24Hours = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -338,107 +331,51 @@ export const getActiveUsers = async (req, res) => {
 
     // Get counts for EXCLUSIVE time periods
     const counts = {
-      // Only last 24 hours
       last24Hours: await User.count({
         where: {
-          lastActivity: { [Op.gte]: last24Hours },
+          userEmailOTPVerified: 'Yes',
           registrationStatus: 'Completed',
-          isVerified: true
+          lastActivity: { [Op.gte]: last24Hours }
         }
       }),
-      // Between 1 day and 7 days ago (exclusive of last 24 hours)
       lastWeek: await User.count({
         where: {
+          userEmailOTPVerified: 'Yes',
+          registrationStatus: 'Completed',
           lastActivity: {
             [Op.gte]: lastWeek,
             [Op.lt]: last24Hours
-          },
-          registrationStatus: 'Completed',
-          isVerified: true
+          }
         }
       }),
-      // Between 7 days and 14 days ago (exclusive of last week)
       last2Weeks: await User.count({
         where: {
+          userEmailOTPVerified: 'Yes',
+          registrationStatus: 'Completed',
           lastActivity: {
             [Op.gte]: last2Weeks,
             [Op.lt]: lastWeek
-          },
-          registrationStatus: 'Completed',
-          isVerified: true
+          }
         }
       }),
-      // Between 14 days and 30 days ago (exclusive of last 2 weeks)
       last30Days: await User.count({
         where: {
+          userEmailOTPVerified: 'Yes',
+          registrationStatus: 'Completed',
           lastActivity: {
             [Op.gte]: last30Days,
             [Op.lt]: last2Weeks
-          },
-          registrationStatus: 'Completed',
-          isVerified: true
+          }
         }
       })
     };
 
-    // Build where clause for user data query
-    const whereClause = {
-      registrationStatus: 'Completed',
-      isVerified: true
-    };
-
-    // Apply period filter with EXCLUSIVE ranges
-    if (period) {
-      switch (period) {
-        case '24hours':
-          whereClause.lastActivity = { [Op.gte]: last24Hours };
-          break;
-        case 'week':
-          whereClause.lastActivity = {
-            [Op.gte]: lastWeek,
-            [Op.lt]: last24Hours
-          };
-          break;
-        case '2weeks':
-          whereClause.lastActivity = {
-            [Op.gte]: last2Weeks,
-            [Op.lt]: lastWeek
-          };
-          break;
-        case '30days':
-          whereClause.lastActivity = {
-            [Op.gte]: last30Days,
-            [Op.lt]: last2Weeks
-          };
-          break;
-        default:
-          break;
-      }
-    }
-
-    // Apply search filter (search by name or email)
-    if (search) {
-      whereClause[Op.or] = [
-        { userFullname: { [Op.like]: `%${search}%` } },
-        { userEmail: { [Op.like]: `%${search}%` } }
-      ];
-    }
-
-    // Apply expiry date filter
-    if (expiryDateFrom || expiryDateTo) {
-      const dateFilter = {};
-      if (expiryDateFrom) {
-        dateFilter[Op.gte] = new Date(expiryDateFrom);
-      }
-      if (expiryDateTo) {
-        dateFilter[Op.lte] = new Date(expiryDateTo);
-      }
-      whereClause.subscriptionExpiryDate = dateFilter;
-    }
-
-    // Fetch user data
+    // Fetch all users (frontend handles all filtering and pagination)
     const users = await User.findAll({
-      where: whereClause,
+      where: {
+        userEmailOTPVerified: 'Yes',
+        registrationStatus: 'Completed'
+      },
       attributes: [
         'userID',
         'userFullname',
@@ -456,24 +393,12 @@ export const getActiveUsers = async (req, res) => {
           attributes: ['partnerID', 'fullName', 'companyName']
         }
       ],
-      order: [['lastActivity', 'DESC']],
-      limit: pageSize,
-      offset: offset
+      order: [['lastActivity', 'DESC']]
     });
-
-    // Get total count for pagination
-    const totalItems = await User.count({ where: whereClause });
-    const totalPages = Math.ceil(totalItems / pageSize);
 
     res.status(200).json({
       counts,
-      users,
-      pagination: {
-        currentPage: pageNum,
-        pageSize: pageSize,
-        totalItems: totalItems,
-        totalPages: totalPages
-      }
+      users
     });
   } catch (error) {
     logger.error('Error fetching active users:', error);

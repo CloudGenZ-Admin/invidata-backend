@@ -19,7 +19,6 @@ router.get(
   '/clients/active-users',
   verifyAdminAccessToken,
   isAdmin,
-  validate(clientValidator.getActiveUsersSchema, 'query'),
   clientMgmtController.getActiveUsers
 );
 

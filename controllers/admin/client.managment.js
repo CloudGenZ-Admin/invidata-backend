@@ -383,6 +383,7 @@ export const getActiveUsers = async (req, res) => {
         'planName',
         'subscriptionExpiryDate',
         'subscriptionStatus',
+        'cashfreeSubscriptionID',
         'lastActivity',
         'createdAt'
       ],

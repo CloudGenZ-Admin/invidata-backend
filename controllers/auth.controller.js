@@ -548,9 +548,6 @@ export const refresh = async (req, res) => {
       return res.status(403).json({ message: 'Invalid refresh token.' });
     }
 
-    // Update last activity timestamp
-    await user.update({ lastActivity: new Date() });
-
     const passwordChangedAt = user.passwordChangedAt;
     if (passwordChangedAt && new Date(record.createdAt) < new Date(passwordChangedAt)) {
       await RefreshToken.destroy({ where: { userId: user.userID } });

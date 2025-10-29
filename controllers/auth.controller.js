@@ -581,11 +581,23 @@ export const refresh = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
-    const header = req.headers.authorization;
-    if (header?.startsWith('Bearer ')) {
-      const token = header.split(' ')[1];
-      await RefreshToken.destroy({ where: { token } });
+    const { userID } = req.user; // From verifyAccessToken middleware
+
+    if (!userID) {
+      return res.status(400).json({ message: 'User ID is required' });
     }
+
+    // Update user's lastLogout timestamp
+    await User.update(
+      { lastLogout: new Date() },
+      { where: { userID } }
+    );
+
+    logger.info(`User ${userID} logged out successfully.`);
+
+    // Optional: Destroy all refresh tokens for this user for security
+    await RefreshToken.destroy({ where: { userID } });
+
     return res.status(200).json({ message: 'Logged out successfully.' });
   } catch (err) {
     logger.error('Logout error:', err);

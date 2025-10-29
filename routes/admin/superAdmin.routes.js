@@ -17,6 +17,12 @@ router.post(
   adminController.adminLogin 
 );
 
+router.post(
+  '/logout',
+  verifyAdminAccessToken,
+  adminController.adminLogout
+);
+
 // Admin Management Routes
 router.post(
   '/admins',

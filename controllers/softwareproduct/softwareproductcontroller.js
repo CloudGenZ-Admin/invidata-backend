@@ -82,6 +82,7 @@ export const logout = async (req, res) => {
     if (!user) return res.status(404).json({ message: "User not found." });
 
     user.userMachineAddress = null;
+    user.lastLogout = new Date();
     await user.save();
 
     return res.status(200).json({ success: true, message: "Logged out successfully." });

@@ -217,6 +217,12 @@ export default (sequelize, DataTypes) => {
       comment: 'Last time user was active (refresh token hit)'
     },
 
+    lastLogout: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Last time user logged out'
+    },
+
     failedOTPAttempts: {
       type: DataTypes.INTEGER,
       allowNull: false,

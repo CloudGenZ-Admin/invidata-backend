@@ -19,6 +19,7 @@ import {
 
 import { validate } from '../middlewares/validate.middleware.js';
 import { loginRateLimiter } from '../middlewares/rateLimit.middleware.js';
+import { verifyToken } from '../middlewares/auth.middleware.js';
 import { registerSchema, loginSchema, otpVerifySchema , loginOtpRequestSchema,
   loginOtpVerifySchema , resetOTPRequestSchema, resetOTPVerifySchema,registerWithReferralSchema } from '../validators/auth.validator.js';
 
@@ -40,7 +41,7 @@ router.post('/login', loginRateLimiter, validate(loginSchema), login);
 
 
 router.post('/refresh', refresh);
-router.post('/logout', logout);
+router.post('/logout', verifyToken, logout);
 
 router.post('/reset/request-otp', validate(resetOTPRequestSchema), requestResetOTP);
 router.post('/reset/verify-otp', validate(resetOTPVerifySchema), verifyResetOTPAndSetPassword);

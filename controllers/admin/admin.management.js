@@ -117,6 +117,26 @@ export const adminLogin = async (req, res) => {
   }
 };
 
+export const adminLogout = async (req, res) => {
+  try {
+    const { userID } = req.admin; // From verifyAdminAccessToken middleware
+
+    if (!userID) {
+      return res.status(400).json({ message: 'User ID is required' });
+    }
+
+    // Update admin's lastLogout timestamp
+    await Admin.update(
+      { lastLogout: new Date() },
+      { where: { userID } }
+    );
+    
+    res.status(200).json({ message: 'Admin logged out successfully.' });
+  } catch (error) {
+    logger.error('Admin logout error:', error);
+    res.status(500).json({ message: 'Logout failed.', error: error.message });
+  }
+};
 
 export const createAdmin = async (req, res) => {
   const t = await db.sequelize.transaction();

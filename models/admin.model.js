@@ -35,6 +35,11 @@ export default (sequelize) => {
       type: DataTypes.ENUM('SuperAdmin', 'Admin'),
       allowNull: false,
       defaultValue: 'Admin'
+    },
+    lastLogout: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Last time admin logged out'
     }
   }, {
     paranoid: true,

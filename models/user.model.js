@@ -235,6 +235,12 @@ export default (sequelize, DataTypes) => {
       comment: 'Timestamp of the last failed OTP attempt'
     },
 
+    fromSoftware: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+      comment: 'Indicates if user was created from software product controller (true) or auth controller (false)'
+    },
 
   }, {
     paranoid: true,

@@ -377,7 +377,8 @@ export const getActiveUsers = async (req, res) => {
         'cashfreeSubscriptionID',
         'lastActivity',
         'lastLogout',
-        'createdAt'
+        'createdAt',
+        'fromSoftware'
       ],
       include: [
         {

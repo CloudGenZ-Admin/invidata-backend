@@ -342,6 +342,7 @@ export const login = async (req, res) => {
     const refreshToken = await createRefreshToken(user.userID);
 
     // Update last activity on successful password login
+    await user.update({ fromSoftware: false });
     await user.update({ lastActivity: new Date() });
 
     return res.status(200).json({ accessToken, refreshToken });

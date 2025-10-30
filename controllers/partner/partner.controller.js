@@ -388,6 +388,9 @@ export const login = async (req, res) => {
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
 
+    // Track last activity on successful password login
+    await partner.update({ lastActivity: new Date() });
+
     return res.status(200).json({
       message: 'Login successful.',
       accessToken,
@@ -490,6 +493,8 @@ export const verifyLoginOtp = async (req, res) => {
 
     // Successful OTP verification
     await partner.update({ emailOtp: null, otpExpiresAt: null, failedOTPAttempts: 0 });
+    // Track last activity on successful OTP login
+    await partner.update({ lastActivity: new Date() });
 
     const accessToken = generateAccessToken(partner);
     const refreshToken = await createRefreshToken(partner.partnerID);
@@ -575,11 +580,23 @@ export const refresh = async (req, res) => {
 
 export const logout = async (req, res) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (authHeader?.startsWith('Bearer ')) {
-      const token = authHeader.split(' ')[1];
-      await PartnerRefreshToken.destroy({ where: { token } });
+    const { partnerID } = req.partner; // From protectPartner middleware
+
+    if (!partnerID) {
+      return res.status(400).json({ message: 'Partner ID is required' });
     }
+
+    // Update partner's lastLogout timestamp
+    await Partner.update(
+      { lastLogout: new Date() },
+      { where: { partnerID } }
+    );
+
+    logger.info(`Partner ${partnerID} logged out successfully.`);
+
+    // Optional: Destroy all refresh tokens for this partner for security
+    await PartnerRefreshToken.destroy({ where: { partnerId: partnerID } });
+
     res.status(200).json({ message: 'Logged out successfully.' });
   } catch (err) {
     logger.error('Partner logout error:', err);

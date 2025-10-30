@@ -227,7 +227,17 @@ export default (sequelize) => {
       type: DataTypes.DATE,
       allowNull: true,
 
-    }
+    },
+    lastActivity: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Last time partner was active (login/refresh)'
+    },
+    lastLogout: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      comment: 'Last time partner logged out'
+    },
 
 
 

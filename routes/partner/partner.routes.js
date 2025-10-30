@@ -17,7 +17,7 @@ router.post('/resend-email-otp', partnerAuth.resendEmailOtp);
 router.post('/resend-mobile-otp', partnerAuth.resendMobileOtp);
 router.post('/login', validate(partnerValidator.loginSchema), partnerAuth.login);
 router.post('/refresh', partnerAuth.refresh);
-router.post('/logout', partnerAuth.logout);
+router.post('/logout', protectPartner, partnerAuth.logout);
 router.get('/me', protectPartner, partnerAuth.getMe);
 router.post('/change-password', protectPartner, validate(partnerValidator.changePasswordSchema), partnerAuth.changePartnerPassword);
 

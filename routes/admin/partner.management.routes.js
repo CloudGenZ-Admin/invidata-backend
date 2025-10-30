@@ -15,6 +15,13 @@ router.get(
   partnerController.getPartnerDashboardStats
 );
 
+// Active Partners endpoint
+router.get(
+  '/partners/active-partners',
+  verifyAdminAccessToken,
+  isSuperAdmin,
+  partnerController.getActivePartners
+);
 
 router.get(
   '/partners/getAll',

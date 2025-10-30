@@ -434,3 +434,76 @@ export const deletePartnerByAdmin = async (req, res) => {
         res.status(500).json({ message: 'Failed to soft delete the partner.' });
     }
 };
+
+// Get active partners with time period filters
+export const getActivePartners = async (req, res) => {
+  try {
+    // Calculate time periods for counts
+    const now = new Date();
+    const last24Hours = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const last2Weeks = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    // Get counts for INCLUSIVE time periods (like Active Users)
+    const counts = {
+      last24Hours: await Partner.count({
+        where: {
+          isEmailVerified: true,
+          isMobileVerified: true,
+          lastActivity: { [Op.gte]: last24Hours }
+        }
+      }),
+      lastWeek: await Partner.count({
+        where: {
+          isEmailVerified: true,
+          isMobileVerified: true,
+          lastActivity: { [Op.gte]: lastWeek }
+        }
+      }),
+      last2Weeks: await Partner.count({
+        where: {
+          isEmailVerified: true,
+          isMobileVerified: true,
+          lastActivity: { [Op.gte]: last2Weeks }
+        }
+      }),
+      last30Days: await Partner.count({
+        where: {
+          isEmailVerified: true,
+          isMobileVerified: true,
+          lastActivity: { [Op.gte]: last30Days }
+        }
+      })
+    };
+
+    // Fetch all verified partners (frontend handles all filtering and pagination)
+    const partners = await Partner.findAll({
+      where: {
+        isEmailVerified: true,
+        isMobileVerified: true
+      },
+      attributes: [
+        'partnerID',
+        'fullName',
+        'email',
+        'tier',
+        'status',
+        'subscriptionExpiryDate',
+        'subscriptionID',
+        'lastActivity',
+        'lastLogout',
+        'createdAt'
+      ],
+      order: [['lastActivity', 'DESC']]
+    });
+
+    res.status(200).json({
+      counts,
+      partners
+    });
+  } catch (error) {
+    logger.error('Error fetching active partners:', error);
+    res.status(500).json({ message: 'Failed to fetch active partners.' });
+  }
+};

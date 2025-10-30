@@ -329,7 +329,7 @@ export const getActiveUsers = async (req, res) => {
     const last2Weeks = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
     const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    // Get counts for EXCLUSIVE time periods
+    // Get counts for INCLUSIVE (overlapping) time periods
     const counts = {
       last24Hours: await User.count({
         where: {
@@ -342,30 +342,21 @@ export const getActiveUsers = async (req, res) => {
         where: {
           userEmailOTPVerified: 'Yes',
           registrationStatus: 'Completed',
-          lastActivity: {
-            [Op.gte]: lastWeek,
-            [Op.lt]: last24Hours
-          }
+          lastActivity: { [Op.gte]: lastWeek }
         }
       }),
       last2Weeks: await User.count({
         where: {
           userEmailOTPVerified: 'Yes',
           registrationStatus: 'Completed',
-          lastActivity: {
-            [Op.gte]: last2Weeks,
-            [Op.lt]: lastWeek
-          }
+          lastActivity: { [Op.gte]: last2Weeks }
         }
       }),
       last30Days: await User.count({
         where: {
           userEmailOTPVerified: 'Yes',
           registrationStatus: 'Completed',
-          lastActivity: {
-            [Op.gte]: last30Days,
-            [Op.lt]: last2Weeks
-          }
+          lastActivity: { [Op.gte]: last30Days }
         }
       })
     };

@@ -240,3 +240,44 @@ export const deductUserCredits = async (req, res) => {
     return res.status(500).json({  success: false, message: "Internal server error." });
   }
 };
+
+// New: Check if a user is currently logged in on a specific machine
+export const checkUserLoginStatus = async (req, res) => {
+  try {
+    const { userEmail, userMachineAddress } = req.body || {};
+
+    if (!userEmail || !userMachineAddress) {
+      return res.status(400).json({ success: false, message: "userEmail and userMachineAddress are required." });
+    }
+
+    const user = await User.findOne({ where: { userEmail } });
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    const lastActivity = user.lastActivity ? new Date(user.lastActivity) : null;
+    const lastLogout = user.lastLogout ? new Date(user.lastLogout) : null;
+
+    // If no lastActivity, we treat as logged out
+    if (!lastActivity || isNaN(lastActivity.getTime())) {
+      return res.status(200).json({ success: true, status: 0 });
+    }
+
+    // If lastLogout exists and is same or after lastActivity => logged out
+    if (lastLogout && !isNaN(lastLogout.getTime()) && lastLogout >= lastActivity) {
+      return res.status(200).json({ success: true, status: 0 });
+    }
+
+    // Active session exists (lastActivity is after lastLogout or lastLogout is null)
+    if (user.userMachineAddress && user.userMachineAddress === userMachineAddress) {
+      // Logged in on the same machine
+      return res.status(200).json({ success: true, status: 1 });
+    }
+
+    // Active session but on different machine address
+    return res.status(200).json({ success: true, status: -1 });
+  } catch (err) {
+    logger.error("checkUserLoginStatus error:", err);
+    return res.status(500).json({ success: false, message: "Internal server error." });
+  }
+};

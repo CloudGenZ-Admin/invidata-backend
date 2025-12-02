@@ -48,12 +48,15 @@ const createRefreshToken = async (userID) => {
 };
 
 const findUserByIdentifier = async (identifier) => {
+  const normalizedIdentifier =
+    typeof identifier === 'string' ? identifier.toLowerCase() : identifier;
+
   return await User.findOne({
     where: {
       [Op.or]: [
-        { userEmail: identifier },
+        { userEmail: normalizedIdentifier },
         { userMobile: identifier },
-        { userName: identifier },
+        { userName: normalizedIdentifier },
       ],
     },
   });
@@ -69,18 +72,22 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: 'Full name, username, email, password, address, and country are required.' });
     }
 
-     if (country === 'India' && (!addressState || !addressPincode)) {
-        return res.status(400).json({ message: 'State and Pincode are required for India.' });
+    if (country === 'India' && (!addressState || !addressPincode)) {
+      return res.status(400).json({ message: 'State and Pincode are required for India.' });
     }
 
-    if (await User.findOne({ where: { userEmail } })) {
+    const normalizedUserFullname = userFullname.toLowerCase();
+    const normalizedUserName = userName.toLowerCase();
+    const normalizedUserEmail = userEmail.toLowerCase();
+
+    if (await User.findOne({ where: { userEmail: normalizedUserEmail } })) {
       return res.status(409).json({ message: 'Email already exists.' });
     }
     // Only check mobile uniqueness if mobile is provided
     if (userMobile && await User.findOne({ where: { userMobile } })) {
       return res.status(409).json({ message: 'Mobile already exists.' });
     }
-    if (await User.findOne({ where: { userName } })) {
+    if (await User.findOne({ where: { userName: normalizedUserName } })) {
       return res.status(409).json({ message: 'Username already exists.' });
     }
 
@@ -90,9 +97,9 @@ export const register = async (req, res) => {
     const hashedOTP = hashOTP(otp);
 
     const userData = {
-      userFullname,
-      userName,
-      userEmail,
+      userFullname: normalizedUserFullname,
+      userName: normalizedUserName,
+      userEmail: normalizedUserEmail,
       userMobile: userMobile || null,
       userPassword: hashed,
       addressStreet,
@@ -732,6 +739,10 @@ export const registerWithReferral = async (req, res) => {
       return res.status(400).json({ message: 'Referral code is required for this registration.' });
     }
 
+    const normalizedUserFullname = userFullname.toLowerCase();
+    const normalizedUserName = userName.toLowerCase();
+    const normalizedUserEmail = userEmail.toLowerCase();
+
     const referringPartner = await Partner.findOne({
       where: { referralCode: referral, status: 'Approved' }
     });
@@ -740,7 +751,7 @@ export const registerWithReferral = async (req, res) => {
       return res.status(400).json({ message: 'Invalid or expired referral code.' });
     }
 
-    const existingUser = await User.findOne({ where: { userEmail } });
+    const existingUser = await User.findOne({ where: { userEmail: normalizedUserEmail } });
 
     if (existingUser && existingUser.registrationStatus === 'Invited') {
       if (existingUser.partnerID !== referringPartner.partnerID) {
@@ -753,7 +764,7 @@ export const registerWithReferral = async (req, res) => {
 
     const invitedUser = await User.findOne({
       where: {
-        userEmail,
+        userEmail: normalizedUserEmail,
         registrationStatus: 'Invited',
         partnerID: { [Op.ne]: referringPartner.partnerID }
       }
@@ -779,7 +790,11 @@ export const registerWithReferral = async (req, res) => {
       originalInvitationEmail: originalInvitation?.userEmail
     });
 
-    if (originalInvitation && originalInvitation.userEmail !== userEmail) {
+    if (
+      originalInvitation &&
+      originalInvitation.userEmail &&
+      originalInvitation.userEmail.toLowerCase() !== normalizedUserEmail
+    ) {
       logger.warn(`Email mismatch detected:`, {
         originalEmail: originalInvitation.userEmail,
         requestedEmail: userEmail,
@@ -794,12 +809,20 @@ export const registerWithReferral = async (req, res) => {
       return res.status(409).json({ message: 'Email already exists and is fully registered.' });
     }
 
-    if (await User.findOne({ where: { userName, userEmail: { [Op.ne]: userEmail } } })) {
+    if (
+      await User.findOne({
+        where: { userName: normalizedUserName, userEmail: { [Op.ne]: normalizedUserEmail } }
+      })
+    ) {
       return res.status(409).json({ message: 'Username already exists.' });
     }
 
     if (userMobile) {
-      if (await User.findOne({ where: { userMobile, userEmail: { [Op.ne]: userEmail } } })) {
+      if (
+        await User.findOne({
+          where: { userMobile, userEmail: { [Op.ne]: normalizedUserEmail } }
+        })
+      ) {
         return res.status(409).json({ message: 'Mobile number already exists.' });
       }
     }
@@ -811,11 +834,13 @@ export const registerWithReferral = async (req, res) => {
     let finalUser;
 
     if (existingUser && existingUser.registrationStatus === 'Invited') {
-      logger.info(`Completing registration for invited user: ${userEmail} with partner: ${referringPartner.partnerID}`);
+      logger.info(
+        `Completing registration for invited user: ${userEmail} with partner: ${referringPartner.partnerID}`
+      );
 
       const updateData = {
-        userFullname,
-        userName,
+        userFullname: normalizedUserFullname,
+        userName: normalizedUserName,
         userPassword: hashed,
         addressStreet,
         addressCity,
@@ -833,12 +858,14 @@ export const registerWithReferral = async (req, res) => {
       finalUser = existingUser;
 
     } else {
-      logger.info(`Creating new user with referral: ${userEmail} for partner: ${referringPartner.partnerID}`);
+      logger.info(
+        `Creating new user with referral: ${userEmail} for partner: ${referringPartner.partnerID}`
+      );
 
       const createData = {
-        userFullname,
-        userName,
-        userEmail,
+        userFullname: normalizedUserFullname,
+        userName: normalizedUserName,
+        userEmail: normalizedUserEmail,
         userPassword: hashed,
         addressStreet,
         addressCity,
@@ -871,7 +898,9 @@ export const registerWithReferral = async (req, res) => {
         finalUser.userFullname,
         finalUser.userEmail
       );
-      logger.info(`Notified partner ${partner.email} about referral registration completion for ${finalUser.userEmail}.`);
+      logger.info(
+        `Notified partner ${partner.email} about referral registration completion for ${finalUser.userEmail}.`
+      );
     }
 
     return res.status(201).json({

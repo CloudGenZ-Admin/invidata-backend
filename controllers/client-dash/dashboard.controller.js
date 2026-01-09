@@ -289,6 +289,10 @@ export const addSubUser = async (req, res) => {
 
       planName: owner.planName,
       planPrice: owner.planPrice,
+      
+      // Inherit subscription details from main user
+      subscriptionExpiryDate: owner.subscriptionExpiryDate,
+      subscriptionStatus: owner.subscriptionStatus,
     });
     
    
@@ -530,6 +534,10 @@ export const confirmSubUser = async (req, res) => {
       subUser.userType = 'Sub User';
       subUser.parentUserID = owner.userID;
       subUser.maxSubUser = 0;
+      
+      // Inherit subscription details from main user
+      subUser.subscriptionExpiryDate = owner.subscriptionExpiryDate;
+      subUser.subscriptionStatus = owner.subscriptionStatus;
 
       await subUser.save();
 

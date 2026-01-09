@@ -16,6 +16,7 @@ import adminRoutes from './routes/admin/superAdmin.routes.js';
 import contactRoutes from './routes/contact/contact.routes.js'; 
 
 import dashboardRoutes from './routes/client-dash/dashboard.routes.js';
+import downloadRoutes from './routes/client-dash/download.routes.js';
 
 import partnerDashRoutes from './routes/partner-dash/partnerdash.routes.js';
 
@@ -99,6 +100,9 @@ app.use('/api/contact', contactRoutes);
 
 // API Routes for Client Dashboard
 app.use('/api/dashboard', dashboardRoutes);
+
+// API Routes for Protected Downloads (requires active subscription)
+app.use('/api/download', downloadRoutes);
 
 // API Routes for Partner Dashboard
 app.use('/api/partner-dash', partnerDashRoutes);

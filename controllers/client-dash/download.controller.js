@@ -8,22 +8,10 @@ const __dirname = path.dirname(__filename);
 
 const DOWNLOADS_DIR = path.join(__dirname, '../../downloads');
 
-/**
- * Protected download endpoint for INVImanager software
- * Only allows download if user has active paid subscription
- */
+
 export const downloadSoftware = async (req, res) => {
   try {
     const user = req.user;
-
-    // Check if user has active subscription
-    if (!user.subscriptionExpiryDate || new Date(user.subscriptionExpiryDate) < new Date()) {
-      logger.warn(`Download attempt without active subscription`, { userId: user.userID });
-      return res.status(403).json({ 
-        message: 'Active subscription required to download software.',
-        code: 'SUBSCRIPTION_REQUIRED'
-      });
-    }
 
     const filePath = path.join(DOWNLOADS_DIR, 'INVImanager.zip');
 
@@ -37,7 +25,7 @@ export const downloadSoftware = async (req, res) => {
     logger.info(`Software download initiated`, { 
       userId: user.userID, 
       userEmail: user.userEmail,
-      subscriptionExpiry: user.subscriptionExpiryDate 
+      userType: user.userType
     });
 
     // Set headers for file download

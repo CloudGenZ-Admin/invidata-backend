@@ -172,23 +172,7 @@ export const verifyEmailOTP = async (req, res) => {
       lastFailedOTPAt: null
     });
 
-    if (user.userMobile) {
-      const mobOtp = generateOTP();
-      await user.update({
-        userMobileOtp: hashOTP(mobOtp),
-        userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
-      });
-      await sendOTPSMS(user.userMobile, mobOtp);
-      logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
-
-      return res.status(200).json({
-        message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
-        nextStep: 'MOBILE_VERIFICATION',
-      });
-    } else {
-      await user.update({ isVerified: true });
-      
-      // Activate Free Trial from SystemConfig
+     // Activate Free Trial from SystemConfig
       const SystemConfig = db.SystemConfig;
       const config = await SystemConfig.findOne();
       const trialDays = config?.freeTrialDays || 15;
@@ -207,6 +191,22 @@ export const verifyEmailOTP = async (req, res) => {
       });
       
       logger.info(`Free trial activated for user ${user.userEmail}: ${trialDays} days, ${trialCredits} credits`);
+
+    if (user.userMobile) {
+      const mobOtp = generateOTP();
+      await user.update({
+        userMobileOtp: hashOTP(mobOtp),
+        userMobileOtpExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      });
+      await sendOTPSMS(user.userMobile, mobOtp);
+      logger.info(`Signup Mobile OTP for ${user.userMobile}: ${mobOtp}`);
+
+      return res.status(200).json({
+        message: 'Email verified. Mobile OTP sent. Please verify your mobile.',
+        nextStep: 'MOBILE_VERIFICATION',
+      });
+    } else {
+      await user.update({ isVerified: true });
 
       const accessToken = generateAccessToken(user);
       const refreshToken = await createRefreshToken(user.userID);

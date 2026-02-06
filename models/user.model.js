@@ -105,7 +105,7 @@ export default (sequelize, DataTypes) => {
     userSubscribedManager: { type: DataTypes.BOOLEAN, defaultValue: false },
 
     planName: {
-      type: DataTypes.ENUM('Single UserPlan', 'Multiple UserPlan'),
+      type: DataTypes.ENUM('Free Trial Plan', 'Single UserPlan', 'Multiple UserPlan'),
       allowNull: false,
       defaultValue: 'Single UserPlan',
       comment: 'Type of plan user has'
@@ -135,7 +135,7 @@ export default (sequelize, DataTypes) => {
     maxSubUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      defaultValue: 0,
+      defaultValue: 1,  // Changed from 0 to 1
       validate: {
         max: 9
       },

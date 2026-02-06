@@ -187,6 +187,26 @@ export const verifyEmailOTP = async (req, res) => {
       });
     } else {
       await user.update({ isVerified: true });
+      
+      // Activate Free Trial from SystemConfig
+      const SystemConfig = db.SystemConfig;
+      const config = await SystemConfig.findOne();
+      const trialDays = config?.freeTrialDays || 15;
+      const trialCredits = config?.freeTrialCredits || 10;
+      
+      const trialExpiryDate = new Date();
+      trialExpiryDate.setDate(trialExpiryDate.getDate() + trialDays);
+      
+      await user.update({
+        subscriptionExpiryDate: trialExpiryDate,
+        subscriptionStatus: 'Active',
+        shareCredit: trialCredits,
+        planName: 'Free Trial Plan',
+        userType: 'Single User',
+        maxSubUser: 1
+      });
+      
+      logger.info(`Free trial activated for user ${user.userEmail}: ${trialDays} days, ${trialCredits} credits`);
 
       const accessToken = generateAccessToken(user);
       const refreshToken = await createRefreshToken(user.userID);

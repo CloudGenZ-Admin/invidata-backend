@@ -51,6 +51,15 @@ export default (sequelize) => {
       type: DataTypes.INTEGER, 
       defaultValue: 0 
     },
+    
+    freeTrialDays: {
+      type: DataTypes.INTEGER,
+      defaultValue: 15,
+    },
+    freeTrialCredits: {
+      type: DataTypes.INTEGER,
+      defaultValue: 10,
+    },
   });
 
   return SystemConfig;

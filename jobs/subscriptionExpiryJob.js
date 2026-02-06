@@ -40,11 +40,12 @@ cron.schedule("0 * * * *", async () => {
       user.subscriptionExpiryDate = null;
       user.shareCredit = 0;
       user.usedCredit = 0;
-      user.cashfreeSubscriptionID=null;
+      user.cashfreeSubscriptionID = null;
+      user.subscriptionStatus = 'Cancelled'; // Use valid ENUM value
       await user.save();
 
       logger.info(
-        `Reset Done -> UserID: ${user.userID}, Type: ${user.userType}, shareCredit=0, usedCredit=0`
+        `Reset Done -> UserID: ${user.userID}, Type: ${user.userType}, Plan: ${user.planName}, shareCredit=0, usedCredit=0`
       );
     }
 

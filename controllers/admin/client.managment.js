@@ -204,7 +204,7 @@ export const updateClientByAdmin = async (req, res) => {
         { where: { parentUserID: id }, transaction: t }
       );
 
-      updateData.maxSubUser = 0;
+      updateData.maxSubUser = 1;
       updateData.planName = 'Single UserPlan';
       updateData.planPrice = 199.00; 
     }

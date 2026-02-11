@@ -193,49 +193,62 @@ export const getUserCreditInfo = async (req, res) => {
 
 
 export const deductUserCredits = async (req, res) => {
- const transaction = await db.sequelize.transaction();
-
   try {
-    const { userName, amount } = req.body;
-    if (!userName || !amount || isNaN(amount) || Number(amount) <= 0) {
-      return res.status(400).json({  success: false, message: "Valid userName and positive amount are required." });
-    }
 
-    const requestedAmount = Number(amount);
+    const result = await db.sequelize.transaction(async (transaction) => {
 
-    const user = await User.findOne({
-      where: { [Op.or]: [{ userEmail: userName }, { userMobile: userName }, { userName: userName }] },
-      transaction
+      const { userName, amount } = req.body;
+      if (!userName || !amount || isNaN(amount) || Number(amount) <= 0) {
+        throw { status: 400, message: "Valid userName and positive amount are required." };
+      }
+
+      const requestedAmount = Number(amount);
+
+      const user = await User.findOne({
+        where: { [Op.or]: [{ userEmail: userName }, { userMobile: userName }, { userName: userName }] },
+        transaction
+      });
+
+      if (!user) throw { status: 404, message: "User not found." };
+      if (user.userType === "Free User") throw { status: 403, message: "Cannot deduct credits from a Free User account." };
+
+      let creditHolder = user;
+      if (user.userType === "Sub User") {
+        if (!user.parentUserID)
+          throw { status: 404, message: "Sub User does not have a parent assigned." };
+        creditHolder = await User.findByPk(user.parentUserID, { transaction });
+        if (!creditHolder)
+          throw { status: 404, message: "Parent account not found for this Sub User." };
+      }
+
+      if (!isPaidUser(creditHolder.subscriptionExpiryDate))
+        throw { status: 403, message: "Credits can only be deducted from a Paid account." };
+
+      const remainingCredits = (creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0);
+      if (requestedAmount > remainingCredits) throw { status: 400, message: "Insufficient credits." };
+
+      creditHolder.usedCredit += requestedAmount;
+      await creditHolder.save({ transaction });
+
+      return {
+        newBalance: creditHolder.shareCredit - creditHolder.usedCredit
+      };
     });
-
-    if (!user) return res.status(404).json({  success: false, message: "User not found." });
-    if (user.userType === "Free User") return res.status(403).json({  success: false, message: "Cannot deduct credits from a Free User account." });
-
-    let creditHolder = user;
-    if (user.userType === "Sub User") {
-      if (!user.parentUserID) return res.status(404).json({   success: false, message: "Sub User does not have a parent assigned." });
-      creditHolder = await User.findByPk(user.parentUserID, { transaction });
-      if (!creditHolder) return res.status(404).json({  success: false, message: "Parent account not found for this Sub User." });
-    }
-
-    if (!isPaidUser(creditHolder.subscriptionExpiryDate)) {
-      return res.status(403).json({  success: false, message: "Credits can only be deducted from a Paid account." });
-    }
-
-    const remainingCredits = (creditHolder.shareCredit || 0) - (creditHolder.usedCredit || 0);
-    if (requestedAmount > remainingCredits) return res.status(400).json({  success: false, message: "Insufficient credits." });
-
-    creditHolder.usedCredit += requestedAmount;
-    await creditHolder.save({ transaction });
-    await transaction.commit();
 
     return res.status(200).json({
       success: true,
       message: "Credits deducted successfully.",
-      newBalance: creditHolder.shareCredit - creditHolder.usedCredit
+      newBalance: result.newBalance
     });
   } catch (err) {
-    await transaction.rollback();
+
+    if (err.status) {
+      return res.status(err.status).json({
+        success: false,
+        message: err.message
+      });
+    }
+
     logger.error("deductUserCredits error:", err);
     return res.status(500).json({  success: false, message: "Internal server error." });
   }
